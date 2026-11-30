@@ -44,16 +44,16 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] Chống prompt-injection trong nội dung nhập (test)
 
 ## Phase 3 — Thư viện cảnh + theme video
-- [ ] 12 cảnh × 2 khổ có `template/style/timeline/schema/sample`
-- [ ] 6 theme + `check-theme-contrast` xanh
-- [ ] Font Việt đóng kèm + test đủ glyph
-- [ ] Karaoke caption component
-- [ ] Chuyển cảnh `cut/fade/slide/zoom/wipe`
-- [ ] Animation xác định (seek theo t)
-- [ ] `gen-scene-catalog` tự sinh `scene-catalog.md`
-- [ ] `verify:gallery` xanh (không tràn chữ, cỡ chữ ≥ tối thiểu, vùng an toàn)
-- [ ] Ghi đè bằng brand kit hoạt động và qua kiểm tương phản
-- [ ] `assets/ATTRIBUTION.md` đầy đủ cho font/icon/SFX
+- [x] 12 cảnh × 2 khổ có `template/style/timeline/schema/sample`
+- [x] 6 theme + `check-theme-contrast` xanh
+- [x] Font Việt đóng kèm + test đủ glyph
+- [x] Karaoke caption component
+- [x] Chuyển cảnh `cut/fade/slide/zoom/wipe`
+- [x] Animation xác định (seek theo t)
+- [x] `gen-scene-catalog` tự sinh `scene-catalog.md`
+- [x] `verify:gallery` xanh (không tràn chữ, cỡ chữ ≥ tối thiểu, vùng an toàn)
+- [x] Ghi đè bằng brand kit hoạt động và qua kiểm tương phản
+- [x] `assets/ATTRIBUTION.md` đầy đủ cho font/icon/SFX
 
 ## Phase 4 — Agent + cổng duyệt + giọng đọc
 - [ ] 4 agent + read-aloud reviewer chạy qua `generateJson`; prompt có `promptVersion`
