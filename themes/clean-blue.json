@@ -1,0 +1,29 @@
+{
+  "id": "clean-blue",
+  "name": { "vi": "Xanh gọn gàng", "en": "Clean Blue" },
+  "vars": {
+    "--c-bg": "#F5F8FF",
+    "--c-bg-2": "#E6EEFF",
+    "--c-surface": "#FFFFFF",
+    "--c-text": "#0F1B33",
+    "--c-muted": "#475569",
+    "--c-primary": "#2563EB",
+    "--c-secondary": "#0284C7",
+    "--c-accent": "#B45309",
+    "--c-on-primary": "#FFFFFF",
+    "--c-danger": "#DC2626",
+    "--f-heading": "'Be Vietnam Pro', sans-serif",
+    "--f-body": "'Inter', sans-serif",
+    "--fw-heading": "800",
+    "--fw-body": "500",
+    "--radius": "28px",
+    "--shadow": "0 24px 60px rgba(15, 27, 51, 0.14)",
+    "--ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    "--dur-in": "0.5s",
+    "--dur-out": "0.3s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["fade", "slide", "zoom"],
+  "music": { "mood": "bright", "bpm": [100, 118] },
+  "toneHint": ["friendly", "professional"]
+}

@@ -42,6 +42,7 @@ export interface ComposeRequest {
   };
   lang: Lang;
   fps: 30 | 60;
+  format?: AspectRatio;
 }
 
 export interface ComposedProject {

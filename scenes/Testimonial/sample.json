@@ -1,0 +1,20 @@
+{
+  "vi": {
+    "quote": "Nước uống ngọt tự nhiên hẳn, lắp gọn dưới bồn rửa chỉ mất hai mươi phút.",
+    "author": "Minh Anh",
+    "role": "Quận 7, TP.HCM",
+    "avatarAssetId": "scenes/_shared/samples/avatar-user.png"
+  },
+  "en": {
+    "quote": "Clean tasting water right away, and installation under our sink took twenty minutes.",
+    "author": "Sarah Nguyen",
+    "role": "Homeowner, Austin",
+    "avatarAssetId": "scenes/_shared/samples/avatar-user.png"
+  },
+  "stressVi": {
+    "quote": "Nguyễn Thị Thương, Phường Phước Hưng — rất hài lòng với chất lượng phục vụ tận tâm.",
+    "author": "Nguyễn Thị Thương",
+    "role": "Phường Phước Hưng",
+    "avatarAssetId": "scenes/_shared/samples/avatar-user.png"
+  }
+}

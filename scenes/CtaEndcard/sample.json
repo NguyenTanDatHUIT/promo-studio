@@ -1,0 +1,22 @@
+{
+  "vi": {
+    "cta": "Đặt mua ngay hôm nay",
+    "contact": "aquapure.vn · 1800 6868",
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "qrAssetId": "scenes/_shared/samples/qr-sample.png",
+    "badge": "Giao miễn phí"
+  },
+  "en": {
+    "cta": "Order yours today",
+    "contact": "aquapure.com · 1800 6868",
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "qrAssetId": "scenes/_shared/samples/qr-sample.png",
+    "badge": "Free shipping"
+  },
+  "stressVi": {
+    "cta": "Liên hệ nhận tư vấn ngay",
+    "contact": "Nguyễn Thị Thương, Phường Phước Hưng",
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "badge": "Ưu đãi mới"
+  }
+}

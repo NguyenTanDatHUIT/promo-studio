@@ -1,25 +1,104 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
-import { getFontsDir } from '../util/paths';
+import type { AspectRatio, StoryboardScene } from '@shared/schemas';
+import { getFontsDir, getScenesDir } from '../util/paths';
 import type { ComposeRequest, ComposedProject, WordTiming } from './RenderEngine';
+import { loadThemeById, resolveThemeWithBrand, type VideoTheme } from './themeResolver';
 
-function copyBundledFonts(targetFontsDir: string): void {
-  const srcDir = path.join(getFontsDir(), 'be-vietnam-pro');
+interface ScheduledScene {
+  id: string;
+  sceneType: string;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  props: Record<string, unknown>;
+  assetIds: string[];
+  transitionIn: string;
+}
+
+const FONT_DEFINITIONS: ReadonlyArray<{
+  family: string;
+  relPath: string;
+  weight: string;
+}> = [
+  { family: 'Be Vietnam Pro', relPath: 'be-vietnam-pro/BeVietnamPro-Regular.ttf', weight: '400' },
+  { family: 'Be Vietnam Pro', relPath: 'be-vietnam-pro/BeVietnamPro-SemiBold.ttf', weight: '600' },
+  { family: 'Be Vietnam Pro', relPath: 'be-vietnam-pro/BeVietnamPro-Bold.ttf', weight: '700' },
+  { family: 'Be Vietnam Pro', relPath: 'be-vietnam-pro/BeVietnamPro-ExtraBold.ttf', weight: '800' },
+  { family: 'Inter', relPath: 'inter/Inter-Variable.ttf', weight: '100 900' },
+  { family: 'Montserrat', relPath: 'montserrat/Montserrat-Variable.ttf', weight: '100 900' },
+  { family: 'Lexend', relPath: 'lexend/Lexend-Variable.ttf', weight: '100 900' },
+  { family: 'Nunito', relPath: 'nunito/Nunito-Variable.ttf', weight: '100 900' },
+  { family: 'Noto Sans', relPath: 'noto-sans/NotoSans-Variable.ttf', weight: '100 900' },
+];
+
+export function copyBundledFonts(targetFontsDir: string): void {
+  const srcRoot = getFontsDir();
   mkdirSync(targetFontsDir, { recursive: true });
-  const fontFiles = [
-    'BeVietnamPro-Regular.ttf',
-    'BeVietnamPro-SemiBold.ttf',
-    'BeVietnamPro-Bold.ttf',
-    'BeVietnamPro-ExtraBold.ttf',
-  ];
-  for (const file of fontFiles) {
-    const src = path.join(srcDir, file);
+
+  for (const def of FONT_DEFINITIONS) {
+    const src = path.join(srcRoot, def.relPath);
     if (!existsSync(src)) {
       throw new Error(`Bundled font file missing: ${src}`);
     }
-    copyFileSync(src, path.join(targetFontsDir, file));
+    const dst = path.join(targetFontsDir, def.relPath);
+    mkdirSync(path.dirname(dst), { recursive: true });
+    copyFileSync(src, dst);
   }
+
+  // Keep flat BeVietnamPro-Bold.ttf compatibility path for Phase 0 checks
+  const legacySrc = path.join(srcRoot, 'be-vietnam-pro', 'BeVietnamPro-Bold.ttf');
+  copyFileSync(legacySrc, path.join(targetFontsDir, 'BeVietnamPro-Bold.ttf'));
+}
+
+export function buildFontsCss(): string {
+  return FONT_DEFINITIONS.map(
+    (def) => `@font-face {
+  font-family: '${def.family}';
+  src: url('../fonts/${def.relPath}') format('truetype');
+  font-weight: ${def.weight};
+  font-style: normal;
+  font-display: block;
+}`,
+  ).join('\n');
+}
+
+export function buildThemeCss(
+  vars: VideoTheme['vars'],
+  theme: VideoTheme,
+  format: AspectRatio,
+  width: number,
+  height: number,
+): string {
+  const varLines = Object.entries(vars)
+    .map(([k, v]) => `  ${k}: ${v};`)
+    .join('\n');
+  const captionSize =
+    format === '16:9' ? theme.caption.fontSize16x9 : theme.caption.fontSize9x16;
+
+  return `:root {
+${varLines}
+  --caption-font-size: ${captionSize}px;
+  --caption-highlight: ${theme.caption.highlight};
+}
+
+html, body {
+  width: ${width}px;
+  height: ${height}px;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+`;
 }
 
 function collectCaptions(req: ComposeRequest): { words: WordTiming[]; durationSec: number } {
@@ -41,415 +120,315 @@ function collectCaptions(req: ComposeRequest): { words: WordTiming[]; durationSe
   return { words, durationSec };
 }
 
-function buildFontsCss(): string {
-  return `@font-face {
-  font-family: 'Be Vietnam Pro';
-  src: url('../fonts/BeVietnamPro-Regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
-@font-face {
-  font-family: 'Be Vietnam Pro';
-  src: url('../fonts/BeVietnamPro-SemiBold.ttf') format('truetype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: block;
-}
-@font-face {
-  font-family: 'Be Vietnam Pro';
-  src: url('../fonts/BeVietnamPro-Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: block;
-}
-@font-face {
-  font-family: 'Be Vietnam Pro';
-  src: url('../fonts/BeVietnamPro-ExtraBold.ttf') format('truetype');
-  font-weight: 800;
-  font-style: normal;
-  font-display: block;
-}
-`;
+function hasAnyVoiceTiming(scene: StoryboardScene, req: ComposeRequest): boolean {
+  return scene.lineIds.some((id) => Boolean(req.voice.perLine[id]));
 }
 
-function buildThemeCss(req: ComposeRequest, width: number, height: number): string {
-  const isPortrait = height > width;
-  return `:root {
-  --c-primary: ${req.brand.primary || req.theme.primary};
-  --c-secondary: ${req.brand.secondary || req.theme.secondary};
-  --c-accent: ${req.brand.accent || req.theme.accent};
-  --c-bg: ${req.brand.background || req.theme.background};
-  --c-surface: ${req.theme.surface};
-  --c-text: ${req.theme.text};
-  --c-text-muted: ${req.theme.textMuted};
-  --f-heading: 'Be Vietnam Pro', sans-serif;
-  --f-body: 'Be Vietnam Pro', sans-serif;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-html, body {
-  width: ${width}px;
-  height: ${height}px;
-  overflow: hidden;
-  background: var(--c-bg);
-  color: var(--c-text);
-  font-family: var(--f-body);
-  -webkit-font-smoothing: antialiased;
-}
-
-#stage {
-  position: relative;
-  width: ${width}px;
-  height: ${height}px;
-  overflow: hidden;
-  background: radial-gradient(circle at 22% 18%, rgba(99, 102, 241, 0.38), transparent 55%),
-              radial-gradient(circle at 82% 76%, rgba(245, 158, 11, 0.24), transparent 52%),
-              linear-gradient(160deg, #0b1021 0%, #111834 55%, #090d1b 100%);
-}
-
-.ambient-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(2px);
-  pointer-events: none;
-}
-
-.orb-1 {
-  width: ${isPortrait ? 520 : 420}px;
-  height: ${isPortrait ? 520 : 420}px;
-  top: -120px;
-  right: -110px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.34), rgba(99, 102, 241, 0) 70%);
-}
-
-.orb-2 {
-  width: ${isPortrait ? 460 : 380}px;
-  height: ${isPortrait ? 460 : 380}px;
-  bottom: 220px;
-  left: -120px;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0) 70%);
-}
-
-.scene-hook-title {
-  position: absolute;
-  inset: 0;
-  padding: ${isPortrait ? '168px 72px 380px 72px' : '96px 96px 96px 96px'};
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: ${isPortrait ? 'center' : 'flex-start'};
-  text-align: ${isPortrait ? 'center' : 'left'};
-}
-
-.hook-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 28px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  color: #fde68a;
-  font-size: ${isPortrait ? 34 : 28}px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.02em;
-  margin-bottom: 42px;
-}
-
-.hook-headline {
-  font-family: var(--f-heading);
-  font-size: ${isPortrait ? 82 : 64}px;
-  font-weight: 800;
-  line-height: 1.32;
-  color: #ffffff;
-  max-width: ${isPortrait ? '920px' : '1100px'};
-  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-}
-
-.hook-word {
-  display: inline-block;
-  margin-right: 0.24em;
-  will-change: transform, opacity;
-}
-
-.hook-word.is-emphasis {
-  color: var(--c-accent);
-}
-
-.hook-subcard {
-  margin-top: 48px;
-  padding: 28px 36px;
-  border-radius: 28px;
-  background: rgba(15, 23, 42, 0.72);
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  max-width: 860px;
-}
-
-.hook-subtext {
-  font-size: ${isPortrait ? 40 : 30}px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: #e2e8f0;
-}
-
-.karaoke-zone {
-  position: absolute;
-  left: 72px;
-  right: 72px;
-  top: ${isPortrait ? '63%' : '82%'};
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  pointer-events: none;
-}
-
-.karaoke-pill {
-  background: rgba(9, 13, 27, 0.84);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 24px;
-  padding: 22px 34px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px 16px;
-  max-width: 920px;
-}
-
-.karaoke-word {
-  font-size: ${isPortrait ? 56 : 42}px;
-  font-weight: 700;
-  line-height: 1.32;
-  color: #f8fafc;
-  transition: none;
-}
-
-.karaoke-word.is-spoken {
-  color: var(--c-accent);
-  transform: scale(1.06);
-}
-
-.karaoke-word.is-past {
-  color: #cbd5e1;
-}
-
-.progress-track {
-  position: absolute;
-  left: 72px;
-  right: 72px;
-  bottom: ${isPortrait ? '110px' : '42px'};
-  height: 10px;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-
-.progress-fill {
-  width: 100%;
-  height: 100%;
-  transform-origin: left center;
-  background: linear-gradient(90deg, var(--c-primary), var(--c-accent));
-  transform: scaleX(0);
-}
-`;
-}
-
-function buildTimelineJs(durationSec: number): string {
-  return `(function () {
-  const payload = JSON.parse(document.getElementById('scene-data').textContent || '{}');
-  const durationSec = ${durationSec.toFixed(3)};
-
-  const kickerEl = document.getElementById('hook-kicker');
-  const headlineEl = document.getElementById('hook-headline');
-  const subcardEl = document.getElementById('hook-subcard');
-  const subtextEl = document.getElementById('hook-subtext');
-  const karaokeEl = document.getElementById('karaoke-pill');
-  const progressFillEl = document.getElementById('progress-fill');
-  const orb1El = document.getElementById('orb-1');
-  const orb2El = document.getElementById('orb-2');
-
-  // Populate text strictly via textContent (never innerHTML with user strings)
-  kickerEl.textContent = payload.kicker || '';
-  subtextEl.textContent = payload.subtext || '';
-
-  const emphasisSet = new Set((payload.emphasisWords || []).map((w) => w.toLowerCase()));
-  const headlineWords = (payload.headline || '').split(/\\s+/).filter(Boolean);
-  const wordAnimations = [];
-
-  headlineWords.forEach((word, index) => {
-    const span = document.createElement('span');
-    span.className = 'hook-word';
-    if (emphasisSet.has(word.replace(/[.,!?:;]/g, '').toLowerCase())) {
-      span.classList.add('is-emphasis');
-    }
-    span.textContent = word;
-    headlineEl.appendChild(span);
-
-    // Deterministic WAAPI animation paused and scrubbed by __seek(t)
-    const anim = span.animate(
-      [
-        { opacity: 0, transform: 'translateY(38px) scale(0.95)' },
-        { opacity: 1, transform: 'translateY(0px) scale(1)' },
-      ],
-      {
-        duration: 420,
-        delay: 180 + index * 95,
-        fill: 'both',
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-      },
-    );
-    anim.pause();
-    wordAnimations.push(anim);
+function scheduleScenes(req: ComposeRequest, totalDurationSec: number): ScheduledScene[] {
+  const rawScenes = req.storyboard.scenes;
+  const activeScenes = rawScenes.filter((scene, idx) => {
+    if (idx === 0) return true;
+    // Skip empty placeholder scenes that have neither voice timings nor props (e.g. Phase 0 spike fixture)
+    return hasAnyVoiceTiming(scene, req) || Object.keys(scene.props).length > 0;
   });
 
-  const kickerAnim = kickerEl.animate(
-    [
-      { opacity: 0, transform: 'translateY(-20px)' },
-      { opacity: 1, transform: 'translateY(0px)' },
-    ],
-    { duration: 360, delay: 40, fill: 'both', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-  );
-  kickerAnim.pause();
+  const timedBounds = activeScenes.map((scene) => {
+    let minStartMs = Number.POSITIVE_INFINITY;
+    let maxEndMs = Number.NEGATIVE_INFINITY;
+    for (const lineId of scene.lineIds) {
+      const timing = req.voice.perLine[lineId];
+      if (!timing) continue;
+      if (timing.startMs < minStartMs) minStartMs = timing.startMs;
+      if (timing.endMs > maxEndMs) maxEndMs = timing.endMs;
+    }
+    return Number.isFinite(minStartMs) && Number.isFinite(maxEndMs) && maxEndMs > minStartMs
+      ? { startSec: minStartMs / 1000, endSec: maxEndMs / 1000 }
+      : null;
+  });
 
-  const subcardAnim = subcardEl.animate(
-    [
-      { opacity: 0, transform: 'translateY(28px)' },
-      { opacity: 1, transform: 'translateY(0px)' },
-    ],
-    { duration: 480, delay: 950, fill: 'both', easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-  );
-  subcardAnim.pause();
-
-  const allAnimations = [kickerAnim, subcardAnim, ...wordAnimations];
-
-  // Chunk karaoke words into groups of 5 for clean readability
-  const captionWords = Array.isArray(payload.words) ? payload.words : [];
-  const CHUNK_SIZE = 5;
-  const chunks = [];
-  for (let i = 0; i < captionWords.length; i += CHUNK_SIZE) {
-    chunks.push(captionWords.slice(i, i + CHUNK_SIZE));
+  const allTimed = timedBounds.every((b) => b !== null);
+  if (allTimed && activeScenes.length > 0) {
+    return activeScenes.map((scene, idx) => {
+      const bound = timedBounds[idx]!;
+      const startSec = idx === 0 ? 0 : timedBounds[idx - 1]!.endSec;
+      const endSec =
+        idx === activeScenes.length - 1
+          ? Math.max(totalDurationSec, bound.endSec)
+          : bound.endSec;
+      return {
+        id: scene.id,
+        sceneType: scene.sceneType,
+        startSec,
+        endSec,
+        durationSec: Math.max(0.1, endSec - startSec),
+        props: scene.props,
+        assetIds: scene.assetIds,
+        transitionIn: scene.transitionIn ?? 'fade',
+      };
+    });
   }
 
-  let activeChunkIndex = -1;
-  let activeWordEls = [];
-
-  function renderChunk(chunkIdx) {
-    if (chunkIdx === activeChunkIndex) return;
-    activeChunkIndex = chunkIdx;
-    karaokeEl.textContent = '';
-    activeWordEls = [];
-    if (chunkIdx < 0 || chunkIdx >= chunks.length) {
-      karaokeEl.style.visibility = 'hidden';
-      return;
-    }
-    karaokeEl.style.visibility = 'visible';
-    for (const item of chunks[chunkIdx]) {
-      const span = document.createElement('span');
-      span.className = 'karaoke-word';
-      span.textContent = item.word;
-      karaokeEl.appendChild(span);
-      activeWordEls.push({ el: span, word: item });
-    }
-  }
-
-  window.__seek = function (tSec) {
-    const clampedSec = Math.max(0, Math.min(durationSec, Number(tSec) || 0));
-    const tMs = clampedSec * 1000;
-
-    for (const anim of allAnimations) {
-      anim.currentTime = tMs;
-    }
-
-    // Deterministic ambient orb drift + progress bar
-    const ratio = durationSec > 0 ? clampedSec / durationSec : 0;
-    progressFillEl.style.transform = 'scaleX(' + ratio.toFixed(6) + ')';
-    orb1El.style.transform = 'translate(' + (Math.sin(clampedSec * 0.6) * 24).toFixed(2) + 'px, ' + (Math.cos(clampedSec * 0.4) * 18).toFixed(2) + 'px)';
-    orb2El.style.transform = 'translate(' + (Math.cos(clampedSec * 0.5) * 20).toFixed(2) + 'px, ' + (Math.sin(clampedSec * 0.45) * 22).toFixed(2) + 'px)';
-
-    // Determine active karaoke chunk by time
-    let chunkIdx = -1;
-    for (let i = 0; i < chunks.length; i++) {
-      const first = chunks[i][0];
-      const last = chunks[i][chunks[i].length - 1];
-      const nextFirst = i + 1 < chunks.length ? chunks[i + 1][0] : null;
-      const chunkEndMs = nextFirst ? nextFirst.startMs : last.endMs + 400;
-      if (tMs >= first.startMs && tMs < chunkEndMs) {
-        chunkIdx = i;
-        break;
-      }
-    }
-    if (chunkIdx === -1 && chunks.length > 0 && tMs >= chunks[chunks.length - 1][0].startMs) {
-      chunkIdx = chunks.length - 1;
-    }
-
-    renderChunk(chunkIdx);
-
-    for (const item of activeWordEls) {
-      item.el.classList.remove('is-spoken', 'is-past');
-      if (tMs >= item.word.startMs && tMs <= item.word.endMs) {
-        item.el.classList.add('is-spoken');
-      } else if (tMs > item.word.endMs) {
-        item.el.classList.add('is-past');
-      }
-    }
-  };
-
-  window.__waitReady = async function () {
-    await document.fonts.ready;
-    await Promise.all([
-      document.fonts.load('400 40px "Be Vietnam Pro"'),
-      document.fonts.load('700 56px "Be Vietnam Pro"'),
-      document.fonts.load('800 82px "Be Vietnam Pro"'),
-    ]);
-    const imgs = Array.from(document.querySelectorAll('img'));
-    await Promise.all(imgs.map((img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve())));
-    window.__seek(0);
+  // Fallback equal/minSec proportional distribution for untimed previews / gallery scenes
+  const weights = activeScenes.map((s) => Math.max(0.5, s.minSec ?? 3));
+  const weightSum = weights.reduce((acc, w) => acc + w, 0) || 1;
+  let cursor = 0;
+  return activeScenes.map((scene, idx) => {
+    const isLast = idx === activeScenes.length - 1;
+    const dur = isLast
+      ? Math.max(0.1, totalDurationSec - cursor)
+      : (weights[idx]! / weightSum) * totalDurationSec;
+    const startSec = cursor;
+    const endSec = startSec + dur;
+    cursor = endSec;
     return {
-      fontsLoaded: document.fonts.check('800 82px "Be Vietnam Pro"'),
-      wordCount: captionWords.length,
+      id: scene.id,
+      sceneType: scene.sceneType,
+      startSec,
+      endSec,
+      durationSec: Math.max(0.1, dur),
+      props: scene.props,
+      assetIds: scene.assetIds,
+      transitionIn: scene.transitionIn ?? 'fade',
     };
-  };
-
-  window.__seek(0);
-})();
-`;
+  });
 }
 
-function escapeJsonForScriptTag(data: unknown): string {
-  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+
+function escapeJsonForScriptTag(value: unknown): string {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026');
+}
+
+function copyProjectAssets(
+  req: ComposeRequest,
+  composeAssetsDir: string,
+  sharedSamplesDir: string,
+): Record<string, string> {
+  const assetsMap: Record<string, string> = {};
+
+  if (existsSync(sharedSamplesDir)) {
+    for (const file of readdirSync(sharedSamplesDir)) {
+      const ext = path.extname(file);
+      const stem = path.basename(file, ext);
+      const rel = `./scenes/_shared/samples/${file}`;
+      assetsMap[stem] = rel;
+      assetsMap[file] = rel;
+    }
+  }
+
+  mkdirSync(composeAssetsDir, { recursive: true });
+  req.assets.forEach((asset, idx) => {
+    if (!existsSync(asset.path)) return;
+    const ext = path.extname(asset.path) || '.bin';
+    const safeStem = asset.id.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const destName = `${idx}_${safeStem}${ext}`;
+    copyFileSync(asset.path, path.join(composeAssetsDir, destName));
+    assetsMap[asset.id] = `./assets/${destName}`;
+  });
+
+  if (req.brand.logoAssetId && assetsMap[req.brand.logoAssetId]) {
+    assetsMap.logo = assetsMap[req.brand.logoAssetId]!;
+  }
+
+  return assetsMap;
+}
+
+function copyScenesAndCollectHtml(
+  scheduled: ScheduledScene[],
+  composeScenesDir: string,
+): { uniqueSceneTypes: string[]; scenesHtml: string; styleLinks: string } {
+  const srcScenesDir = getScenesDir();
+  const sharedSrc = path.join(srcScenesDir, '_shared');
+  if (!existsSync(sharedSrc)) {
+    throw new Error(`Shared scenes runtime directory missing: ${sharedSrc}`);
+  }
+  cpSync(sharedSrc, path.join(composeScenesDir, '_shared'), { recursive: true });
+
+  const uniqueSceneTypes: string[] = [];
+  const seenTypes = new Set<string>();
+  const sectionHtmlParts: string[] = [];
+
+  for (const scene of scheduled) {
+    const sceneSrcDir = path.join(srcScenesDir, scene.sceneType);
+    const tplPath = path.join(sceneSrcDir, 'template.html');
+    const stylePath = path.join(sceneSrcDir, 'style.css');
+    const timelinePath = path.join(sceneSrcDir, 'timeline.js');
+
+    if (!existsSync(tplPath) || !existsSync(stylePath) || !existsSync(timelinePath)) {
+      throw new Error(`Incomplete scene directory for ${scene.sceneType}: ${sceneSrcDir}`);
+    }
+
+    if (!seenTypes.has(scene.sceneType)) {
+      seenTypes.add(scene.sceneType);
+      uniqueSceneTypes.push(scene.sceneType);
+      const destSceneDir = path.join(composeScenesDir, scene.sceneType);
+      mkdirSync(destSceneDir, { recursive: true });
+      copyFileSync(tplPath, path.join(destSceneDir, 'template.html'));
+      copyFileSync(stylePath, path.join(destSceneDir, 'style.css'));
+      copyFileSync(timelinePath, path.join(destSceneDir, 'timeline.js'));
+    }
+
+    const rawTemplate = readFileSync(tplPath, 'utf8').trim();
+    const wrapped = `<div class="scene-host" data-scene-id="${escapeHtmlAttr(scene.id)}" data-start="${scene.startSec.toFixed(3)}" data-duration="${scene.durationSec.toFixed(3)}">\n      ${rawTemplate}\n    </div>`;
+    sectionHtmlParts.push(wrapped);
+  }
+
+  const styleLinks = uniqueSceneTypes
+    .map((t) => `  <link rel="stylesheet" href="./scenes/${t}/style.css" />`)
+    .join('\n');
+
+  return {
+    uniqueSceneTypes,
+    scenesHtml: sectionHtmlParts.join('\n    '),
+    styleLinks,
+  };
+}
+
+function buildRuntimeTimelineModule(uniqueSceneTypes: string[]): string {
+  const imports = uniqueSceneTypes
+    .map((t, idx) => `import { build as buildScene_${idx} } from '../scenes/${t}/timeline.js';`)
+    .join('\n');
+  const registryEntries = uniqueSceneTypes
+    .map((t, idx) => `  ${JSON.stringify(t)}: buildScene_${idx},`)
+    .join('\n');
+
+  return `import { createTimeline } from '../scenes/_shared/timeline.js';
+import { createKaraokeCaption } from '../scenes/_shared/karaoke-caption.js';
+${imports}
+
+const BUILDERS = {
+${registryEntries}
+};
+
+const rawData = document.getElementById('scene-data')?.textContent || '{}';
+const payload = JSON.parse(rawData);
+
+const sceneEntries = [];
+for (const s of payload.scenes || []) {
+  const rootEl = document.querySelector('[data-scene-id="' + CSS.escape(s.id) + '"]');
+  const buildFn = BUILDERS[s.sceneType];
+  if (!rootEl || !buildFn) continue;
+
+  const tl = createTimeline(s.durationSec);
+  const ctx = {
+    rootEl,
+    props: s.props || {},
+    duration: s.durationSec,
+    format: payload.format,
+    lang: payload.lang,
+    theme: payload.theme,
+    assets: payload.assets || {},
+    transitionIn: s.transitionIn || 'fade',
+    audio: payload.audio || {},
+  };
+  buildFn(tl, ctx);
+  tl.seek(0, ctx);
+  rootEl.style.visibility = 'hidden';
+  rootEl.style.pointerEvents = 'none';
+  rootEl.style.zIndex = '0';
+  sceneEntries.push({ meta: s, rootEl, tl, ctx });
+}
+
+const karaokeZone = document.querySelector('.karaoke-zone');
+const captionCtrl =
+  payload.captionsEnabled && karaokeZone
+    ? createKaraokeCaption(karaokeZone, payload.words || [], { maxWordsVisible: 6 })
+    : null;
+if (!payload.captionsEnabled && karaokeZone) {
+  karaokeZone.style.display = 'none';
+}
+
+const progressFill = document.getElementById('progress-fill');
+
+function renderAt(tSec) {
+  const totalDur = Math.max(0.1, Number(payload.durationSec) || 1);
+  const clamped = Math.max(0, Math.min(tSec, totalDur));
+
+  for (let i = 0; i < sceneEntries.length; i++) {
+    const entry = sceneEntries[i];
+    const isLast = i === sceneEntries.length - 1;
+    const isActive =
+      clamped >= entry.meta.startSec &&
+      (isLast ? clamped <= entry.meta.endSec + 0.001 : clamped < entry.meta.endSec);
+
+    if (isActive) {
+      entry.rootEl.style.visibility = 'visible';
+      entry.rootEl.style.zIndex = '10';
+      const localT = Math.max(0, Math.min(entry.meta.durationSec, clamped - entry.meta.startSec));
+      entry.tl.seek(localT, entry.ctx);
+    } else {
+      entry.rootEl.style.visibility = 'hidden';
+      entry.rootEl.style.zIndex = '0';
+    }
+  }
+
+  if (captionCtrl) {
+    captionCtrl.seek(clamped);
+  }
+  if (progressFill) {
+    progressFill.style.width = ((clamped / totalDur) * 100).toFixed(3) + '%';
+  }
+}
+
+window.__seek = function (tSec) {
+  renderAt(tSec);
+};
+
+window.__waitReady = async function () {
+  const fontSpecs = [];
+  const rootStyle = getComputedStyle(document.documentElement);
+  const headingFont = rootStyle.getPropertyValue('--f-heading').trim();
+  const bodyFont = rootStyle.getPropertyValue('--f-body').trim();
+  if (headingFont) fontSpecs.push('700 48px ' + headingFont);
+  if (bodyFont) fontSpecs.push('400 32px ' + bodyFont);
+  await Promise.allSettled(fontSpecs.map((spec) => document.fonts.load(spec)));
+  await document.fonts.ready;
+
+  const imgs = Array.from(document.querySelectorAll('img'));
+  await Promise.allSettled(
+    imgs
+      .filter((img) => img.getAttribute('src'))
+      .map((img) => (typeof img.decode === 'function' ? img.decode() : Promise.resolve())),
+  );
+
+  renderAt(0);
+  return {
+    fontsLoaded: document.fonts.size > 0,
+    wordCount: Array.isArray(payload.words) ? payload.words.length : 0,
+    sceneCount: sceneEntries.length,
+  };
+};
+
+renderAt(0);
+`;
 }
 
 export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedProject> {
-  const format = req.storyboard.formats[0] ?? '9:16';
-  const width = format === '9:16' ? 1080 : 1920;
-  const height = format === '9:16' ? 1920 : 1080;
-  const { words, durationSec } = collectCaptions(req);
+  const format: AspectRatio = req.format ?? req.storyboard.formats[0] ?? '9:16';
+  const width = format === '16:9' ? 1920 : 1080;
+  const height = format === '16:9' ? 1080 : 1920;
 
-  const firstScene = req.storyboard.scenes[0];
-  const props = (firstScene?.props ?? {}) as Record<string, unknown>;
-  const headline = typeof props.headline === 'string' ? props.headline : 'Promo Video Studio';
-  const kicker = typeof props.kicker === 'string' ? props.kicker : 'Phiên bản thử nghiệm';
-  const subtext =
-    typeof props.subtext === 'string'
-      ? props.subtext
-      : 'Khung chữ tiếng Việt rõ dấu • Đóng gói hoàn toàn offline';
-  const emphasisWords = Array.isArray(props.emphasisWords)
-    ? props.emphasisWords.filter((w): w is string => typeof w === 'string')
-    : ['ưu', 'đãi', 'đặc', 'biệt'];
+  const { words, durationSec } = collectCaptions(req);
+  const scheduled = scheduleScenes(req, durationSec);
+  const videoTheme = loadThemeById(req.storyboard.themeId);
+  const resolvedTheme = resolveThemeWithBrand(videoTheme, req.brand);
 
   const hash = createHash('sha256')
     .update(
       JSON.stringify({
         storyboard: req.storyboard,
         script: req.script,
-        theme: req.theme,
-        brand: req.brand,
+        theme: videoTheme.id,
+        vars: resolvedTheme.vars,
         words,
         format,
         fps: req.fps,
@@ -463,59 +442,105 @@ export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedP
   const scriptsDir = path.join(composeDir, 'scripts');
   const fontsDir = path.join(composeDir, 'fonts');
   const audioDir = path.join(composeDir, 'audio');
+  const scenesDir = path.join(composeDir, 'scenes');
+  const assetsDir = path.join(composeDir, 'assets');
 
   mkdirSync(stylesDir, { recursive: true });
   mkdirSync(scriptsDir, { recursive: true });
   mkdirSync(fontsDir, { recursive: true });
   mkdirSync(audioDir, { recursive: true });
+  mkdirSync(scenesDir, { recursive: true });
 
   copyBundledFonts(fontsDir);
 
   const localAudioPath = path.join(audioDir, path.basename(req.voice.mixedAudioPath));
   copyFileSync(req.voice.mixedAudioPath, localAudioPath);
 
+  const { uniqueSceneTypes, scenesHtml, styleLinks } = copyScenesAndCollectHtml(
+    scheduled,
+    scenesDir,
+  );
+  const assetsMap = copyProjectAssets(
+    req,
+    assetsDir,
+    path.join(scenesDir, '_shared', 'samples'),
+  );
+
   writeFileSync(path.join(stylesDir, 'fonts.css'), buildFontsCss(), 'utf8');
-  writeFileSync(path.join(stylesDir, 'theme.css'), buildThemeCss(req, width, height), 'utf8');
-  writeFileSync(path.join(scriptsDir, 'timeline.js'), buildTimelineJs(durationSec), 'utf8');
+  writeFileSync(
+    path.join(stylesDir, 'theme.css'),
+    buildThemeCss(resolvedTheme.vars, videoTheme, format, width, height),
+    'utf8',
+  );
+  writeFileSync(
+    path.join(scriptsDir, 'timeline.js'),
+    buildRuntimeTimelineModule(uniqueSceneTypes),
+    'utf8',
+  );
   writeFileSync(path.join(composeDir, 'captions.json'), JSON.stringify({ words }, null, 2), 'utf8');
 
   const sceneDataJson = escapeJsonForScriptTag({
-    headline,
-    kicker,
-    subtext,
-    emphasisWords,
+    format,
+    lang: req.lang,
+    durationSec,
+    theme: {
+      id: videoTheme.id,
+      vars: resolvedTheme.vars,
+      caption: videoTheme.caption,
+    },
+    assets: assetsMap,
+    captionsEnabled: req.captions.enabled,
     words,
+    audio: { durationSec },
+    scenes: scheduled,
   });
 
+  const stageClass = format === '16:9' ? 'format-16x9' : 'format-9x16';
   const indexHtml = `<!DOCTYPE html>
-<html lang="${req.lang}">
+<html lang="${escapeHtmlAttr(req.lang)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=${width}, initial-scale=1.0" />
-  <title>HookTitle</title>
+  <title>Promo Video Studio</title>
   <link rel="stylesheet" href="./styles/fonts.css" />
   <link rel="stylesheet" href="./styles/theme.css" />
+  <link rel="stylesheet" href="./scenes/_shared/base.css" />
+  <link rel="stylesheet" href="./scenes/_shared/karaoke-caption.css" />
+${styleLinks}
+  <style>
+    .scene-host {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .progress-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 6px;
+      background: color-mix(in srgb, var(--c-text) 10%, transparent);
+      z-index: 30;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--c-primary), var(--c-accent));
+    }
+  </style>
 </head>
 <body>
-  <div id="stage">
-    <div id="orb-1" class="ambient-orb orb-1"></div>
-    <div id="orb-2" class="ambient-orb orb-2"></div>
-    <section class="scene-hook-title" data-scene="${firstScene?.id ?? 's1'}" data-start="0" data-duration="${durationSec.toFixed(3)}">
-      <div id="hook-kicker" class="hook-kicker"></div>
-      <h1 id="hook-headline" class="hook-headline"></h1>
-      <div id="hook-subcard" class="hook-subcard">
-        <p id="hook-subtext" class="hook-subtext"></p>
-      </div>
-    </section>
-    <div class="karaoke-zone">
-      <div id="karaoke-pill" class="karaoke-pill"></div>
-    </div>
+  <div id="stage" class="${stageClass}">
+    <div class="stage-ambient-glow"></div>
+    ${scenesHtml}
+    <div class="karaoke-zone"></div>
     <div class="progress-track">
       <div id="progress-fill" class="progress-fill"></div>
     </div>
   </div>
   <script id="scene-data" type="application/json">${sceneDataJson}</script>
-  <script src="./scripts/timeline.js"></script>
+  <script type="module" src="./scripts/timeline.js"></script>
 </body>
 </html>
 `;

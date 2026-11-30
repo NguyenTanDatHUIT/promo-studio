@@ -1,0 +1,29 @@
+{
+  "id": "warm-coral",
+  "name": { "vi": "San hô ấm áp", "en": "Warm Coral" },
+  "vars": {
+    "--c-bg": "#FFF6F0",
+    "--c-bg-2": "#FFE9DC",
+    "--c-surface": "#FFFFFF",
+    "--c-text": "#231410",
+    "--c-muted": "#63483F",
+    "--c-primary": "#C83226",
+    "--c-secondary": "#C2410C",
+    "--c-accent": "#B45309",
+    "--c-on-primary": "#FFFFFF",
+    "--c-danger": "#B91C1C",
+    "--f-heading": "'Be Vietnam Pro', sans-serif",
+    "--f-body": "'Nunito', sans-serif",
+    "--fw-heading": "800",
+    "--fw-body": "600",
+    "--radius": "28px",
+    "--shadow": "0 24px 60px rgba(35, 20, 16, 0.14)",
+    "--ease": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "--dur-in": "0.45s",
+    "--dur-out": "0.3s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["fade", "slide", "wipe"],
+  "music": { "mood": "warm", "bpm": [96, 112] },
+  "toneHint": ["friendly", "playful"]
+}

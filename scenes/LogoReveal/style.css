@@ -1,0 +1,81 @@
+.scene-LogoReveal {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.format-16x9 .scene-LogoReveal {
+  justify-content: center;
+}
+
+.scene-LogoReveal .logo-stage {
+  position: relative;
+  width: 100%;
+  margin-top: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 40px;
+}
+
+.format-16x9 .scene-LogoReveal .logo-stage {
+  margin-top: 0;
+  gap: 36px;
+}
+
+.scene-LogoReveal .logo-ring {
+  position: absolute;
+  top: -36px;
+  width: 440px;
+  height: 440px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c-primary) 26%, transparent) 0%,
+    color-mix(in srgb, var(--c-accent) 12%, transparent) 55%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+.scene-LogoReveal .logo-frame {
+  position: relative;
+  z-index: 1;
+  width: 360px;
+  height: 360px;
+  border-radius: var(--radius);
+  background: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 28%, transparent);
+  box-shadow: var(--shadow);
+  padding: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.format-16x9 .scene-LogoReveal .logo-frame {
+  width: 320px;
+  height: 320px;
+}
+
+.scene-LogoReveal .logo-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.scene-LogoReveal .logo-tagline {
+  position: relative;
+  z-index: 1;
+  font-family: var(--f-heading);
+  font-weight: var(--fw-heading, 700);
+  font-size: 60px;
+  color: var(--c-text);
+  max-width: 24ch;
+  line-height: 1.28;
+}
+
+.format-16x9 .scene-LogoReveal .logo-tagline {
+  font-size: 48px;
+  max-width: 34ch;
+}

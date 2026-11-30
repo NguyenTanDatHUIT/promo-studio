@@ -1,0 +1,14 @@
+{
+  "vi": {
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "tagline": "Nước sạch chuẩn vị cho mọi nhà"
+  },
+  "en": {
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "tagline": "Pure tasting water for every home"
+  },
+  "stressVi": {
+    "logoAssetId": "scenes/_shared/samples/brand-logo.png",
+    "tagline": "Nguyễn Thị Thương, Phường Phước Hưng"
+  }
+}

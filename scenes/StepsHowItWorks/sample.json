@@ -1,0 +1,25 @@
+{
+  "vi": {
+    "title": "Dùng ngay trong 3 bước",
+    "steps": [
+      { "label": "Đặt hàng trực tuyến", "detail": "Chọn gói phù hợp nhu cầu" },
+      { "label": "Kỹ thuật lắp đặt", "detail": "Hoàn thành trong 20 phút" },
+      { "label": "Mở vòi dùng ngay", "detail": "Nước sạch đạt chuẩn uống" }
+    ]
+  },
+  "en": {
+    "title": "Ready in 3 simple steps",
+    "steps": [
+      { "label": "Order online", "detail": "Pick the plan for your home" },
+      { "label": "Quick setup", "detail": "Installed in twenty minutes" },
+      { "label": "Enjoy pure water", "detail": "Clean taste every single day" }
+    ]
+  },
+  "stressVi": {
+    "title": "Quy trình lắp đặt nhanh",
+    "steps": [
+      { "label": "Khảo sát tại nhà", "detail": "Nguyễn Thị Thương, Phường Phước Hưng" },
+      { "label": "Lắp đặt gọn gàng", "detail": "Hoàn tất chỉ trong một buổi" }
+    ]
+  }
+}

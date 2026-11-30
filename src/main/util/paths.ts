@@ -38,6 +38,20 @@ export function getFontsDir(): string {
   return path.resolve(process.cwd(), 'assets', 'fonts');
 }
 
+export function getScenesDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'scenes');
+  }
+  return path.resolve(process.cwd(), 'scenes');
+}
+
+export function getSfxDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'sfx');
+  }
+  return path.resolve(process.cwd(), 'assets', 'sfx');
+}
+
 export function getChromiumHeadlessPath(): string {
   const browsersDir = isPackagedElectron()
     ? path.join(process.resourcesPath, 'playwright-browsers')

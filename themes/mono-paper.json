@@ -1,0 +1,29 @@
+{
+  "id": "mono-paper",
+  "name": { "vi": "Giấy đơn sắc", "en": "Mono Paper" },
+  "vars": {
+    "--c-bg": "#F7F5F0",
+    "--c-bg-2": "#EAE5DB",
+    "--c-surface": "#FFFFFF",
+    "--c-text": "#111111",
+    "--c-muted": "#525252",
+    "--c-primary": "#111111",
+    "--c-secondary": "#404040",
+    "--c-accent": "#B45309",
+    "--c-on-primary": "#FFFFFF",
+    "--c-danger": "#B91C1C",
+    "--f-heading": "'Lexend', sans-serif",
+    "--f-body": "'Noto Sans', sans-serif",
+    "--fw-heading": "700",
+    "--fw-body": "500",
+    "--radius": "16px",
+    "--shadow": "0 18px 44px rgba(17, 17, 17, 0.1)",
+    "--ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    "--dur-in": "0.4s",
+    "--dur-out": "0.28s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["cut", "fade", "slide"],
+  "music": { "mood": "calm", "bpm": [88, 104] },
+  "toneHint": ["professional"]
+}

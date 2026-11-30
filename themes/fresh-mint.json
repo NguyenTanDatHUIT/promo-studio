@@ -1,0 +1,29 @@
+{
+  "id": "fresh-mint",
+  "name": { "vi": "Xanh bạc hà", "en": "Fresh Mint" },
+  "vars": {
+    "--c-bg": "#F0FDF9",
+    "--c-bg-2": "#CCFBF1",
+    "--c-surface": "#FFFFFF",
+    "--c-text": "#062920",
+    "--c-muted": "#2D594E",
+    "--c-primary": "#047857",
+    "--c-secondary": "#0F766E",
+    "--c-accent": "#B45309",
+    "--c-on-primary": "#FFFFFF",
+    "--c-danger": "#DC2626",
+    "--f-heading": "'Lexend', sans-serif",
+    "--f-body": "'Inter', sans-serif",
+    "--fw-heading": "800",
+    "--fw-body": "500",
+    "--radius": "28px",
+    "--shadow": "0 24px 60px rgba(6, 41, 32, 0.12)",
+    "--ease": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+    "--dur-in": "0.45s",
+    "--dur-out": "0.3s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["fade", "slide", "zoom"],
+  "music": { "mood": "upbeat", "bpm": [104, 120] },
+  "toneHint": ["friendly", "playful"]
+}

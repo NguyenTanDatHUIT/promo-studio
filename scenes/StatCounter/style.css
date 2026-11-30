@@ -1,0 +1,101 @@
+.scene-StatCounter {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.format-16x9 .scene-StatCounter {
+  justify-content: center;
+}
+
+.scene-StatCounter .stat-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: 120px;
+}
+
+.format-16x9 .scene-StatCounter .stat-stage {
+  margin-top: 0;
+}
+
+.scene-StatCounter .stat-card {
+  width: 100%;
+  max-width: 920px;
+  background: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 24%, transparent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 64px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 28px;
+}
+
+.format-16x9 .scene-StatCounter .stat-card {
+  max-width: 1280px;
+  padding: 64px 80px;
+  gap: 24px;
+}
+
+.scene-StatCounter .stat-icon-badge {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-primary) 14%, transparent);
+  color: var(--c-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scene-StatCounter .stat-icon-badge svg {
+  width: 48px;
+  height: 48px;
+}
+
+.scene-StatCounter .stat-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--f-heading);
+  font-weight: var(--fw-heading, 800);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-primary);
+}
+
+.scene-StatCounter .stat-value {
+  font-size: 148px;
+  line-height: 1.25;
+}
+
+.format-16x9 .scene-StatCounter .stat-value {
+  font-size: 136px;
+}
+
+.scene-StatCounter .stat-suffix {
+  font-size: 96px;
+  color: var(--c-accent);
+  line-height: 1.25;
+}
+
+.format-16x9 .scene-StatCounter .stat-suffix {
+  font-size: 88px;
+}
+
+.scene-StatCounter .stat-label {
+  font-family: var(--f-body);
+  font-size: 58px;
+  font-weight: 600;
+  color: var(--c-text);
+  max-width: 24ch;
+  line-height: 1.28;
+}
+
+.format-16x9 .scene-StatCounter .stat-label {
+  font-size: 48px;
+  max-width: 34ch;
+}

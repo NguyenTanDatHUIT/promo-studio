@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { chromium, type Browser } from 'playwright-core';
+import { startComposeStaticServer, type LocalStaticServer } from './localStaticServer';
 
 export type WorkerRequest =
   | {
@@ -44,6 +44,7 @@ export type WorkerResponse =
 
 let cancelled = false;
 let activeBrowser: Browser | null = null;
+let activeServer: LocalStaticServer | null = null;
 let activeFfmpeg: ChildProcess | null = null;
 let activePartPath: string | null = null;
 
@@ -88,6 +89,18 @@ async function cleanupActive(): Promise<void> {
     activeBrowser = null;
   }
 
+  if (activeServer) {
+    try {
+      await Promise.race([
+        activeServer.close(),
+        new Promise((resolve) => setTimeout(resolve, 400)),
+      ]);
+    } catch {
+      // Ignore server close error
+    }
+    activeServer = null;
+  }
+
   removeIfExists(activePartPath);
   activePartPath = null;
 }
@@ -98,8 +111,10 @@ function sendMsg(msg: WorkerResponse): void {
   }
 }
 
-function isAllowedUrl(rawUrl: string): boolean {
-  return rawUrl.startsWith('file://') || rawUrl.startsWith('data:') || rawUrl === 'about:blank';
+function isAllowedUrl(rawUrl: string, allowedOrigin: string): boolean {
+  return (
+    rawUrl.startsWith(allowedOrigin) || rawUrl.startsWith('data:') || rawUrl === 'about:blank'
+  );
 }
 
 async function launchIsolatedPage(
@@ -109,6 +124,9 @@ async function launchIsolatedPage(
   height: number,
 ) {
   const blockedRequests: string[] = [];
+  const server = await startComposeStaticServer(path.dirname(indexHtmlPath));
+  activeServer = server;
+
   const browser = await chromium.launch({
     executablePath: chromiumPath,
     headless: true,
@@ -131,14 +149,14 @@ async function launchIsolatedPage(
 
   await page.route('**/*', (route) => {
     const url = route.request().url();
-    if (isAllowedUrl(url)) {
+    if (isAllowedUrl(url, server.origin)) {
       return route.continue();
     }
     blockedRequests.push(url);
     return route.abort();
   });
 
-  await page.goto(pathToFileURL(indexHtmlPath).href, { waitUntil: 'load' });
+  await page.goto(server.baseUrl, { waitUntil: 'load' });
   const readiness = await page.evaluate(async () => {
     const w = window as unknown as {
       __waitReady?: () => Promise<{ fontsLoaded: boolean; wordCount: number }>;

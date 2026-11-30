@@ -1,0 +1,29 @@
+{
+  "id": "vivid-pop",
+  "name": { "vi": "Rực rỡ", "en": "Vivid Pop" },
+  "vars": {
+    "--c-bg": "#14102B",
+    "--c-bg-2": "#22194A",
+    "--c-surface": "#1D173D",
+    "--c-text": "#F8FAFC",
+    "--c-muted": "#CBD5E1",
+    "--c-primary": "#A78BFA",
+    "--c-secondary": "#FF3D81",
+    "--c-accent": "#FBBF24",
+    "--c-on-primary": "#0B081A",
+    "--c-danger": "#F87171",
+    "--f-heading": "'Montserrat', sans-serif",
+    "--f-body": "'Inter', sans-serif",
+    "--fw-heading": "800",
+    "--fw-body": "500",
+    "--radius": "28px",
+    "--shadow": "0 24px 60px rgba(0, 0, 0, 0.45)",
+    "--ease": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "--dur-in": "0.4s",
+    "--dur-out": "0.25s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["cut", "zoom", "wipe"],
+  "music": { "mood": "energetic", "bpm": [118, 132] },
+  "toneHint": ["energetic", "playful"]
+}

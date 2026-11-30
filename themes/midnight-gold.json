@@ -1,0 +1,29 @@
+{
+  "id": "midnight-gold",
+  "name": { "vi": "Đêm và vàng", "en": "Midnight Gold" },
+  "vars": {
+    "--c-bg": "#0B0F1A",
+    "--c-bg-2": "#161E33",
+    "--c-surface": "#131A2C",
+    "--c-text": "#F8FAFC",
+    "--c-muted": "#CBD5E1",
+    "--c-primary": "#D4AF37",
+    "--c-secondary": "#94A3B8",
+    "--c-accent": "#F59E0B",
+    "--c-on-primary": "#0B0F1A",
+    "--c-danger": "#F87171",
+    "--f-heading": "'Montserrat', sans-serif",
+    "--f-body": "'Inter', sans-serif",
+    "--fw-heading": "700",
+    "--fw-body": "500",
+    "--radius": "24px",
+    "--shadow": "0 24px 60px rgba(0, 0, 0, 0.5)",
+    "--ease": "cubic-bezier(0.25, 0.1, 0.25, 1)",
+    "--dur-in": "0.55s",
+    "--dur-out": "0.35s"
+  },
+  "caption": { "style": "pill", "fontSize9x16": 60, "fontSize16x9": 44, "highlight": "--c-accent" },
+  "transitions": ["fade", "wipe", "zoom"],
+  "music": { "mood": "elegant", "bpm": [84, 100] },
+  "toneHint": ["luxury", "professional"]
+}

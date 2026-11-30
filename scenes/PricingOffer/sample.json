@@ -1,0 +1,33 @@
+{
+  "vi": {
+    "price": "3.990.000đ",
+    "oldPrice": "4.990.000đ",
+    "discountBadge": "Giảm 20%",
+    "note": "Ưu đãi áp dụng đến hết 30/12",
+    "includes": [
+      "Miễn phí lắp đặt tận nhà",
+      "Bảo hành chính hãng 24 tháng",
+      "Tặng bộ lõi lọc thô"
+    ]
+  },
+  "en": {
+    "price": "$159",
+    "oldPrice": "$199",
+    "discountBadge": "20% OFF",
+    "note": "Offer valid through Dec 30",
+    "includes": [
+      "Free home installation",
+      "24-month warranty included",
+      "Bonus pre-filter cartridge"
+    ]
+  },
+  "stressVi": {
+    "price": "3.990.000đ",
+    "oldPrice": "4.990.000đ",
+    "discountBadge": "Ưu đãi 20%",
+    "note": "Nguyễn Thị Thương, Phường Phước Hưng",
+    "includes": [
+      "Giao nhanh trong ngày"
+    ]
+  }
+}

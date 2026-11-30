@@ -1,10 +1,35 @@
 # Asset & Bundled Binary Attribution
 
-## Fonts
+## Fonts (SIL Open Font License 1.1)
 - **Be Vietnam Pro** (`assets/fonts/be-vietnam-pro/`)
   - Source: Google Fonts / `bettergui/BeVietnamPro` (`https://github.com/bettergui/BeVietnamPro`)
   - License: SIL Open Font License 1.1 (`assets/fonts/be-vietnam-pro/OFL.txt`)
-  - Commercial redistribution: Permitted under OFL 1.1.
+- **Inter** (`assets/fonts/inter/`)
+  - Source: Google Fonts / `rsms/inter` (`https://github.com/rsms/inter`)
+  - License: SIL Open Font License 1.1 (`assets/fonts/inter/OFL.txt`)
+- **Montserrat** (`assets/fonts/montserrat/`)
+  - Source: Google Fonts / `JulietaUla/Montserrat` (`https://github.com/JulietaUla/Montserrat`)
+  - License: SIL Open Font License 1.1 (`assets/fonts/montserrat/OFL.txt`)
+- **Lexend** (`assets/fonts/lexend/`)
+  - Source: Google Fonts / `googlefonts/lexend` (`https://github.com/googlefonts/lexend`)
+  - License: SIL Open Font License 1.1 (`assets/fonts/lexend/OFL.txt`)
+- **Nunito** (`assets/fonts/nunito/`)
+  - Source: Google Fonts / `googlefonts/nunito` (`https://github.com/googlefonts/nunito`)
+  - License: SIL Open Font License 1.1 (`assets/fonts/nunito/OFL.txt`)
+- **Noto Sans** (`assets/fonts/noto-sans/`)
+  - Source: Google Fonts / `notofonts/latin-greek-cyrillic` (`https://github.com/notofonts/latin-greek-cyrillic`)
+  - License: SIL Open Font License 1.1 (`assets/fonts/noto-sans/OFL.txt`)
+
+## Icons
+- **Lucide Icons** (`assets/icons/*.svg`, 46 curated vector icons)
+  - Source: `lucide-static@1.84.0` (`https://github.com/lucide-icons/lucide`)
+  - License: ISC License (`assets/icons/LICENSE`)
+  - Commercial redistribution: Permitted under ISC.
+
+## Sound Effects (SFX)
+- **Transition & UI Accent SFX** (`assets/sfx/pop.wav`, `assets/sfx/whoosh.wav`)
+  - Source: Synthesized via deterministic pure-math PCM generator (`scripts/generateSfx.ts`).
+  - License: Original project asset (CC0 / Project-owned, zero third-party copyright).
 
 ## Bundled Binaries (External Processes)
 - **FFmpeg & FFprobe (Win64 LGPL Shared Build)** (`resources/bin/ffmpeg/`)
