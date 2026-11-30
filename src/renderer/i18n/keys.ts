@@ -1,5 +1,6 @@
 import type {
   AgentRoleId,
+  DiagnosticItemId,
   EffortLevel,
   IngestedSourceSummary,
   ProjectStatus,
@@ -192,4 +193,17 @@ export const WORKFLOW_LANE_KEYS: Record<WorkflowLane, I18nKey> = {
   script: 'workflow.lane.script',
   scenes: 'workflow.lane.scenes',
   production: 'workflow.lane.production',
+};
+
+export const UNRESOLVED_REASON_KEYS: Record<string, I18nKey> = {
+  guessed_acronym: 'review.script.reason.guessed_acronym',
+  unknown_word: 'review.script.reason.unknown_word',
+};
+
+export const DIAGNOSTIC_ITEM_KEYS: Record<DiagnosticItemId, I18nKey> = {
+  logs: 'diagnostics.item.logs',
+  system: 'diagnostics.item.system',
+  settings: 'diagnostics.item.settings',
+  events: 'diagnostics.item.events',
+  fileTree: 'diagnostics.item.fileTree',
 };

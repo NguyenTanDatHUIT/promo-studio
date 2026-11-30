@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RenderRecordSummary } from '@shared/ipc-contract';
-import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
+import type { AspectRatio } from '@shared/schemas/common';
+import { Button, Card, DiagnosticsModal, ErrorBanner, Icon, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { extractFailure, ipc, type UiErrorInfo } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
@@ -49,6 +50,20 @@ export function RenderResultView() {
   const [error, setError] = useState<UiErrorInfo | null>(null);
   const [busyAction, setBusyAction] = useState<'cancel' | 'retry' | 'rerun' | 'dup' | null>(null);
   const [videoPlaybackFailed, setVideoPlaybackFailed] = useState<Record<string, boolean>>({});
+  const [formatFilter, setFormatFilter] = useState<'all' | AspectRatio>('all');
+  const [diagOpen, setDiagOpen] = useState(false);
+
+  const visibleRenders = useMemo(
+    () => (formatFilter === 'all' ? renders : renders.filter((r) => r.format === formatFilter)),
+    [renders, formatFilter],
+  );
+  const formatCounts = useMemo(
+    () => ({
+      '9:16': renders.filter((r) => r.format === '9:16').length,
+      '16:9': renders.filter((r) => r.format === '16:9').length,
+    }),
+    [renders],
+  );
 
   const loadRenders = useCallback(async () => {
     if (!activeProjectId) {
@@ -196,14 +211,23 @@ export function RenderResultView() {
           tone="danger"
           code="RENDER_FAILED"
           action={
-            <Button
-              size="sm"
-              variant="primary"
-              loading={busyAction === 'retry'}
-              onClick={() => void handleRetryRender()}
-            >
-              {t('common.retry')}
-            </Button>
+            <div className="row-wrap">
+              <Button
+                size="sm"
+                variant="primary"
+                loading={busyAction === 'retry'}
+                onClick={() => void handleRetryRender()}
+              >
+                {t('common.retry')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setDiagOpen(true)}
+              >
+                {t('result.exportDiag')}
+              </Button>
+            </div>
           }
         />
       )}
@@ -215,8 +239,32 @@ export function RenderResultView() {
           </Button>
         </Card>
       ) : (
-        <div className="grid-2">
-          {renders.map((render) => {
+        <>
+          {renders.length > 0 && (formatCounts['9:16'] > 0 && formatCounts['16:9'] > 0) && (
+            <div className="tabs" role="tablist" aria-label={t('result.title')}>
+              {(
+                [
+                  { id: 'all', label: t('result.formatAll') },
+                  { id: '9:16', label: t('result.vertical') },
+                  { id: '16:9', label: t('result.horizontal') },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  className="tabs__tab"
+                  aria-selected={formatFilter === tab.id}
+                  onClick={() => setFormatFilter(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="grid-2">
+            {visibleRenders.map((render) => {
             const sizeMb = render.sizeBytes
               ? (render.sizeBytes / (1024 * 1024)).toFixed(1)
               : '0.0';
@@ -290,7 +338,8 @@ export function RenderResultView() {
               </Card>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       <Card>
@@ -309,8 +358,20 @@ export function RenderResultView() {
           >
             {t('result.duplicateBtn')}
           </Button>
+          <Button
+            variant="ghost"
+            onClick={() => setDiagOpen(true)}
+          >
+            {t('result.exportDiag')}
+          </Button>
         </div>
       </Card>
+
+      <DiagnosticsModal
+        open={diagOpen}
+        projectId={activeProjectId}
+        onClose={() => setDiagOpen(false)}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { NodeId } from '@shared/schemas/common';
 import { WORKFLOW_NODES } from '@shared/workflow';
-import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
+import { Button, Card, DiagnosticsModal, ErrorBanner, Icon, StatusBadge } from '../../components';
 import { useT, type I18nKey } from '../../i18n';
 import { WORKFLOW_NODE_KEYS } from '../../i18n/keys';
 import { extractFailure, ipc } from '../../lib/ipc';
@@ -40,6 +40,7 @@ export function WorkflowView() {
   const [selectedNodeId, setSelectedNodeId] = useState<NodeId | null>(null);
   const [bottomTab, setBottomTab] = useState<BottomTab>('log');
   const [busyAction, setBusyAction] = useState<'cancel' | 'resume' | 'retry' | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -203,6 +204,15 @@ export function WorkflowView() {
               {t('workflow.cancel')}
             </Button>
           )}
+          {Object.values(hydrated.nodes).some((node) => node.state === 'error') && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setDiagOpen(true)}
+            >
+              {t('result.exportDiag')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -307,6 +317,12 @@ export function WorkflowView() {
         onClose={() => setSelectedNodeId(null)}
         onRetryNode={(nodeId) => void handleRetryNode(nodeId)}
         onOpenGate={openGate}
+      />
+
+      <DiagnosticsModal
+        open={diagOpen}
+        projectId={activeProjectId}
+        onClose={() => setDiagOpen(false)}
       />
     </div>
   );

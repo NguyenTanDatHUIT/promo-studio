@@ -3,7 +3,7 @@ import type { NormalizedScriptLine } from '@shared/ipc-contract';
 import type { ScriptLine } from '@shared/schemas/script-storyboard';
 import { Button, Icon, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
-import { SCRIPT_BEAT_KEYS } from '../../i18n/keys';
+import { SCRIPT_BEAT_KEYS, UNRESOLVED_REASON_KEYS } from '../../i18n/keys';
 
 export interface ScriptLineRowProps {
   line: ScriptLine;
@@ -167,7 +167,13 @@ export function ScriptLineRow({
                 <div className="stack-sm" style={{ width: '100%' }}>
                   <div className="row-between">
                     <strong>{t('review.script.unresolved', { term: item.term })}</strong>
-                    {item.reason && <span className="field__hint">{item.reason}</span>}
+                    {item.reason && (
+                      <span className="field__hint">
+                        {UNRESOLVED_REASON_KEYS[item.reason]
+                          ? t(UNRESOLVED_REASON_KEYS[item.reason]!)
+                          : item.reason}
+                      </span>
+                    )}
                   </div>
 
                   <div className="row-wrap">

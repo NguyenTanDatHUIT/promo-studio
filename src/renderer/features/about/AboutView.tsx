@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, ErrorBanner } from '../../components';
+import type { LicenseHooksInfo } from '@shared/ipc-contract';
+import { Button, Card, DiagnosticsModal, ErrorBanner } from '../../components';
 import { useT } from '../../i18n';
 import { extractFailure, ipc, type UiErrorInfo } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
 
 export function AboutView() {
-  const { t, tError } = useT();
+  const { t } = useT();
   const appInfo = useAppStore((s) => s.appInfo);
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const projects = useAppStore((s) => s.projects);
-  const addToast = useAppStore((s) => s.addToast);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiErrorInfo | null>(null);
   const [licenseText, setLicenseText] = useState('');
   const [attributionText, setAttributionText] = useState('');
-  const [exportingDiag, setExportingDiag] = useState(false);
+  const [hooksInfo, setHooksInfo] = useState<LicenseHooksInfo | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
 
   const targetProjectId = activeProjectId ?? projects[0]?.id ?? null;
 
@@ -23,37 +24,27 @@ export function AboutView() {
     let active = true;
     void (async () => {
       setLoading(true);
-      const res = await ipc.listLicenses();
+      const [licRes, hooksRes] = await Promise.all([
+        ipc.listLicenses(),
+        ipc.getLicenseHooksInfo(),
+      ]);
       if (!active) return;
-      if (!res.ok) {
-        setError(extractFailure(res));
+      if (!licRes.ok) {
+        setError(extractFailure(licRes));
         setLoading(false);
         return;
       }
-      setLicenseText(res.data.text);
-      setAttributionText(res.data.attribution);
+      setLicenseText(licRes.data.text);
+      setAttributionText(licRes.data.attribution);
+      if (hooksRes.ok) {
+        setHooksInfo(hooksRes.data);
+      }
       setLoading(false);
     })();
     return () => {
       active = false;
     };
   }, []);
-
-  const handleExportSupport = async () => {
-    if (!targetProjectId) {
-      addToast({ tone: 'info', title: t('about.diagnosticsNoProject') });
-      return;
-    }
-    setExportingDiag(true);
-    const res = await ipc.exportProject(targetProjectId, { includeVideos: false });
-    setExportingDiag(false);
-    if (!res.ok) {
-      const err = extractFailure(res);
-      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
-      return;
-    }
-    addToast({ tone: 'success', title: t('about.diagnosticsDone', { path: res.data.zipPath }) });
-  };
 
   return (
     <div className="stack-lg">
@@ -75,15 +66,26 @@ export function AboutView() {
         </div>
       </Card>
 
+      {hooksInfo && (
+        <Card title={t('about.licenseHookTitle')}>
+          <div className="stack-xs">
+            <div>{t('about.updateChannel', { channel: hooksInfo.updateChannel })}</div>
+            <div>{t('about.licenseState', { state: hooksInfo.licenseState })}</div>
+            <div className="field__hint mono">
+              {t('about.supportUrl', { url: hooksInfo.supportUrl })}
+            </div>
+            <div className="field__hint mono">
+              {t('about.releaseNotesUrl', { url: hooksInfo.releaseNotesUrl })}
+            </div>
+          </div>
+        </Card>
+      )}
+
       <Card title={t('about.support')}>
         <div className="stack-md">
           <p className="muted prose-limit">{t('about.supportText')}</p>
           <div>
-            <Button
-              variant="secondary"
-              loading={exportingDiag}
-              onClick={() => void handleExportSupport()}
-            >
+            <Button variant="secondary" onClick={() => setDiagOpen(true)}>
               {t('about.diagnosticsBtn')}
             </Button>
           </div>
@@ -109,6 +111,12 @@ export function AboutView() {
           </pre>
         </Card>
       )}
+
+      <DiagnosticsModal
+        open={diagOpen}
+        projectId={targetProjectId}
+        onClose={() => setDiagOpen(false)}
+      />
     </div>
   );
 }

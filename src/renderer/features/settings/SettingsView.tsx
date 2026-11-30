@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { ReduceMotionMode, ThemeMode } from '@shared/ipc-contract';
-import { Button, Card, ErrorBanner, Icon } from '../../components';
+import { Button, Card, DiagnosticsModal, ErrorBanner, Icon } from '../../components';
 import { useT } from '../../i18n';
 import {
   MOTION_LABEL_KEYS,
@@ -34,6 +35,8 @@ export function SettingsView() {
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const pickProjectsFolder = useAppStore((s) => s.pickProjectsFolder);
   const openFolder = useAppStore((s) => s.openFolder);
+  const activeProjectId = useAppStore((s) => s.activeProjectId);
+  const [diagOpen, setDiagOpen] = useState(false);
 
   if (!settings) {
     return null;
@@ -254,6 +257,13 @@ export function SettingsView() {
                     <option value="debug">{t('settings.advanced.logLevel.debug')}</option>
                   </select>
                 </div>
+
+                <div className="field">
+                  <Button variant="secondary" onClick={() => setDiagOpen(true)}>
+                    <Icon name="info" size={16} />
+                    <span>{t('settings.advanced.diagnostics')}</span>
+                  </Button>
+                </div>
               </div>
             </Card>
 
@@ -266,6 +276,12 @@ export function SettingsView() {
           </div>
         )}
       </div>
+
+      <DiagnosticsModal
+        open={diagOpen}
+        projectId={activeProjectId}
+        onClose={() => setDiagOpen(false)}
+      />
     </div>
   );
 }

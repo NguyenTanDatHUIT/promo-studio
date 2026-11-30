@@ -7,6 +7,8 @@ import type {
   CliDetectEntry,
   CliTestInput,
   CliTestResult,
+  DiagnosticItemId,
+  DiagnosticPreviewItem,
   E2eSimulateWorkflowInput,
   EnvCheckReport,
   IngestedSourceSummary,
@@ -20,6 +22,7 @@ import type {
   InputExtractBrandKitResult,
   InputRemoveBg,
   InputRemoveBgResult,
+  LicenseHooksInfo,
   PersistedWorkflowEvent,
   PickFilesInput,
   ProjectCreateInput,
@@ -314,6 +317,27 @@ export const ipc = {
   listLicenses: (): Promise<IpcResult<{ text: string; attribution: string }>> =>
     window.promoStudio
       ? window.promoStudio.listLicenses()
+      : Promise.resolve(missingBridgeFailure()),
+
+  getLicenseHooksInfo: (): Promise<IpcResult<LicenseHooksInfo>> =>
+    window.promoStudio
+      ? window.promoStudio.getLicenseHooksInfo()
+      : Promise.resolve(missingBridgeFailure()),
+
+  previewDiagnostics: (
+    projectId?: string,
+  ): Promise<IpcResult<{ items: DiagnosticPreviewItem[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.previewDiagnostics(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  exportDiagnostics: (opts?: {
+    projectId?: string;
+    includeItems?: DiagnosticItemId[];
+    outPath?: string;
+  }): Promise<IpcResult<{ zipPath: string; sizeBytes: number; includedItems: DiagnosticItemId[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.exportDiagnostics(opts)
       : Promise.resolve(missingBridgeFailure()),
 
   pickFolder: (defaultPath?: string): Promise<IpcResult<{ path: string | null }>> =>

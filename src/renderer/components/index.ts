@@ -1,5 +1,6 @@
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
+export { DiagnosticsModal, type DiagnosticsModalProps } from './DiagnosticsModal';
 export { Drawer, type DrawerProps } from './Drawer';
 export { ErrorBanner, type ErrorBannerProps } from './ErrorBanner';
 export { Icon, type IconName, type IconProps } from './Icon';
