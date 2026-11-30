@@ -1,0 +1,29 @@
+{
+  "vi": {
+    "title": "Nước sinh hoạt dễ gặp vấn đề gì?",
+    "points": [
+      "Mùi clo và cặn bẩn khó chịu",
+      "Tốn tiền mua nước đóng chai",
+      "Đun sôi mất thời gian mỗi ngày"
+    ],
+    "icons": ["alert-circle", "x-circle", "clock"]
+  },
+  "en": {
+    "title": "Common daily tap water hassles",
+    "points": [
+      "Lingering chlorine taste and odor",
+      "High monthly bottled water costs",
+      "Boiling water takes time daily"
+    ],
+    "icons": ["alert-circle", "x-circle", "clock"]
+  },
+  "stressVi": {
+    "title": "Nguyễn Thị Thương ở Phường Phước Hưng",
+    "points": [
+      "Đường ống cũ dễ đóng cặn vàng",
+      "Nước đục sau mỗi cơn mưa lớn",
+      "Lo ngại an toàn cho trẻ nhỏ"
+    ],
+    "icons": ["alert-triangle", "x-circle", "alert-circle"]
+  }
+}

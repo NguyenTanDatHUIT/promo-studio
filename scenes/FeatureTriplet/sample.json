@@ -1,0 +1,62 @@
+{
+  "vi": {
+    "title": "3 điểm nổi bật vượt trội",
+    "items": [
+      {
+        "label": "Lọc siêu sạch 99,9%",
+        "detail": "Loại bỏ clo và kim loại nặng",
+        "icon": "droplet"
+      },
+      {
+        "label": "Tiết kiệm điện 40%",
+        "detail": "Vận hành êm suốt cả ngày",
+        "icon": "zap"
+      },
+      {
+        "label": "Bảo hành 24 tháng",
+        "detail": "Đổi mới lõi lọc tận nhà",
+        "icon": "shield-check"
+      }
+    ]
+  },
+  "en": {
+    "title": "3 standout benefits",
+    "items": [
+      {
+        "label": "99.9% Pure Filter",
+        "detail": "Removes chlorine and heavy metals",
+        "icon": "droplet"
+      },
+      {
+        "label": "Saves 40% Energy",
+        "detail": "Whisper-quiet daily operation",
+        "icon": "zap"
+      },
+      {
+        "label": "24-Month Warranty",
+        "detail": "At-home filter replacement service",
+        "icon": "shield-check"
+      }
+    ]
+  },
+  "stressVi": {
+    "title": "Nguyễn Thị Thương ưu tiên",
+    "items": [
+      {
+        "label": "Phường Phước Hưng",
+        "detail": "Giao nhanh trong hai giờ liền",
+        "icon": "truck"
+      },
+      {
+        "label": "Giữ khoáng tự nhiên",
+        "detail": "Tốt cho sức khỏe cả gia đình",
+        "icon": "heart"
+      },
+      {
+        "label": "Đổi trả dễ dàng",
+        "detail": "Hỗ trợ kỹ thuật suốt bảy ngày",
+        "icon": "check-circle"
+      }
+    ]
+  }
+}

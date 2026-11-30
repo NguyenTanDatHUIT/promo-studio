@@ -1,0 +1,78 @@
+.scene-ProblemPain {
+  justify-content: flex-start;
+  gap: 36px;
+}
+
+.format-16x9 .scene-ProblemPain {
+  justify-content: center;
+  gap: 40px;
+}
+
+.problem-title {
+  font-family: var(--f-heading);
+  font-size: 68px;
+  font-weight: var(--fw-heading, 800);
+  line-height: 1.25;
+  color: var(--c-text);
+}
+
+.format-16x9 .problem-title {
+  font-size: 60px;
+}
+
+.problem-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+.format-16x9 .problem-list {
+  gap: 24px;
+  max-width: 1560px;
+}
+
+.problem-item {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 26px 32px;
+  border-radius: var(--radius, 24px);
+  background: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-danger) 30%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.format-16x9 .problem-item {
+  padding: 24px 36px;
+}
+
+.problem-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--c-danger) 14%, var(--c-surface));
+  color: var(--c-danger);
+  flex-shrink: 0;
+}
+
+.problem-icon svg {
+  width: 40px;
+  height: 40px;
+}
+
+.problem-text {
+  font-family: var(--f-body);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--c-text);
+}
+
+.format-16x9 .problem-text {
+  font-size: 44px;
+}

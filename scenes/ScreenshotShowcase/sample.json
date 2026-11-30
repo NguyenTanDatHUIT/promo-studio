@@ -1,0 +1,20 @@
+{
+  "vi": {
+    "assetId": "app-screenshot",
+    "caption": "Xem bảng giá & đặt lịch chỉ trong 30 giây",
+    "device": "browser",
+    "highlight": { "x": 0.08, "y": 0.12, "w": 0.84, "h": 0.24 }
+  },
+  "en": {
+    "assetId": "app-screenshot",
+    "caption": "View plans and book online in 30 seconds",
+    "device": "browser",
+    "highlight": { "x": 0.08, "y": 0.12, "w": 0.84, "h": 0.24 }
+  },
+  "stressVi": {
+    "assetId": "app-screenshot",
+    "caption": "Nguyễn Thị Thương, Phường Phước Hưng",
+    "device": "phone",
+    "highlight": { "x": 0.08, "y": 0.12, "w": 0.84, "h": 0.24 }
+  }
+}

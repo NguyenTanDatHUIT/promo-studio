@@ -1,0 +1,116 @@
+.scene-ScreenshotShowcase {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 24px;
+}
+
+.format-16x9 .scene-ScreenshotShowcase {
+  justify-content: center;
+  gap: 24px;
+}
+
+.shot-caption {
+  font-family: var(--f-heading);
+  font-size: 58px;
+  font-weight: var(--fw-heading, 800);
+  line-height: 1.25;
+  color: var(--c-text);
+  text-align: center;
+}
+
+.format-16x9 .shot-caption {
+  font-size: 48px;
+}
+
+.shot-frame {
+  width: 100%;
+  height: 820px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius, 24px);
+  overflow: hidden;
+  background: var(--c-surface);
+  border: 3px solid color-mix(in srgb, var(--c-primary) 26%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.format-16x9 .shot-frame {
+  max-width: 1460px;
+  height: 690px;
+}
+
+.shot-frame[data-device="phone"] {
+  max-width: 560px;
+  border-radius: 44px;
+  border-width: 8px;
+  border-color: var(--c-text);
+}
+
+.shot-frame[data-device="none"] .shot-chrome-browser,
+.shot-frame[data-device="none"] .shot-chrome-phone,
+.shot-frame[data-device="browser"] .shot-chrome-phone,
+.shot-frame[data-device="phone"] .shot-chrome-browser {
+  display: none;
+}
+
+.shot-chrome-browser {
+  height: 48px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--c-bg-2);
+  border-bottom: 2px solid color-mix(in srgb, var(--c-muted) 20%, transparent);
+  flex-shrink: 0;
+}
+
+.shot-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--c-muted);
+  opacity: 0.55;
+}
+
+.shot-chrome-phone {
+  height: 36px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--c-surface);
+  flex-shrink: 0;
+}
+
+.shot-notch {
+  width: 120px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--c-text);
+  opacity: 0.8;
+}
+
+.shot-viewport {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: var(--c-bg);
+}
+
+.shot-img {
+  width: 100%;
+  height: auto;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.shot-highlight {
+  display: none;
+  position: absolute;
+  border: 6px solid var(--c-accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c-accent) 16%, transparent);
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.22);
+  pointer-events: none;
+}

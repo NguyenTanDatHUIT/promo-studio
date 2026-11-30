@@ -1,0 +1,20 @@
+{
+  "vi": {
+    "badge": "Mới 2026",
+    "productName": "NanoClean Pro UV",
+    "tagline": "Uống trực tiếp tại vòi, giữ khoáng tự nhiên",
+    "assetId": "product-bottle"
+  },
+  "en": {
+    "badge": "New 2026",
+    "productName": "NanoClean Pro UV",
+    "tagline": "Pure tap water with natural minerals",
+    "assetId": "product-bottle"
+  },
+  "stressVi": {
+    "badge": "Mới Phước Hưng",
+    "productName": "Nguyễn Thị Thương Pro",
+    "tagline": "Nguyễn Thị Thương ở Phường Phước Hưng",
+    "assetId": "product-bottle"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "vi": {
+    "beforeLabel": "Trước",
+    "afterLabel": "Sau",
+    "beforeAssetId": "before-state",
+    "afterAssetId": "after-state",
+    "caption": "Khác biệt rõ ràng ngay lần đầu"
+  },
+  "en": {
+    "beforeLabel": "Before",
+    "afterLabel": "After",
+    "beforeAssetId": "before-state",
+    "afterAssetId": "after-state",
+    "caption": "Visible difference from day one"
+  },
+  "stressVi": {
+    "beforeLabel": "Chưa lọc",
+    "afterLabel": "Đã lọc",
+    "beforeAssetId": "before-state",
+    "afterAssetId": "after-state",
+    "caption": "Nguyễn Thị Thương, Phường Phước Hưng"
+  }
+}

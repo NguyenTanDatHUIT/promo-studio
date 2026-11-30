@@ -1,0 +1,101 @@
+.scene-FeatureTriplet {
+  justify-content: flex-start;
+  gap: 28px;
+}
+
+.format-16x9 .scene-FeatureTriplet {
+  justify-content: center;
+  gap: 40px;
+}
+
+.triplet-title {
+  font-family: var(--f-heading);
+  font-size: 64px;
+  font-weight: var(--fw-heading, 800);
+  line-height: 1.25;
+  color: var(--c-text);
+  text-align: center;
+}
+
+.format-16x9 .triplet-title {
+  font-size: 56px;
+  text-align: left;
+}
+
+.triplet-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+}
+
+.format-16x9 .triplet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.triplet-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  padding: 22px 28px;
+  border-radius: var(--radius, 24px);
+  background: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 22%, transparent);
+  box-shadow: var(--shadow);
+}
+
+.format-16x9 .triplet-card {
+  flex-direction: column;
+  padding: 32px;
+  gap: 22px;
+}
+
+.triplet-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  flex-shrink: 0;
+}
+
+.triplet-icon svg {
+  width: 38px;
+  height: 38px;
+}
+
+.triplet-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.triplet-label {
+  font-family: var(--f-heading);
+  font-size: 56px;
+  font-weight: var(--fw-heading, 800);
+  line-height: 1.25;
+  color: var(--c-text);
+}
+
+.format-16x9 .triplet-label {
+  font-size: 46px;
+}
+
+.triplet-detail {
+  font-family: var(--f-body);
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--c-muted);
+}
+
+.format-16x9 .triplet-detail {
+  font-size: 40px;
+}
