@@ -166,9 +166,12 @@ export function WorkflowDiagram({
     const st: NodeState = info.state;
     const stateLabel = t(WORKFLOW_STATE_KEYS[st]);
     const nodeName = t(WORKFLOW_NODE_KEYS[meta.id]);
-    const attemptText =
-      info.attempts > 1 ? ` · ${t('workflow.attempt', { n: info.attempts, max: 3 })}` : '';
-    const subText = info.message || (attemptText ? attemptText.slice(3) : stateLabel);
+    const attemptLabel =
+      info.attempts > 1 ? t('workflow.attempt', { n: info.attempts, max: 3 }) : '';
+    const subText = info.message || attemptLabel || stateLabel;
+    const detailParts: string[] = [];
+    if (subText !== stateLabel) detailParts.push(stateLabel);
+    if (attemptLabel && !subText.includes(attemptLabel)) detailParts.push(attemptLabel);
     const pct = info.progress !== undefined ? Math.round(info.progress * 100) : 0;
     const iconChar =
       st === 'done' ? '✓' : st === 'error' ? '!' : st === 'skipped' ? '–' : NODE_ICONS[meta.id];
@@ -192,21 +195,22 @@ export function WorkflowDiagram({
           .join(' ')}
         aria-label={t('workflow.nodeLabel', {
           name: nodeName,
-          state: stateLabel,
-          detail:
-            info.attempts > 1 ? `, ${t('workflow.attempt', { n: info.attempts, max: 3 })}` : '',
+          state: subText,
+          detail: detailParts.length > 0 ? `, ${detailParts.join(', ')}` : '',
         })}
         title={`${nodeName} — ${subText}`}
         onClick={() => onSelectNode(meta.id)}
         onKeyDown={(e) => handleNodeKeyDown(idx, e)}
       >
-        <span className="wf-node__top" aria-hidden="true">
-          <span className="wf-node__icon">{iconChar}</span>
+        <span className="wf-node__top">
+          <span className="wf-node__icon" aria-hidden="true">
+            {iconChar}
+          </span>
+          {' '}
           <span>{nodeName}</span>
         </span>
-        <span className="wf-node__sub" aria-hidden="true">
-          {subText}
-        </span>
+        {' '}
+        <span className="wf-node__sub">{subText}</span>
         <span className="wf-node__pg" aria-hidden="true">
           <span className="wf-node__pg-fill" style={{ width: `${pct}%` }} />
         </span>
