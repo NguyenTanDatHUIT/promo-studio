@@ -33,6 +33,8 @@ renders/
 # Test artifacts
 tests/gallery/
 tests/output/
+test-results/
+playwright-report/
 coverage/
 
 # OS & editor

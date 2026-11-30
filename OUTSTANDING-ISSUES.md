@@ -34,4 +34,17 @@
 
 ## Phase 5
 1. **Localized Pronunciation Unresolved-Reason Labels (`ScriptLineRow.tsx:170`)**
-   - Automated E2E (`8/8` passing in both dev Electron and `PROMO_STUDIO_E2E_PACKAGED=1` packaged `.exe`, with 0 `axe-core` serious/critical violations) passed cleanly; `@verifier` noted `ScriptLineRow.tsx` renders `item.reason` enum (`guessed_acronym` / `unknown_word`) raw instead of a localized label, scheduled for Phase 6 UI polish.
+   - Automated E2E (`8/8` passing in both dev Electron and `PROMO_STUDIO_E2E_PACKAGED=1` packaged `.exe`, with 0 `axe-core` serious/critical violations) passed cleanly; `@verifier` noted `ScriptLineRow.tsx` renders `item.reason` enum (`guessed_acronym` / `unknown_word`) raw instead of a localized label, scheduled for Phase 6 UI polish (**resolved in Phase 6 commit `eb7af4a`**).
+
+## Phase 6 & Release QA
+1. **Separate Clean Windows 10/11 VM Install & Uninstall QA (`00-START-HERE.md` §5 & `18-TESTING.md` §9)**
+   - **Verified locally:** `npm run make` generated Squirrel installer (`out/make/squirrel.windows/x64/Promo Video Studio-0.1.0 Setup.exe`, 548.5 MB) and portable ZIP (`Promo Video Studio-win32-x64-0.1.0.zip`, 563.9 MB), and the packaged `.exe` passed isolated `PATH` render tests (`~16.1s` 15s MP4) and packaged Playwright E2E (`npm run e2e:packaged`).
+   - **Remaining manual step:** Full GUI install -> create/render -> uninstall cycle on a completely separate fresh Windows 10/11 VM with zero dev tools remains a manual release-engineering step.
+2. **Guided Manual Quality Checks (`18-TESTING.md` §9)**
+   - Automated suites cover `normalizeVi` (66 cases), `mix.ts` EBU R128 (`-14..-17 LUFS`), `verify:gallery` (432 layout/contrast/safe-zone stills), `axe-core` (0 serious/critical across all screens), and `REAL_CLI=1` probe (`claude` & `agy` passed `testCliConnection` + `runStrategist`; `codex` failed on host due to `~/.codex/config.toml` specifying `'gpt-6.1-sol'` which ChatGPT accounts reject). Subjective human listening/viewing across sample videos (`18-TESTING.md` §9) requires human sign-off prior to distribution.
+3. **Optional On-Demand Model Downloads (BiRefNet-ONNX, VieNeu v3, whisper.cpp)**
+   - To keep the base installer compact and comply strictly with commercial licensing, optional local models (`onnx-community/BiRefNet-ONNX` MIT ~170–220 MB, VieNeu-TTS v3 Apache-2.0, `whisper.cpp` MIT ggml weights) are downloaded only upon user confirmation when first invoked, with built-in offline fallbacks (original image without bg-removal, `edge` / `mock` TTS, even word-timing alignment).
+4. **Third-Party AI CLI Consumer OAuth ToS (`05-LLM-CLI-ADAPTERS.md` §8)**
+   - Consumer OAuth plans for `agy`, `claude`, and `codex` carry ToS restrictions regarding automated third-party harnesses; Settings AI tab displays `settings.ai.terms` and recommends API-key auth for commercial/automated use.
+5. **30s 9:16 Render Benchmark (`scripts/benchmark-render.ts`, `82cf9ec`)**
+   - Measured real 6-scene 30s `9:16` (1080×1920 @ 30fps) render via `PlaywrightFfmpegEngine`: **41,805 ms** (`41.8s <= 90s` target) and **714 MB** peak working-set RAM (`<= 2048 MB` target).

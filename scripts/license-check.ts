@@ -203,20 +203,24 @@ async function main(): Promise<void> {
 
   const outTxt = [
     'PROMO VIDEO STUDIO — THIRD PARTY LICENSES',
-    `Generated: ${new Date().toISOString()}`,
     '',
     '== NPM Production Dependencies ==',
     ...npmDeps.map((d) => `- ${d.name}: ${d.license}${d.repository ? ` (${d.repository})` : ''}`),
     '',
-    '== Bundled Fonts, Models & External Binaries ==',
-    '- Be Vietnam Pro: SIL Open Font License 1.1 (assets/fonts/be-vietnam-pro/OFL.txt)',
+    '== Bundled Fonts, Icons, SFX, Models & External Binaries ==',
+    '- Bundled Vietnamese Fonts (Be Vietnam Pro, Inter, Montserrat, Lexend, Nunito, Noto Sans): SIL Open Font License 1.1 (assets/fonts/*/OFL.txt)',
+    '- Bundled SVG Icons (lucide-static): ISC License (assets/icons/LICENSE)',
+    '- Bundled Sound Effects (pop.wav, whoosh.wav): Project-owned synthesized PCM (scripts/generateSfx.ts)',
     `- FFmpeg / FFprobe (${ffmpegAudit.version}): LGPL v2.1+/v3 shared build, no GPL/x264 (resources/bin/ffmpeg/LICENSE.txt)`,
     '- Chromium Headless Shell: BSD-3-Clause (resources/bin/playwright-browsers/)',
     '- Background Removal Model (onnx-community/BiRefNet-ONNX, downloaded on user consent): MIT',
     '',
   ].join('\n');
 
-  writeFileSync(path.resolve(process.cwd(), 'THIRD_PARTY_LICENSES'), outTxt, 'utf8');
+  const licOutPath = path.resolve(process.cwd(), 'THIRD_PARTY_LICENSES');
+  if (!existsSync(licOutPath) || readFileSync(licOutPath, 'utf8') !== outTxt) {
+    writeFileSync(licOutPath, outTxt, 'utf8');
+  }
 
   const pkgJson = JSON.parse(readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
