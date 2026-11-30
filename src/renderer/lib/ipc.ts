@@ -7,6 +7,19 @@ import type {
   CliTestInput,
   CliTestResult,
   EnvCheckReport,
+  IngestedSourceSummary,
+  InputAddBrief,
+  InputAddDoc,
+  InputAddImage,
+  InputAddUrl,
+  InputBuildProjectInput,
+  InputBuildProjectInputResult,
+  InputExtractBrandKit,
+  InputExtractBrandKitResult,
+  InputRemoveBg,
+  InputRemoveBgResult,
+  PickFilesInput,
+  ProjectCreateInput,
   ProjectSummary,
 } from '@shared/ipc-contract';
 
@@ -49,9 +62,63 @@ export const ipc = {
   checkEnv: (): Promise<IpcResult<EnvCheckReport>> =>
     window.promoStudio ? window.promoStudio.checkEnv() : Promise.resolve(missingBridgeFailure()),
 
-  listProjects: (): Promise<IpcResult<{ projects: ProjectSummary[] }>> =>
+  listProjects: (includeDeleted = false): Promise<IpcResult<{ projects: ProjectSummary[] }>> =>
     window.promoStudio
-      ? window.promoStudio.listProjects()
+      ? window.promoStudio.listProjects({ includeDeleted })
+      : Promise.resolve(missingBridgeFailure()),
+
+  createProject: (input: ProjectCreateInput): Promise<IpcResult<{ project: ProjectSummary }>> =>
+    window.promoStudio
+      ? window.promoStudio.createProject(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  openProject: (projectId: string): Promise<IpcResult<{ project: ProjectSummary }>> =>
+    window.promoStudio
+      ? window.promoStudio.openProject(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  deleteProject: (projectId: string, hard = false): Promise<IpcResult<{ deleted: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.deleteProject(projectId, hard)
+      : Promise.resolve(missingBridgeFailure()),
+
+  addBrief: (input: InputAddBrief): Promise<IpcResult<IngestedSourceSummary>> =>
+    window.promoStudio
+      ? window.promoStudio.addBrief(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  addImage: (input: InputAddImage): Promise<IpcResult<IngestedSourceSummary>> =>
+    window.promoStudio
+      ? window.promoStudio.addImage(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  addUrl: (input: InputAddUrl): Promise<IpcResult<IngestedSourceSummary>> =>
+    window.promoStudio
+      ? window.promoStudio.addUrl(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  addDoc: (input: InputAddDoc): Promise<IpcResult<IngestedSourceSummary>> =>
+    window.promoStudio
+      ? window.promoStudio.addDoc(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  removeBg: (input: InputRemoveBg): Promise<IpcResult<InputRemoveBgResult>> =>
+    window.promoStudio
+      ? window.promoStudio.removeBg(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  extractBrandKit: (
+    input: InputExtractBrandKit,
+  ): Promise<IpcResult<InputExtractBrandKitResult>> =>
+    window.promoStudio
+      ? window.promoStudio.extractBrandKit(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  buildProjectInput: (
+    input: InputBuildProjectInput,
+  ): Promise<IpcResult<InputBuildProjectInputResult>> =>
+    window.promoStudio
+      ? window.promoStudio.buildProjectInput(input)
       : Promise.resolve(missingBridgeFailure()),
 
   listLicenses: (): Promise<IpcResult<{ text: string; attribution: string }>> =>
@@ -62,6 +129,11 @@ export const ipc = {
   pickFolder: (defaultPath?: string): Promise<IpcResult<{ path: string | null }>> =>
     window.promoStudio
       ? window.promoStudio.pickFolder(defaultPath)
+      : Promise.resolve(missingBridgeFailure()),
+
+  pickFiles: (opts?: PickFilesInput): Promise<IpcResult<{ filePaths: string[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.pickFiles(opts)
       : Promise.resolve(missingBridgeFailure()),
 
   openPath: (targetPath: string): Promise<IpcResult<{ opened: boolean }>> =>

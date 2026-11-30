@@ -1,11 +1,14 @@
 import type {
   AgentRoleId,
   EffortLevel,
+  IngestedSourceSummary,
   ProjectStatus,
   ReduceMotionMode,
   ThemeMode,
   VoiceEngineId,
 } from '@shared/ipc-contract';
+import type { AssetRef } from '@shared/schemas/common';
+import type { ProjectInput } from '@shared/schemas/input-brief';
 import type { SettingsTabId } from '../store/appStore';
 import type { I18nKey } from './index';
 
@@ -67,4 +70,66 @@ export const PROJECT_STATUS_KEYS: Record<ProjectStatus, I18nKey> = {
   done: 'library.status.done',
   error: 'library.status.error',
   cancelled: 'library.status.cancelled',
+};
+
+export const WIZARD_PURPOSE_KEYS: Record<ProjectInput['purpose'], I18nKey> = {
+  product_intro: 'wizard.purpose.product_intro',
+  promotion: 'wizard.purpose.promotion',
+  brand: 'wizard.purpose.brand',
+  explainer: 'wizard.purpose.explainer',
+  event: 'wizard.purpose.event',
+  recruit: 'wizard.purpose.recruit',
+  other: 'wizard.purpose.other',
+};
+
+export const WIZARD_TONE_KEYS: Record<ProjectInput['tone'], I18nKey> = {
+  friendly: 'wizard.tone.friendly',
+  professional: 'wizard.tone.professional',
+  energetic: 'wizard.tone.energetic',
+  luxury: 'wizard.tone.luxury',
+  playful: 'wizard.tone.playful',
+};
+
+export const WIZARD_SOURCE_KIND_KEYS: Record<IngestedSourceSummary['kind'], I18nKey> = {
+  brief: 'wizard.sourceKind.brief',
+  url: 'wizard.sourceKind.url',
+  document: 'wizard.sourceKind.document',
+  image: 'wizard.sourceKind.image',
+};
+
+export const WIZARD_FACT_SOURCE_KEYS: Record<
+  ProjectInput['facts'][number]['source'],
+  I18nKey
+> = {
+  brief: 'wizard.sourceKind.brief',
+  url: 'wizard.sourceKind.url',
+  document: 'wizard.sourceKind.document',
+};
+
+export const WIZARD_ASSET_KIND_KEYS: Record<AssetRef['kind'], I18nKey> = {
+  logo: 'wizard.assetKind.logo',
+  product_image: 'wizard.assetKind.product_image',
+  screenshot: 'wizard.assetKind.screenshot',
+  stock: 'wizard.assetKind.stock',
+  other: 'wizard.assetKind.other',
+};
+
+export const VIDEO_THEMES = [
+  'midnight-indigo',
+  'clean-blue',
+  'warm-sunset',
+  'editorial-cream',
+  'forest-sage',
+  'bold-coral',
+] as const;
+
+export type VideoThemeId = (typeof VIDEO_THEMES)[number];
+
+export const WIZARD_THEME_KEYS: Record<VideoThemeId, I18nKey> = {
+  'midnight-indigo': 'wizard.theme.midnight-indigo',
+  'clean-blue': 'wizard.theme.clean-blue',
+  'warm-sunset': 'wizard.theme.warm-sunset',
+  'editorial-cream': 'wizard.theme.editorial-cream',
+  'forest-sage': 'wizard.theme.forest-sage',
+  'bold-coral': 'wizard.theme.bold-coral',
 };

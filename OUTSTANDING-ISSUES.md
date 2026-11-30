@@ -14,3 +14,9 @@
    - **Resolution:** Approved by `@coordinator` (#14) to use built-in `node:sqlite` (`DatabaseSync`, MIT / SQLite Public Domain), verified in both Vitest (Node 24.20.0) and packaged Electron 45.5.0 (Node 24.22.3).
 2. **Third-Party AI CLI Terms-of-Use Notice (`05-LLM-CLI-ADAPTERS.md` §8)**
    - Consumer OAuth plans for `agy`, `claude`, and `codex` carry ToS restrictions regarding third-party automated harnesses. Settings AI tab displays `settings.ai.terms` notice and users run their own local CLI/account at their own discretion; API-key auth is recommended for commercial/automated workflows.
+
+## Phase 2
+1. **Background Removal Model First-Use Download (`onnx-community/BiRefNet-ONNX`, MIT)**
+   - First-time background removal requires downloading ~170–220 MB ONNX weights from Hugging Face into `%APPDATA%\PromoStudio\models\`. The UI gates this behind an explicit user confirmation prompt (`needsDownloadConfirm: true`) and falls back gracefully to the original image if offline.
+2. **File Length Soft Target (`02-RULES.md` §H.34)**
+   - `src/main/ingest/url.ts` (667 lines) and `src/main/ingest/facts.ts` (432 lines) exceed the 400-line soft target and can be split into helper modules in a future cleanup pass.

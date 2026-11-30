@@ -14,7 +14,7 @@ import { setUiLanguage, translate, translateError, getUiLanguage } from '../i18n
 import { extractFailure, ipc, type UiErrorInfo } from '../lib/ipc';
 import { applyReduceMotion, applyThemeMode } from '../lib/theme';
 
-export type AppView = 'library' | 'settings' | 'about';
+export type AppView = 'library' | 'wizard' | 'settings' | 'about';
 export type SettingsTabId = 'general' | 'ai' | 'voice' | 'pron' | 'video' | 'storage' | 'advanced';
 
 export interface ToastMessage {
@@ -48,6 +48,8 @@ interface AppState {
   toasts: ToastMessage[];
 
   bootstrap: () => Promise<void>;
+  refreshProjects: () => Promise<void>;
+  deleteProject: (projectId: string) => Promise<boolean>;
   updateSettings: (patch: AppSettingsPatch, showSavedToast?: boolean) => Promise<boolean>;
   detectClis: (refresh?: boolean) => Promise<void>;
   testCli: (input: CliTestInput) => Promise<void>;
@@ -114,6 +116,35 @@ export const useAppStore = create<AppState>((set, get) => ({
       projects: projectsRes.ok ? projectsRes.data.projects : [],
       onboardingOpen: !settings.onboardingCompleted,
     });
+  },
+
+  refreshProjects: async () => {
+    const res = await ipc.listProjects();
+    if (!res.ok) {
+      const err = extractFailure(res);
+      get().addToast({
+        tone: 'error',
+        title: translateError(getUiLanguage(), err.code, err.params),
+        description: err.code,
+      });
+      return;
+    }
+    set({ projects: res.data.projects });
+  },
+
+  deleteProject: async (projectId) => {
+    const res = await ipc.deleteProject(projectId, false);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      get().addToast({
+        tone: 'error',
+        title: translateError(getUiLanguage(), err.code, err.params),
+        description: err.code,
+      });
+      return false;
+    }
+    await get().refreshProjects();
+    return true;
   },
 
   updateSettings: async (patch, showSavedToast = false) => {

@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import type { ThemeMode } from '@shared/ipc-contract';
-import { Button, Card, ErrorBanner, Icon, ToastRegion } from './components';
+import { Button, Card, ErrorBanner, Icon, ToastRegion, type IconName } from './components';
 import { AboutView } from './features/about/AboutView';
 import { LibraryView } from './features/library/LibraryView';
 import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
 import { SettingsView } from './features/settings/SettingsView';
+import { ProjectWizard } from './features/wizard/ProjectWizard';
 import { useT } from './i18n';
 import { THEME_LABEL_KEYS } from './i18n/keys';
 import { initThemeController } from './lib/theme';
@@ -47,7 +48,10 @@ export function App() {
       if (isEditableElement(event.target)) {
         return;
       }
-      if (event.ctrlKey && !event.shiftKey && event.key === ',') {
+      if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        setActiveView('wizard');
+      } else if (event.ctrlKey && !event.shiftKey && event.key === ',') {
         event.preventDefault();
         setActiveView('settings');
       } else if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'l') {
@@ -95,12 +99,12 @@ export function App() {
     );
   }
 
-  const navItems: ReadonlyArray<{ id: AppView; icon: 'library' | 'settings' | 'info'; label: string }> =
-    [
-      { id: 'library', icon: 'library', label: t('nav.library') },
-      { id: 'settings', icon: 'settings', label: t('nav.settings') },
-      { id: 'about', icon: 'info', label: t('nav.about') },
-    ];
+  const navItems: ReadonlyArray<{ id: AppView; icon: IconName; label: string }> = [
+    { id: 'library', icon: 'library', label: t('nav.library') },
+    { id: 'wizard', icon: 'sparkles', label: t('nav.newProject') },
+    { id: 'settings', icon: 'settings', label: t('nav.settings') },
+    { id: 'about', icon: 'info', label: t('nav.about') },
+  ];
 
   return (
     <>
@@ -196,6 +200,7 @@ export function App() {
             <main className="main-content">
               <div className="content-container">
                 {activeView === 'library' && <LibraryView />}
+                {activeView === 'wizard' && <ProjectWizard />}
                 {activeView === 'settings' && <SettingsView />}
                 {activeView === 'about' && <AboutView />}
               </div>

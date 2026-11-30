@@ -32,16 +32,16 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] Ghi nhận điều khoản dùng CLI trong `05` mục 8
 
 ## Phase 2 — Nhập liệu + thương hiệu
-- [ ] Wizard "Dự án mới" 5 bước (`10`)
-- [ ] Brief, ảnh, URL, PDF, DOCX đều ra `ProjectInput` hợp lệ
-- [ ] Chặn URL nội bộ (test các địa chỉ trong `14`)
-- [ ] Trang tĩnh + trang JS-rendered đều lấy được nội dung
-- [ ] Rút `facts` có nguồn; mâu thuẫn → `warnings`
-- [ ] Ảnh: chuẩn hóa, loại trùng, cảnh báo ảnh nhỏ
-- [ ] Tách nền ảnh sản phẩm (model đã kiểm license), PNG có alpha
-- [ ] Bảng màu từ logo + kiểm tương phản
-- [ ] Phát hiện thông tin cá nhân → cảnh báo
-- [ ] Chống prompt-injection trong nội dung nhập (test)
+- [x] Wizard "Dự án mới" 5 bước (`10`)
+- [x] Brief, ảnh, URL, PDF, DOCX đều ra `ProjectInput` hợp lệ
+- [x] Chặn URL nội bộ (test các địa chỉ trong `14`)
+- [x] Trang tĩnh + trang JS-rendered đều lấy được nội dung
+- [x] Rút `facts` có nguồn; mâu thuẫn → `warnings`
+- [x] Ảnh: chuẩn hóa, loại trùng, cảnh báo ảnh nhỏ
+- [x] Tách nền ảnh sản phẩm (model đã kiểm license `onnx-community/BiRefNet-ONNX` MIT), PNG có alpha
+- [x] Bảng màu từ logo + kiểm tương phản
+- [x] Phát hiện thông tin cá nhân → cảnh báo
+- [x] Chống prompt-injection trong nội dung nhập (test)
 
 ## Phase 3 — Thư viện cảnh + theme video
 - [ ] 12 cảnh × 2 khổ có `template/style/timeline/schema/sample`
