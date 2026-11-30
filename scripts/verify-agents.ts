@@ -101,13 +101,26 @@ async function main(): Promise<void> {
   }
 
   const input = buildSampleProjectInput();
-  const results: Array<{ cliId: CliId; ok: boolean; error?: string }> = [];
+  const results: Array<{
+    cliId: CliId;
+    ok: boolean;
+    connLatencyMs?: number;
+    durationMs: number;
+    error?: string;
+  }> = [];
 
   for (const entry of readyClis) {
+    const startedAt = Date.now();
     try {
       const conn = await testCliConnection({ cliId: entry.id });
       if (!conn.parsedOk) {
-        results.push({ cliId: entry.id, ok: false, error: 'Connection JSON probe failed' });
+        results.push({
+          cliId: entry.id,
+          ok: false,
+          connLatencyMs: conn.latencyMs,
+          durationMs: Date.now() - startedAt,
+          error: 'Connection JSON probe failed',
+        });
         continue;
       }
 
@@ -135,11 +148,17 @@ async function main(): Promise<void> {
           );
         }
       }
-      results.push({ cliId: entry.id, ok: true });
+      results.push({
+        cliId: entry.id,
+        ok: true,
+        connLatencyMs: conn.latencyMs,
+        durationMs: Date.now() - startedAt,
+      });
     } catch (err) {
       results.push({
         cliId: entry.id,
         ok: false,
+        durationMs: Date.now() - startedAt,
         error: err instanceof Error ? err.message : String(err),
       });
     }
