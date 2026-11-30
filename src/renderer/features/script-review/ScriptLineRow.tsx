@@ -117,7 +117,7 @@ export function ScriptLineRow({
                 size="sm"
                 variant={playing ? 'primary' : 'secondary'}
                 loading={previewLoading}
-                aria-label={playing ? t('review.script.stopLine') : t('review.script.playLine')}
+                title={playing ? t('review.script.stopLine') : t('review.script.playLine')}
                 onClick={(event) => {
                   event.stopPropagation();
                   onPreview(line);

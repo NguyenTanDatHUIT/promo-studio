@@ -191,7 +191,7 @@ export function LibraryView() {
                         setOpenMenuId((prev) => (prev === project.id ? null : project.id))
                       }
                     >
-                      ⋯
+                      <span aria-hidden="true">⋯</span>
                     </Button>
                     {openMenuId === project.id && (
                       <div className="menu-popover" role="menu">

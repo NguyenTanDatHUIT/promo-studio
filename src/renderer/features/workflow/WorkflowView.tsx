@@ -246,7 +246,12 @@ export function WorkflowView() {
         </div>
 
         {bottomTab === 'log' && (
-          <div className="wf-log-box" role="log">
+          <div
+            className="wf-log-box"
+            role="log"
+            tabIndex={0}
+            aria-label={t('workflow.tab.log')}
+          >
             {hydrated.logs.length === 0 ? (
               <span className="muted">{t('workflow.emptyLogs')}</span>
             ) : (

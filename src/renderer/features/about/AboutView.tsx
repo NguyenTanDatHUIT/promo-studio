@@ -96,13 +96,17 @@ export function AboutView() {
         {loading ? (
           <p className="muted">{t('common.loading')}</p>
         ) : (
-          <pre className="license-pre">{licenseText}</pre>
+          <pre className="license-pre" tabIndex={0} aria-label={t('about.licenses')}>
+            {licenseText}
+          </pre>
         )}
       </Card>
 
       {attributionText && (
         <Card title={t('about.attribution')}>
-          <pre className="license-pre">{attributionText}</pre>
+          <pre className="license-pre" tabIndex={0} aria-label={t('about.attribution')}>
+            {attributionText}
+          </pre>
         </Card>
       )}
     </div>

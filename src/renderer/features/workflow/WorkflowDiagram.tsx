@@ -200,13 +200,13 @@ export function WorkflowDiagram({
         onClick={() => onSelectNode(meta.id)}
         onKeyDown={(e) => handleNodeKeyDown(idx, e)}
       >
-        <span className="wf-node__top">
-          <span className="wf-node__icon" aria-hidden="true">
-            {iconChar}
-          </span>
+        <span className="wf-node__top" aria-hidden="true">
+          <span className="wf-node__icon">{iconChar}</span>
           <span>{nodeName}</span>
         </span>
-        <span className="wf-node__sub">{subText}</span>
+        <span className="wf-node__sub" aria-hidden="true">
+          {subText}
+        </span>
         <span className="wf-node__pg" aria-hidden="true">
           <span className="wf-node__pg-fill" style={{ width: `${pct}%` }} />
         </span>
@@ -225,7 +225,7 @@ export function WorkflowDiagram({
             aria-label={t('workflow.zoomOut')}
             onClick={() => setZoom((z) => Math.max(0.7, Number((z - 0.1).toFixed(2))))}
           >
-            −
+            <span aria-hidden="true">−</span>
           </Button>
           <span className="field__hint tabular-nums">{Math.round(zoom * 100)}%</span>
           <Button
@@ -234,7 +234,7 @@ export function WorkflowDiagram({
             aria-label={t('workflow.zoomIn')}
             onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
           >
-            +
+            <span aria-hidden="true">+</span>
           </Button>
           <Button
             size="sm"
@@ -252,6 +252,8 @@ export function WorkflowDiagram({
       <div
         ref={viewportRef}
         className="wf-stage-viewport"
+        tabIndex={0}
+        aria-label={t('workflow.title')}
         onWheel={(event) => {
           if (event.ctrlKey) {
             event.preventDefault();
