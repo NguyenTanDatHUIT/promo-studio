@@ -579,6 +579,37 @@ export interface ProjectOpenResult {
   artifacts: ArtifactSummary[];
 }
 
+// Phase 6: Diagnostics Bundle & License/Update Placeholder Hooks
+export const DiagnosticItemIdSchema = z.enum(['logs', 'system', 'settings', 'events', 'fileTree']);
+export type DiagnosticItemId = z.infer<typeof DiagnosticItemIdSchema>;
+
+export const DiagnosticsPreviewInputSchema = z.object({
+  projectId: z.string().optional(),
+});
+
+export const DiagnosticsExportInputSchema = z.object({
+  projectId: z.string().optional(),
+  includeItems: z.array(DiagnosticItemIdSchema).optional(),
+  outPath: z.string().optional(),
+});
+
+export interface DiagnosticPreviewItem {
+  id: DiagnosticItemId;
+  summary: string;
+  sizeBytes: number;
+  includedByDefault: boolean;
+}
+
+export interface LicenseHooksInfo {
+  appVersion: string;
+  licenseState: 'placeholder_ready' | 'active';
+  updateChannel: 'external_installer';
+  updateCheckSupported: boolean;
+  supportUrl: string;
+  releaseNotesUrl: string;
+  licenseKeyMask?: string;
+}
+
 export interface PromoStudioBridge {
   getAppInfo: () => Promise<IpcResult<AppInfo>>;
   getSettings: () => Promise<IpcResult<AppSettings>>;
@@ -641,6 +672,13 @@ export interface PromoStudioBridge {
   removePronunciation: (id: string) => Promise<IpcResult<{ removed: boolean }>>;
   listEvents: (projectId: string, afterId?: number) => Promise<IpcResult<{ events: PersistedWorkflowEvent[] }>>;
   listLicenses: () => Promise<IpcResult<{ text: string; attribution: string }>>;
+  getLicenseHooksInfo: () => Promise<IpcResult<LicenseHooksInfo>>;
+  previewDiagnostics: (projectId?: string) => Promise<IpcResult<{ items: DiagnosticPreviewItem[] }>>;
+  exportDiagnostics: (opts?: {
+    projectId?: string;
+    includeItems?: DiagnosticItemId[];
+    outPath?: string;
+  }) => Promise<IpcResult<{ zipPath: string; sizeBytes: number; includedItems: DiagnosticItemId[] }>>;
   pickFolder: (defaultPath?: string) => Promise<IpcResult<{ path: string | null }>>;
   pickFiles: (opts?: PickFilesInput) => Promise<IpcResult<{ filePaths: string[] }>>;
   openPath: (targetPath: string) => Promise<IpcResult<{ opened: boolean }>>;

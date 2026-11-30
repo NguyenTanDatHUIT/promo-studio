@@ -56,6 +56,11 @@ const bridge: PromoStudioBridge = {
   removePronunciation: (id) => ipcRenderer.invoke(IPC_CHANNELS.PRON_REMOVE, { id }),
   listEvents: (projectId, afterId) => ipcRenderer.invoke(IPC_CHANNELS.EVENTS_LIST, { projectId, afterId }),
   listLicenses: () => ipcRenderer.invoke(IPC_CHANNELS.LICENSE_LIST, {}),
+  getLicenseHooksInfo: () => ipcRenderer.invoke(IPC_CHANNELS.LICENSE_HOOKS_INFO, {}),
+  previewDiagnostics: (projectId) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_PREVIEW, { projectId }),
+  exportDiagnostics: (opts) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DIAGNOSTICS_EXPORT, opts ?? {}),
   pickFolder: (defaultPath) => ipcRenderer.invoke(IPC_CHANNELS.DIALOG_PICK_FOLDER, { defaultPath }),
   pickFiles: (opts) => ipcRenderer.invoke(IPC_CHANNELS.DIALOG_PICK_FILES, opts ?? {}),
   openPath: (targetPath) => ipcRenderer.invoke(IPC_CHANNELS.SHELL_OPEN_PATH, { targetPath }),
