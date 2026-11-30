@@ -9,6 +9,8 @@ import type {
 } from '@shared/ipc-contract';
 import type { AssetRef } from '@shared/schemas/common';
 import type { ProjectInput } from '@shared/schemas/input-brief';
+import type { ReviewIssue } from '@shared/schemas/review';
+import type { ScriptLine, StoryboardScene } from '@shared/schemas/script-storyboard';
 import type { SettingsTabId } from '../store/appStore';
 import type { I18nKey } from './index';
 
@@ -132,4 +134,28 @@ export const WIZARD_THEME_KEYS: Record<VideoThemeId, I18nKey> = {
   'editorial-cream': 'wizard.theme.editorial-cream',
   'forest-sage': 'wizard.theme.forest-sage',
   'bold-coral': 'wizard.theme.bold-coral',
+};
+
+export const SCRIPT_BEAT_KEYS: Record<ScriptLine['beat'], I18nKey> = {
+  hook: 'review.script.beat.hook',
+  problem: 'review.script.beat.problem',
+  solution: 'review.script.beat.solution',
+  features: 'review.script.beat.features',
+  proof: 'review.script.beat.proof',
+  offer: 'review.script.beat.offer',
+  cta: 'review.script.beat.cta',
+};
+
+export const REVIEW_SEVERITY_KEYS: Record<ReviewIssue['severity'], I18nKey> = {
+  blocker: 'review.script.severity.blocker',
+  major: 'review.script.severity.major',
+  minor: 'review.script.severity.minor',
+};
+
+export const TRANSITION_LABEL_KEYS: Record<StoryboardScene['transitionIn'], I18nKey> = {
+  cut: 'review.scenes.transition.cut',
+  fade: 'review.scenes.transition.fade',
+  slide: 'review.scenes.transition.slide',
+  zoom: 'review.scenes.transition.zoom',
+  wipe: 'review.scenes.transition.wipe',
 };

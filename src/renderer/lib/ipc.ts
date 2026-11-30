@@ -18,10 +18,24 @@ import type {
   InputExtractBrandKitResult,
   InputRemoveBg,
   InputRemoveBgResult,
+  PersistedWorkflowEvent,
   PickFilesInput,
   ProjectCreateInput,
   ProjectSummary,
+  PronunciationOverrideEntry,
+  PronUpsertInput,
+  ScriptGetResult,
+  ScriptMutateResult,
+  ScriptUpdateInput,
+  SecretKeyId,
+  StoryboardGetResult,
+  StoryboardUpdateResult,
+  VoicePreviewInput,
+  VoicePreviewResult,
 } from '@shared/ipc-contract';
+import type { NodeId } from '@shared/schemas/common';
+import type { Approval } from '@shared/schemas/review';
+import type { Script, Storyboard } from '@shared/schemas/script-storyboard';
 
 function missingBridgeFailure<T>(): IpcResult<T> {
   return { ok: false, code: 'INTERNAL' };
@@ -49,6 +63,21 @@ export const ipc = {
   setSettings: (patch: AppSettingsPatch): Promise<IpcResult<AppSettings>> =>
     window.promoStudio
       ? window.promoStudio.setSettings(patch)
+      : Promise.resolve(missingBridgeFailure()),
+
+  setSecret: (key: SecretKeyId, value: string): Promise<IpcResult<{ saved: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.setSecret(key, value)
+      : Promise.resolve(missingBridgeFailure()),
+
+  hasSecret: (key: SecretKeyId): Promise<IpcResult<{ exists: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.hasSecret(key)
+      : Promise.resolve(missingBridgeFailure()),
+
+  deleteSecret: (key: SecretKeyId): Promise<IpcResult<{ deleted: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.deleteSecret(key)
       : Promise.resolve(missingBridgeFailure()),
 
   detectClis: (refresh = false): Promise<IpcResult<{ clis: CliDetectEntry[] }>> =>
@@ -119,6 +148,123 @@ export const ipc = {
   ): Promise<IpcResult<InputBuildProjectInputResult>> =>
     window.promoStudio
       ? window.promoStudio.buildProjectInput(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  startPipeline: (projectId: string): Promise<IpcResult<{ started: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.startPipeline(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  cancelPipeline: (projectId: string): Promise<IpcResult<{ cancelled: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.cancelPipeline(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  resumePipeline: (projectId: string): Promise<IpcResult<{ resumed: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.resumePipeline(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  retryNode: (projectId: string, node: NodeId): Promise<IpcResult<{ retried: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.retryNode(projectId, node)
+      : Promise.resolve(missingBridgeFailure()),
+
+  getScript: (projectId: string, version?: number): Promise<IpcResult<ScriptGetResult>> =>
+    window.promoStudio
+      ? window.promoStudio.getScript(projectId, version)
+      : Promise.resolve(missingBridgeFailure()),
+
+  updateScript: (input: ScriptUpdateInput): Promise<IpcResult<ScriptMutateResult>> =>
+    window.promoStudio
+      ? window.promoStudio.updateScript(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  approveScript: (
+    projectId: string,
+    version: number,
+  ): Promise<IpcResult<{ script: Script; approval: Approval }>> =>
+    window.promoStudio
+      ? window.promoStudio.approveScript(projectId, version)
+      : Promise.resolve(missingBridgeFailure()),
+
+  requestScriptChanges: (
+    projectId: string,
+    version: number,
+    comment: string,
+  ): Promise<IpcResult<{ approval: Approval }>> =>
+    window.promoStudio
+      ? window.promoStudio.requestScriptChanges(projectId, version, comment)
+      : Promise.resolve(missingBridgeFailure()),
+
+  saveManualScript: (input: ScriptUpdateInput): Promise<IpcResult<ScriptMutateResult>> =>
+    window.promoStudio
+      ? window.promoStudio.saveManualScript(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  getStoryboard: (
+    projectId: string,
+    version?: number,
+  ): Promise<IpcResult<StoryboardGetResult>> =>
+    window.promoStudio
+      ? window.promoStudio.getStoryboard(projectId, version)
+      : Promise.resolve(missingBridgeFailure()),
+
+  updateStoryboard: (input: {
+    projectId: string;
+    storyboard: Storyboard;
+  }): Promise<IpcResult<StoryboardUpdateResult>> =>
+    window.promoStudio
+      ? window.promoStudio.updateStoryboard(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  approveStoryboard: (
+    projectId: string,
+    version: number,
+  ): Promise<IpcResult<{ approval: Approval }>> =>
+    window.promoStudio
+      ? window.promoStudio.approveStoryboard(projectId, version)
+      : Promise.resolve(missingBridgeFailure()),
+
+  requestStoryboardChanges: (
+    projectId: string,
+    version: number,
+    comment: string,
+  ): Promise<IpcResult<{ approval: Approval }>> =>
+    window.promoStudio
+      ? window.promoStudio.requestStoryboardChanges(projectId, version, comment)
+      : Promise.resolve(missingBridgeFailure()),
+
+  previewVoice: (input: VoicePreviewInput): Promise<IpcResult<VoicePreviewResult>> =>
+    window.promoStudio
+      ? window.promoStudio.previewVoice(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  listPronunciation: (
+    projectId?: string,
+  ): Promise<IpcResult<{ entries: PronunciationOverrideEntry[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.listPronunciation(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  upsertPronunciation: (
+    input: PronUpsertInput,
+  ): Promise<IpcResult<{ entry: PronunciationOverrideEntry }>> =>
+    window.promoStudio
+      ? window.promoStudio.upsertPronunciation(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  removePronunciation: (id: string): Promise<IpcResult<{ removed: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.removePronunciation(id)
+      : Promise.resolve(missingBridgeFailure()),
+
+  listEvents: (
+    projectId: string,
+    afterId?: number,
+  ): Promise<IpcResult<{ events: PersistedWorkflowEvent[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.listEvents(projectId, afterId)
       : Promise.resolve(missingBridgeFailure()),
 
   listLicenses: (): Promise<IpcResult<{ text: string; attribution: string }>> =>

@@ -182,4 +182,19 @@ export class ProjectsRepo {
     });
     return true;
   }
+
+  updateState(id: string, status: ProjectSummary['status'], currentNode?: NodeId | null): void {
+    const now = Date.now();
+    withTransaction(this.db, () => {
+      if (currentNode !== undefined) {
+        this.db
+          .prepare('UPDATE projects SET status = ?, current_node = ?, updated_at = ? WHERE id = ?')
+          .run(status, currentNode, now, id);
+      } else {
+        this.db
+          .prepare('UPDATE projects SET status = ?, updated_at = ? WHERE id = ?')
+          .run(status, now, id);
+      }
+    });
+  }
 }

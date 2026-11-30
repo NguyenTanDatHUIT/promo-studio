@@ -1,0 +1,556 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { NormalizedScriptLine } from '@shared/ipc-contract';
+import type { ProjectInput, ReviewIssue, Script, Storyboard } from '@shared/schemas';
+import { normalizeVi, type NormalizeViContext } from '../media/normalizeVi';
+import { getKnowledgeDir } from '../util/paths';
+import { SCENE_REGISTRY } from './sceneSchemas';
+
+const VI_BLOCK_DEFAULT = [
+  'trong thời đại công nghệ 4.0',
+  'trong thế giới hiện đại ngày nay',
+  'không thể phủ nhận',
+  'như chúng ta đều biết',
+  'giải pháp toàn diện',
+  'giải pháp tối ưu',
+  'mang đến trải nghiệm đỉnh cao',
+  'nâng tầm cuộc sống',
+  'nâng tầm thương hiệu',
+  'vượt xa mong đợi',
+  'đẳng cấp thượng lưu',
+  'tinh hoa hội tụ',
+  'kiến tạo giá trị',
+  'đồng hành cùng bạn trên mọi nẻo đường',
+  'bứt phá giới hạn',
+  'khẳng định vị thế',
+  'cuộc cách mạng',
+  'xin chào quý khách',
+  'hôm nay chúng tôi xin giới thiệu',
+  'sản phẩm tuyệt vời',
+  'chất lượng tuyệt hảo',
+  'độc đáo và sáng tạo',
+  'đừng bỏ lỡ cơ hội vàng',
+  'cơ hội có một không hai',
+];
+
+const VI_CLAIM_DEFAULT = [
+  'số 1',
+  'số một',
+  'tốt nhất',
+  'rẻ nhất',
+  'duy nhất',
+  'hàng đầu',
+  'đứng đầu',
+  'uy tín nhất',
+  'chất lượng nhất',
+  'cam kết 100%',
+  '100% hiệu quả',
+  'hiệu quả tức thì',
+  'không tác dụng phụ',
+  'an toàn tuyệt đối',
+  'chữa khỏi',
+  'khỏi hẳn',
+  'đảm bảo thành công',
+  'không thể thiếu',
+  'ai cũng cần',
+  'chưa từng có',
+  'đầu tiên tại Việt Nam',
+  'giảm cân nhanh',
+  'trị dứt điểm',
+];
+
+const EN_BLOCK_DEFAULT = [
+  "in today's fast-paced world",
+  'cutting-edge',
+  'game-changing',
+  'revolutionary',
+  'world-class',
+  'next-generation',
+  'state-of-the-art',
+  'seamless experience',
+  'unlock the power of',
+  'take it to the next level',
+  'elevate your',
+  'leverage',
+  'synergy',
+  'best-in-class',
+  'one-stop shop',
+  'look no further',
+  "you won't believe",
+  "don't miss out",
+];
+
+const EN_CLAIM_DEFAULT = [
+  '#1',
+  'the best',
+  'the only',
+  'guaranteed',
+  '100%',
+  'instant results',
+  'no side effects',
+  'cure',
+  'risk-free',
+  'number one',
+];
+
+function foldText(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractQuotedTerms(line: string): string[] {
+  const results: string[] = [];
+  const regex = /"([^"]+)"/g;
+  let match: RegExpExecArray | null = regex.exec(line);
+  while (match) {
+    if (match[1]) results.push(match[1].trim());
+    match = regex.exec(line);
+  }
+  return results;
+}
+
+function loadBannedPhrases(): { block: string[]; claim: string[] } {
+  const block = new Set<string>([...VI_BLOCK_DEFAULT, ...EN_BLOCK_DEFAULT]);
+  const claim = new Set<string>([...VI_CLAIM_DEFAULT, ...EN_CLAIM_DEFAULT]);
+
+  try {
+    const md = readFileSync(path.join(getKnowledgeDir(), 'banned-phrases.md'), 'utf8');
+    for (const line of md.split(/\r?\n/)) {
+      if (line.includes('**BLOCK')) {
+        for (const t of extractQuotedTerms(line)) block.add(t);
+      } else if (line.includes('**CLAIM')) {
+        for (const t of extractQuotedTerms(line)) claim.add(t);
+      }
+    }
+  } catch {
+    // Fallback to built-in phrase lists if knowledge file missing
+  }
+
+  return { block: Array.from(block), claim: Array.from(claim) };
+}
+
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function collectAllowedNumericSignatures(input: ProjectInput): Set<string> {
+  const allowed = new Set<string>();
+  const sourceStrings = [
+    ...input.facts.map((f) => f.text),
+    input.offer.price ?? '',
+    input.offer.discount ?? '',
+    input.offer.validUntil ?? '',
+    input.offer.cta ?? '',
+    input.offer.contact ?? '',
+    input.userBrief,
+  ].filter(Boolean);
+
+  for (const s of sourceStrings) {
+    const matches = s.match(/\d[\d.,/\-%]*/g) ?? [];
+    for (const m of matches) {
+      const cleaned = m.replace(/[.,]+$/, '');
+      if (cleaned) {
+        allowed.add(cleaned.toLowerCase());
+        allowed.add(cleaned.replace(/[.,]/g, '').toLowerCase());
+      }
+    }
+  }
+
+  return allowed;
+}
+
+function collectFactsCorpusFolded(input: ProjectInput): string {
+  return foldText(
+    [
+      ...input.facts.map((f) => f.text),
+      input.offer.price ?? '',
+      input.offer.discount ?? '',
+      input.offer.validUntil ?? '',
+      input.offer.cta ?? '',
+      input.offer.contact ?? '',
+      input.userBrief,
+    ].join(' '),
+  );
+}
+
+export interface ScriptGuardResult {
+  issues: ReviewIssue[];
+  unresolvedTerms: Array<{ term: string; lineId: string }>;
+  normalizedLines: NormalizedScriptLine[];
+  estimatedSec: number;
+}
+
+export function normalizeScriptLines(
+  script: Script,
+  normCtx: NormalizeViContext,
+): NormalizedScriptLine[] {
+  return script.lines.map((line) => {
+    const res = normalizeVi(line.text, { ...normCtx, lang: script.language });
+    return {
+      lineId: line.id,
+      displayText: line.text,
+      spokenText: res.spokenText,
+      displayTokens: res.displayTokens,
+      spokenWordCounts: res.spokenWordCounts,
+      unresolved: res.unresolved.map((u) => ({ term: u.term, reason: u.kind })),
+      trace: res.trace.map((t) => ({ step: t.rule, before: t.from, after: t.to })),
+    };
+  });
+}
+
+export function evaluateScriptGuard(
+  script: Script,
+  input: ProjectInput,
+  normCtx: NormalizeViContext = {},
+): ScriptGuardResult {
+  const issues: ReviewIssue[] = [];
+  const unresolvedTerms: Array<{ term: string; lineId: string }> = [];
+  const normalizedLines = normalizeScriptLines(script, normCtx);
+
+  const { block, claim } = loadBannedPhrases();
+  const factsFolded = collectFactsCorpusFolded(input);
+  const allowedNumbers = collectAllowedNumericSignatures(input);
+
+  const baseWps = script.language === 'en' ? 2.6 : 3.2;
+  let totalSec = 0;
+
+  script.lines.forEach((line, idx) => {
+    const norm = normalizedLines[idx]!;
+    const spokenWords = countWords(norm.spokenText);
+    const displayWords = countWords(line.text);
+
+    for (const u of norm.unresolved) {
+      unresolvedTerms.push({ term: u.term, lineId: line.id });
+    }
+
+    if (spokenWords > 20) {
+      issues.push({
+        code: 'LINE_TOO_LONG',
+        severity: 'major',
+        lineId: line.id,
+        message: `Line ${line.id} has ${spokenWords} spoken words (max 20).`,
+        suggestion: 'Split into shorter sentences with <= 20 spoken words each.',
+      });
+    }
+
+    if (idx === 0) {
+      if (line.beat !== 'hook') {
+        issues.push({
+          code: 'HOOK_BEAT_REQUIRED',
+          severity: 'major',
+          lineId: line.id,
+          message: 'First line must have beat="hook".',
+        });
+      }
+      if (displayWords > 12) {
+        issues.push({
+          code: 'HOOK_TOO_LONG',
+          severity: 'major',
+          lineId: line.id,
+          message: `Hook sentence has ${displayWords} words (max 12).`,
+          suggestion: 'Shorten hook to <= 12 words so viewers grasp it within 3 seconds.',
+        });
+      }
+      if (line.tags.some((t) => t.t === 'rate' && t.value === 'slow')) {
+        issues.push({
+          code: 'HOOK_RATE_SLOW',
+          severity: 'major',
+          lineId: line.id,
+          message: 'Hook line must not use rate="slow".',
+        });
+      }
+    }
+
+    if (idx === script.lines.length - 1) {
+      if (line.beat !== 'cta') {
+        issues.push({
+          code: 'CTA_MISSING',
+          severity: 'major',
+          lineId: line.id,
+          message: 'Last line must have beat="cta".',
+        });
+      } else if (input.offer.cta) {
+        const lineFold = foldText(line.text);
+        const ctaFold = foldText(input.offer.cta);
+        const ctaKeywords = ctaFold.split(/\s+/).filter((w) => w.length >= 2);
+        const hasOverlap = ctaKeywords.some((kw) => lineFold.includes(kw));
+        if (!hasOverlap) {
+          issues.push({
+            code: 'CTA_MISMATCH',
+            severity: 'major',
+            lineId: line.id,
+            message: `Final CTA should include user's offer CTA ("${input.offer.cta}").`,
+            suggestion: input.offer.cta,
+          });
+        }
+      }
+    }
+
+    const emphasisCount = line.tags.filter((t) => t.t === 'emphasis').length;
+    if (emphasisCount > 2) {
+      issues.push({
+        code: 'TOO_MANY_EMPHASIS',
+        severity: 'major',
+        lineId: line.id,
+        message: `Line ${line.id} has ${emphasisCount} emphasis tags (max 2).`,
+      });
+    }
+
+    const pauseTags = line.tags.filter(
+      (t): t is Extract<(typeof line.tags)[number], { t: 'pause' }> => t.t === 'pause',
+    );
+    if (pauseTags.length > 1 || pauseTags.some((p) => p.ms > 1500 || p.ms < 100)) {
+      issues.push({
+        code: 'INVALID_PAUSE_TAG',
+        severity: 'major',
+        lineId: line.id,
+        message: `Line ${line.id} violates pause tag constraints (max 1 pause, 100..1500ms).`,
+      });
+    }
+
+    const lineFold = foldText(line.text);
+    for (const phrase of block) {
+      const phraseFold = foldText(phrase);
+      if (phraseFold && lineFold.includes(phraseFold)) {
+        issues.push({
+          code: 'BANNED_PHRASE',
+          severity: 'major',
+          lineId: line.id,
+          message: `Line ${line.id} contains cliché/banned phrase: "${phrase}".`,
+          suggestion: 'Replace cliché with specific, factual details from facts.',
+        });
+        break;
+      }
+    }
+
+    for (const phrase of claim) {
+      const phraseFold = foldText(phrase);
+      if (phraseFold && lineFold.includes(phraseFold) && !factsFolded.includes(phraseFold)) {
+        issues.push({
+          code: 'FACT_NOT_IN_INPUT',
+          severity: 'blocker',
+          lineId: line.id,
+          message: `Line ${line.id} makes unsupported absolute claim "${phrase}" not found in facts.`,
+        });
+        break;
+      }
+    }
+
+    // Check numeric/price tokens against input facts & offer
+    const lineNums = line.text.match(/\d[\d.,/\-%]*/g) ?? [];
+    for (const rawNum of lineNums) {
+      const cleaned = rawNum.replace(/[.,]+$/, '').toLowerCase();
+      const stripped = cleaned.replace(/[.,]/g, '');
+      if (
+        cleaned &&
+        !allowedNumbers.has(cleaned) &&
+        !allowedNumbers.has(stripped) &&
+        !factsFolded.includes(cleaned)
+      ) {
+        issues.push({
+          code: 'FACT_NOT_IN_INPUT',
+          severity: 'blocker',
+          lineId: line.id,
+          message: `Number or price "${rawNum}" in line ${line.id} does not match project facts/offer.`,
+        });
+      }
+    }
+
+    // Duration estimation
+    const rateTag = line.tags.find(
+      (t): t is Extract<(typeof line.tags)[number], { t: 'rate' }> => t.t === 'rate',
+    );
+    const rateFactor = rateTag?.value === 'slow' ? 0.87 : rateTag?.value === 'fast' ? 1.12 : 1.0;
+    const pauseMs = pauseTags.reduce((sum, p) => sum + p.ms, 0);
+    totalSec += spokenWords / (baseWps * rateFactor) + pauseMs / 1000 + 0.25;
+  });
+
+  const minAllowed = input.targetDurationSec * 0.85;
+  const maxAllowed = input.targetDurationSec * 1.15;
+  if (totalSec < minAllowed || totalSec > maxAllowed) {
+    issues.push({
+      code: 'DURATION_OUT_OF_RANGE',
+      severity: 'major',
+      message: `Estimated spoken duration ${totalSec.toFixed(1)}s is outside +-15% of target ${input.targetDurationSec}s (${minAllowed.toFixed(1)}..${maxAllowed.toFixed(1)}s).`,
+    });
+  }
+
+  return {
+    issues,
+    unresolvedTerms,
+    normalizedLines,
+    estimatedSec: Number(totalSec.toFixed(2)),
+  };
+}
+
+export function evaluateStoryboardGuard(
+  storyboard: Storyboard,
+  script: Script,
+  input: ProjectInput,
+): ReviewIssue[] {
+  const issues: ReviewIssue[] = [];
+
+  if (storyboard.scriptVersion !== script.version) {
+    issues.push({
+      code: 'GATE_VERSION_MISMATCH',
+      severity: 'blocker',
+      message: `Storyboard scriptVersion=${storyboard.scriptVersion} does not match script version=${script.version}.`,
+    });
+  }
+
+  const assetIds = new Set(input.assets.map((a) => a.id));
+  const coveredLines: string[] = [];
+
+  if (storyboard.scenes.length > 0) {
+    if (storyboard.scenes[0]!.sceneType !== 'HookTitle') {
+      issues.push({
+        code: 'HOOK_SCENE_REQUIRED',
+        severity: 'major',
+        sceneId: storyboard.scenes[0]!.id,
+        message: 'First scene must be HookTitle.',
+      });
+    }
+    const lastScene = storyboard.scenes[storyboard.scenes.length - 1]!;
+    if (lastScene.sceneType !== 'CtaEndcard') {
+      issues.push({
+        code: 'CTA_SCENE_REQUIRED',
+        severity: 'major',
+        sceneId: lastScene.id,
+        message: 'Last scene must be CtaEndcard.',
+      });
+    }
+  }
+
+  let consecutiveSameScene = 1;
+  let consecutiveSameTransition = 1;
+
+  storyboard.scenes.forEach((scene, idx) => {
+    for (const lid of scene.lineIds) {
+      coveredLines.push(lid);
+    }
+
+    const entry = SCENE_REGISTRY[scene.sceneType];
+    if (!entry) {
+      issues.push({
+        code: 'UNKNOWN_SCENE_TYPE',
+        severity: 'blocker',
+        sceneId: scene.id,
+        message: `Unknown sceneType: ${scene.sceneType}`,
+      });
+      return;
+    }
+
+    const parsedProps = entry.schema.safeParse(scene.props);
+    if (!parsedProps.success) {
+      const firstErr = parsedProps.error.issues[0];
+      const isOverflow = firstErr?.message.includes('SLOT_OVERFLOW');
+      issues.push({
+        code: isOverflow ? 'SLOT_OVERFLOW' : 'INVALID_SCENE_PROPS',
+        severity: 'major',
+        sceneId: scene.id,
+        message: `Scene ${scene.id} (${scene.sceneType}): ${parsedProps.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+      });
+    }
+
+    // Asset existence check
+    const assetFields = [
+      ...scene.assetIds,
+      ...(['assetId', 'logoAssetId', 'beforeAssetId', 'afterAssetId', 'avatarAssetId', 'qrAssetId']
+        .map((k) => scene.props[k])
+        .filter((v): v is string => typeof v === 'string' && v.length > 0)),
+    ];
+    for (const aid of assetFields) {
+      if (!assetIds.has(aid)) {
+        issues.push({
+          code: 'MISSING_ASSET',
+          severity: 'major',
+          sceneId: scene.id,
+          message: `Scene ${scene.id} references missing asset "${aid}".`,
+        });
+      }
+    }
+
+    // Factual preconditions per scene type
+    if (scene.sceneType === 'PricingOffer' && !input.offer.price && !input.offer.discount) {
+      issues.push({
+        code: 'FACT_NOT_IN_INPUT',
+        severity: 'blocker',
+        sceneId: scene.id,
+        message: 'PricingOffer requires real offer.price or offer.discount.',
+      });
+    }
+
+    if (scene.sceneType === 'StatCounter' && input.facts.length === 0) {
+      issues.push({
+        code: 'FACT_NOT_IN_INPUT',
+        severity: 'blocker',
+        sceneId: scene.id,
+        message: 'StatCounter requires at least one real fact in ProjectInput.facts.',
+      });
+    }
+
+    if (scene.sceneType === 'BeforeAfter' && input.assets.length < 2) {
+      issues.push({
+        code: 'MISSING_ASSET',
+        severity: 'major',
+        sceneId: scene.id,
+        message: 'BeforeAfter requires 2 real image assets.',
+      });
+    }
+
+    if (idx > 0) {
+      const prev = storyboard.scenes[idx - 1]!;
+      consecutiveSameScene = prev.sceneType === scene.sceneType ? consecutiveSameScene + 1 : 1;
+      if (consecutiveSameScene >= 3) {
+        issues.push({
+          code: 'SCENE_REPETITION',
+          severity: 'major',
+          sceneId: scene.id,
+          message: `Scene type ${scene.sceneType} repeated 3+ times in a row.`,
+        });
+      }
+      consecutiveSameTransition =
+        prev.transitionIn === scene.transitionIn ? consecutiveSameTransition + 1 : 1;
+      if (consecutiveSameTransition > 2) {
+        issues.push({
+          code: 'TRANSITION_REPETITION',
+          severity: 'minor',
+          sceneId: scene.id,
+          message: `Transition "${scene.transitionIn}" repeated > 2 times consecutively.`,
+        });
+      }
+    }
+
+    if (scene.minSec !== undefined && scene.minSec < entry.meta.minSec) {
+      issues.push({
+        code: 'SCENE_TOO_SHORT',
+        severity: 'major',
+        sceneId: scene.id,
+        message: `Scene ${scene.id} duration ${scene.minSec}s < minSec ${entry.meta.minSec}s.`,
+      });
+    }
+  });
+
+  // Check exact ScriptLine coverage and ordering
+  const expectedLineIds = script.lines.map((l) => l.id);
+  const uniqueCovered = new Set(coveredLines);
+  if (
+    coveredLines.length !== expectedLineIds.length ||
+    uniqueCovered.size !== expectedLineIds.length ||
+    expectedLineIds.some((id, idx) => coveredLines[idx] !== id)
+  ) {
+    issues.push({
+      code: 'LINE_COVERAGE_MISMATCH',
+      severity: 'major',
+      message: 'Each ScriptLine must appear in exactly one scene in original script order.',
+    });
+  }
+
+  return issues;
+}

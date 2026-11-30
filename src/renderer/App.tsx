@@ -4,7 +4,9 @@ import { Button, Card, ErrorBanner, Icon, ToastRegion, type IconName } from './c
 import { AboutView } from './features/about/AboutView';
 import { LibraryView } from './features/library/LibraryView';
 import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
+import { ScriptReviewView } from './features/script-review/ScriptReviewView';
 import { SettingsView } from './features/settings/SettingsView';
+import { StoryboardReviewView } from './features/storyboard-review/StoryboardReviewView';
 import { ProjectWizard } from './features/wizard/ProjectWizard';
 import { useT } from './i18n';
 import { THEME_LABEL_KEYS } from './i18n/keys';
@@ -26,6 +28,7 @@ export function App() {
   const bootstrapping = useAppStore((s) => s.bootstrapping);
   const bootstrapError = useAppStore((s) => s.bootstrapError);
   const settings = useAppStore((s) => s.settings);
+  const activeProjectId = useAppStore((s) => s.activeProjectId);
   const activeView = useAppStore((s) => s.activeView);
   const onboardingOpen = useAppStore((s) => s.onboardingOpen);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
@@ -102,6 +105,20 @@ export function App() {
   const navItems: ReadonlyArray<{ id: AppView; icon: IconName; label: string }> = [
     { id: 'library', icon: 'library', label: t('nav.library') },
     { id: 'wizard', icon: 'sparkles', label: t('nav.newProject') },
+    ...(activeProjectId
+      ? [
+          {
+            id: 'script_review' as const,
+            icon: 'volume' as const,
+            label: t('library.action.reviewScript'),
+          },
+          {
+            id: 'storyboard_review' as const,
+            icon: 'monitor' as const,
+            label: t('library.action.reviewScenes'),
+          },
+        ]
+      : []),
     { id: 'settings', icon: 'settings', label: t('nav.settings') },
     { id: 'about', icon: 'info', label: t('nav.about') },
   ];
@@ -201,6 +218,8 @@ export function App() {
               <div className="content-container">
                 {activeView === 'library' && <LibraryView />}
                 {activeView === 'wizard' && <ProjectWizard />}
+                {activeView === 'script_review' && <ScriptReviewView />}
+                {activeView === 'storyboard_review' && <StoryboardReviewView />}
                 {activeView === 'settings' && <SettingsView />}
                 {activeView === 'about' && <AboutView />}
               </div>

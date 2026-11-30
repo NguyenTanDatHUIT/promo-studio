@@ -1,0 +1,918 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { AppError, ERROR_CATALOG } from '@shared/errors';
+import type { AppSettings, VoiceEngineId } from '@shared/ipc-contract';
+import type {
+  CreativeBrief,
+  NodeId,
+  ProjectInput,
+  ReviewReport,
+  Script,
+  Storyboard,
+} from '@shared/schemas';
+import { SCHEMA_VERSION } from '@shared/schemas';
+import type { WorkflowEvent } from '@shared/workflow';
+import type { AgentRunContext } from '../agents/cliRunner';
+import { getPromptVersion } from '../agents/promptLoader';
+import { runScriptReview } from '../agents/scriptReview';
+import { runScriptwriter } from '../agents/scriptwriter';
+import { runStoryboardReview } from '../agents/storyboardReview';
+import { runStoryboarder } from '../agents/storyboarder';
+import { runStrategist } from '../agents/strategist';
+import { ApprovalsRepo } from '../db/repos/approvalsRepo';
+import { ArtifactsRepo } from '../db/repos/artifactsRepo';
+import { EventsRepo } from '../db/repos/eventsRepo';
+import { ProjectsRepo } from '../db/repos/projectsRepo';
+import { SettingsRepo } from '../db/repos/settingsRepo';
+import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
+import { mixAudioTracks, TtsService } from '../media';
+import type { ComposeRequest, RenderEngine } from '../render/RenderEngine';
+import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
+import { loadThemeById } from '../render/themeResolver';
+import { getSfxDir } from '../util/paths';
+import { computeStepInputHash, readStepCache, writeStepCacheFile } from './cache';
+import { assertApprovedForNode, buildNormalizeContext, isProductionNode } from './gates';
+
+export interface PipelineRunDeps {
+  db: DatabaseSync;
+  emitEvent?: (event: WorkflowEvent) => void;
+  agentCtxOverrides?: Partial<AgentRunContext>;
+  ttsService?: TtsService;
+  getElevenLabsKey?: () => string | null;
+  renderEngine?: RenderEngine;
+  skipLlmReview?: boolean;
+  skipRenderExecution?: boolean;
+}
+
+const MAX_AUTO_RETRIES = 2;
+
+export class PipelineOrchestrator {
+  private readonly db: DatabaseSync;
+  private readonly emitEvent?: (event: WorkflowEvent) => void;
+  private readonly deps: PipelineRunDeps;
+  private readonly activeControllers = new Map<string, AbortController>();
+
+  constructor(deps: PipelineRunDeps) {
+    this.db = deps.db;
+    this.emitEvent = deps.emitEvent;
+    this.deps = deps;
+  }
+
+  private emit(projectId: string, event: WorkflowEvent): void {
+    const eventsRepo = new EventsRepo(this.db);
+    eventsRepo.appendEvent(projectId, event);
+    this.emitEvent?.(event);
+  }
+
+  private createAgentContext(settings: AppSettings, signal: AbortSignal, projectId: string): AgentRunContext {
+    return {
+      settings,
+      signal,
+      onLog: (meta) => {
+        this.emit(projectId, {
+          type: 'log',
+          projectId,
+          node: 'script',
+          level: 'info',
+          text: `${meta.cli}:${meta.agent}:${meta.model ?? 'default'} (${meta.durationMs}ms, attempt=${meta.attempt})`,
+          at: Date.now(),
+        });
+      },
+      ...this.deps.agentCtxOverrides,
+    };
+  }
+
+  cancel(projectId: string): boolean {
+    const controller = this.activeControllers.get(projectId);
+    const projects = new ProjectsRepo(this.db);
+    const existing = projects.getById(projectId);
+    if (!controller) {
+      if (existing && existing.status === 'running') {
+        projects.updateState(projectId, 'cancelled', existing.currentNode);
+        return true;
+      }
+      return false;
+    }
+    controller.abort();
+    if (existing) {
+      projects.updateState(projectId, 'cancelled', existing.currentNode);
+    }
+    return true;
+  }
+
+  isRunning(projectId: string): boolean {
+    return this.activeControllers.has(projectId);
+  }
+
+  async start(projectId: string): Promise<void> {
+    await this.runFrom(projectId, 'strategy');
+  }
+
+  async resume(projectId: string): Promise<void> {
+    const settings = new SettingsRepo(this.db).get();
+    const artifacts = new ArtifactsRepo(this.db);
+    const approvals = new ApprovalsRepo(this.db);
+
+    const scriptArt = artifacts.getLatest<Script>(projectId, 'script');
+    const scriptApproval = approvals.getLatest(projectId, 'script_approval');
+    const scriptApproved =
+      scriptArt &&
+      scriptArt.data.status === 'approved' &&
+      scriptApproval?.decision === 'approved' &&
+      scriptApproval.version === scriptArt.version;
+
+    if (!scriptApproved) {
+      await this.runFrom(projectId, scriptArt ? 'script_review' : 'strategy');
+      return;
+    }
+
+    const sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
+    const sbValid = sbArt && sbArt.data.scriptVersion === scriptArt.version;
+    if (!sbValid) {
+      await this.runFrom(projectId, 'storyboard');
+      return;
+    }
+
+    if (settings.reviewStoryboard) {
+      const sbApproval = approvals.getLatest(projectId, 'storyboard_approval');
+      const sbApproved =
+        sbApproval?.decision === 'approved' && sbApproval.version === sbArt.version;
+      if (!sbApproved) {
+        await this.runFrom(projectId, 'storyboard_review');
+        return;
+      }
+    }
+
+    await this.runFrom(projectId, 'voice');
+  }
+
+  async retryNode(projectId: string, node: NodeId): Promise<void> {
+    const settings = new SettingsRepo(this.db).get();
+    if (isProductionNode(node)) {
+      assertApprovedForNode(this.db, projectId, node, settings);
+    }
+    await this.runFrom(projectId, node);
+  }
+
+  private async runFrom(projectId: string, startNode: NodeId): Promise<void> {
+    if (this.activeControllers.has(projectId)) {
+      throw new AppError('INTERNAL', { reason: 'Pipeline already running for project' });
+    }
+
+    const projects = new ProjectsRepo(this.db);
+    const project = projects.getById(projectId);
+    if (!project) {
+      throw new AppError('INPUT_EMPTY', { projectId });
+    }
+
+    const artifacts = new ArtifactsRepo(this.db);
+    const inputArtifact = artifacts.getLatest<ProjectInput>(projectId, 'project_input');
+    if (!inputArtifact) {
+      throw new AppError('INPUT_EMPTY', { projectId });
+    }
+    const input = inputArtifact.data;
+
+    const settings = new SettingsRepo(this.db).get();
+    const controller = new AbortController();
+    this.activeControllers.set(projectId, controller);
+    projects.updateState(projectId, 'running', startNode);
+
+    const eventsRepo = new EventsRepo(this.db);
+    const ctx = this.createAgentContext(settings, controller.signal, projectId);
+
+    try {
+      let currentNode: NodeId = startNode;
+      if (currentNode === 'ingest') {
+        this.emit(projectId, {
+          type: 'node',
+          projectId,
+          node: 'ingest',
+          state: 'done',
+          at: Date.now(),
+        });
+        this.emit(projectId, { type: 'edge', projectId, from: 'ingest', to: 'strategy', active: true });
+        currentNode = 'strategy';
+      }
+
+      if (currentNode === 'strategy') {
+        await this.executeStrategy(projectId, project.folder, input, settings, ctx, eventsRepo);
+        this.emit(projectId, { type: 'edge', projectId, from: 'strategy', to: 'script', active: true });
+        currentNode = 'script';
+      }
+
+      if (currentNode === 'script' || currentNode === 'script_review') {
+        const passed = await this.executeScriptStage(
+          projectId,
+          project.folder,
+          input,
+          settings,
+          ctx,
+          eventsRepo,
+          currentNode === 'script_review',
+        );
+
+        const latestScript = artifacts.getLatest<Script>(projectId, 'script');
+        const version = latestScript?.version ?? 1;
+        this.emit(projectId, {
+          type: 'edge',
+          projectId,
+          from: 'script_review',
+          to: 'script_approval',
+          active: true,
+        });
+        this.emit(projectId, {
+          type: 'node',
+          projectId,
+          node: 'script_approval',
+          state: 'waiting',
+          at: Date.now(),
+          message: passed ? undefined : 'Review issues require manual edits',
+        });
+        this.emit(projectId, {
+          type: 'gate',
+          projectId,
+          node: 'script_approval',
+          version,
+        });
+        projects.updateState(projectId, 'waiting', 'script_approval');
+        return;
+      }
+
+      if (currentNode === 'script_approval') {
+        assertApprovedForNode(this.db, projectId, 'voice', settings);
+        currentNode = 'storyboard';
+      }
+
+      if (currentNode === 'storyboard' || currentNode === 'storyboard_review') {
+        const latestScript = artifacts.getLatest<Script>(projectId, 'script');
+        if (!latestScript || latestScript.data.status !== 'approved') {
+          throw new AppError('GATE_SCRIPT_NOT_APPROVED');
+        }
+
+        await this.executeStoryboardStage(
+          projectId,
+          project.folder,
+          project.themeId,
+          input,
+          latestScript.data,
+          settings,
+          ctx,
+          eventsRepo,
+          currentNode === 'storyboard_review',
+        );
+
+        const latestSb = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
+        const sbVersion = latestSb?.version ?? 1;
+
+        this.emit(projectId, {
+          type: 'edge',
+          projectId,
+          from: 'storyboard_review',
+          to: 'storyboard_approval',
+          active: true,
+        });
+
+        if (settings.reviewStoryboard) {
+          this.emit(projectId, {
+            type: 'node',
+            projectId,
+            node: 'storyboard_approval',
+            state: 'waiting',
+            at: Date.now(),
+          });
+          this.emit(projectId, {
+            type: 'gate',
+            projectId,
+            node: 'storyboard_approval',
+            version: sbVersion,
+          });
+          projects.updateState(projectId, 'waiting', 'storyboard_approval');
+          return;
+        }
+
+        this.emit(projectId, {
+          type: 'node',
+          projectId,
+          node: 'storyboard_approval',
+          state: 'skipped',
+          at: Date.now(),
+        });
+        this.emit(projectId, {
+          type: 'edge',
+          projectId,
+          from: 'storyboard_approval',
+          to: 'voice',
+          active: true,
+        });
+        currentNode = 'voice';
+      }
+
+      if (
+        currentNode === 'voice' ||
+        currentNode === 'align' ||
+        currentNode === 'compose' ||
+        currentNode === 'render' ||
+        currentNode === 'visual_qa'
+      ) {
+        await this.executeProductionStage(
+          projectId,
+          project.folder,
+          project.slug,
+          input,
+          settings,
+          controller.signal,
+          eventsRepo,
+        );
+        projects.updateState(projectId, 'done', 'done');
+      }
+    } catch (err) {
+      const appErr =
+        err instanceof AppError
+          ? err
+          : new AppError('INTERNAL', { message: err instanceof Error ? err.message : String(err) }, err);
+      const nodeForErr = ERROR_CATALOG[appErr.code]?.node ?? startNode;
+      this.emit(projectId, {
+        type: 'node',
+        projectId,
+        node: nodeForErr,
+        state: 'error',
+        at: Date.now(),
+        message: appErr.code,
+      });
+      this.emit(projectId, {
+        type: 'log',
+        projectId,
+        node: nodeForErr,
+        level: 'error',
+        text: `${appErr.code}: ${appErr.message}`,
+        at: Date.now(),
+      });
+      projects.updateState(
+        projectId,
+        appErr.code === 'RENDER_CANCELLED' ? 'cancelled' : 'error',
+        nodeForErr,
+      );
+      throw appErr;
+    } finally {
+      this.activeControllers.delete(projectId);
+    }
+  }
+
+  private async executeStrategy(
+    projectId: string,
+    projectFolder: string,
+    input: ProjectInput,
+    settings: AppSettings,
+    ctx: AgentRunContext,
+    eventsRepo: EventsRepo,
+  ): Promise<CreativeBrief> {
+    const runId = eventsRepo.startNodeRun({ projectId, node: 'strategy', attempt: 1 });
+    this.emit(projectId, { type: 'node', projectId, node: 'strategy', state: 'running', at: Date.now() });
+
+    const roleCfg = settings.agentAssignments.strategist;
+    const inputHash = computeStepInputHash({
+      input,
+      promptVersion: getPromptVersion('strategist'),
+      cli: roleCfg.cli ?? settings.defaultCli,
+      model: roleCfg.model,
+      schemaVersion: SCHEMA_VERSION,
+    });
+
+    const cached = readStepCache<CreativeBrief>({
+      db: this.db,
+      projectId,
+      projectFolder,
+      kind: 'brief',
+      node: 'strategy',
+      inputHash,
+    });
+
+    if (cached) {
+      eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+      this.emit(projectId, { type: 'node', projectId, node: 'strategy', state: 'done', at: Date.now() });
+      return cached.data;
+    }
+
+    try {
+      const out = await runStrategist(input, ctx);
+      const saved = new ArtifactsRepo(this.db).saveNext({
+        projectId,
+        kind: 'brief',
+        data: out.brief,
+        inputHash,
+        producedBy: out.producedBy,
+      });
+      writeStepCacheFile({
+        projectFolder,
+        node: 'strategy',
+        inputHash,
+        data: out.brief,
+        producedBy: out.producedBy,
+      });
+      eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+      this.emit(projectId, {
+        type: 'artifact',
+        projectId,
+        node: 'strategy',
+        kind: 'brief',
+        ref: `brief:v${saved.version}`,
+      });
+      this.emit(projectId, { type: 'node', projectId, node: 'strategy', state: 'done', at: Date.now() });
+      return out.brief;
+    } catch (err) {
+      eventsRepo.finishNodeRun({
+        id: runId,
+        state: 'error',
+        errorCode: err instanceof AppError ? err.code : 'INTERNAL',
+      });
+      throw err;
+    }
+  }
+
+  private async executeScriptStage(
+    projectId: string,
+    projectFolder: string,
+    input: ProjectInput,
+    settings: AppSettings,
+    ctx: AgentRunContext,
+    eventsRepo: EventsRepo,
+    reviewExistingOnly: boolean,
+  ): Promise<boolean> {
+    const artifacts = new ArtifactsRepo(this.db);
+    const briefArt = artifacts.getLatest<CreativeBrief>(projectId, 'brief');
+    if (!briefArt) {
+      throw new AppError('INTERNAL', { reason: 'CreativeBrief missing before script step' });
+    }
+    const brief = briefArt.data;
+    const normCtx = buildNormalizeContext(this.db, projectId, settings);
+
+    let lastReview: ReviewReport | null = null;
+
+    for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
+      let scriptArt = artifacts.getLatest<Script>(projectId, 'script');
+      if (!(reviewExistingOnly && attempt === 0 && scriptArt)) {
+        const scriptRunId = eventsRepo.startNodeRun({
+          projectId,
+          node: 'script',
+          attempt: attempt + 1,
+        });
+        this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'running', at: Date.now() });
+
+        try {
+          const nextVer = (scriptArt?.version ?? 0) + 1;
+          const written = await runScriptwriter(
+            {
+              input,
+              brief,
+              previousReview: lastReview,
+              nextVersion: nextVer,
+            },
+            ctx,
+          );
+          const inputHash = computeStepInputHash({
+            input: { input, brief, lastReview },
+            promptVersion: written.promptVersion,
+            cli: settings.agentAssignments.scriptwriter.cli ?? settings.defaultCli,
+          });
+          scriptArt = artifacts.saveNext({
+            projectId,
+            kind: 'script',
+            data: written.script,
+            status: 'draft',
+            inputHash,
+            producedBy: written.producedBy,
+          });
+          writeStepCacheFile({
+            projectFolder,
+            node: 'script',
+            inputHash,
+            data: scriptArt.data,
+            status: 'draft',
+            producedBy: written.producedBy,
+          });
+          eventsRepo.finishNodeRun({ id: scriptRunId, state: 'done' });
+          this.emit(projectId, {
+            type: 'artifact',
+            projectId,
+            node: 'script',
+            kind: 'script',
+            ref: `script:v${scriptArt.version}`,
+          });
+          this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'done', at: Date.now() });
+        } catch (err) {
+          eventsRepo.finishNodeRun({
+            id: scriptRunId,
+            state: 'error',
+            errorCode: err instanceof AppError ? err.code : 'INTERNAL',
+          });
+          throw err;
+        }
+      }
+
+      this.emit(projectId, { type: 'edge', projectId, from: 'script', to: 'script_review', active: true });
+      const revRunId = eventsRepo.startNodeRun({
+        projectId,
+        node: 'script_review',
+        attempt: attempt + 1,
+      });
+      this.emit(projectId, { type: 'node', projectId, node: 'script_review', state: 'running', at: Date.now() });
+
+      try {
+        const rev = await runScriptReview(
+          {
+            script: scriptArt.data,
+            input,
+            normCtx,
+            skipLlm: this.deps.skipLlmReview,
+          },
+          ctx,
+        );
+        lastReview = rev.report;
+        artifacts.saveNext({
+          projectId,
+          kind: 'review',
+          data: rev.report,
+          inputHash: computeStepInputHash({
+            input: scriptArt.data,
+            promptVersion: rev.promptVersion,
+          }),
+          producedBy: rev.producedBy,
+        });
+        eventsRepo.finishNodeRun({ id: revRunId, state: 'done' });
+        this.emit(projectId, { type: 'node', projectId, node: 'script_review', state: 'done', at: Date.now() });
+
+        if (rev.report.passed) {
+          const updated: Script = { ...scriptArt.data, status: 'reviewed' };
+          artifacts.updateStatus({
+            projectId,
+            kind: 'script',
+            version: scriptArt.version,
+            status: 'reviewed',
+            data: updated,
+          });
+          return true;
+        }
+
+        if (attempt < MAX_AUTO_RETRIES) {
+          this.emit(projectId, {
+            type: 'edge',
+            projectId,
+            from: 'script_review',
+            to: 'script',
+            active: true,
+          });
+          this.emit(projectId, {
+            type: 'log',
+            projectId,
+            node: 'script_review',
+            level: 'warn',
+            text: `Auto-retry ${attempt + 1}/${MAX_AUTO_RETRIES}: script_review returned ${rev.report.issues.length} issue(s)`,
+            at: Date.now(),
+          });
+        }
+      } catch (err) {
+        eventsRepo.finishNodeRun({
+          id: revRunId,
+          state: 'error',
+          errorCode: err instanceof AppError ? err.code : 'INTERNAL',
+        });
+        throw err;
+      }
+    }
+
+    return false;
+  }
+
+  private async executeStoryboardStage(
+    projectId: string,
+    projectFolder: string,
+    themeId: string,
+    input: ProjectInput,
+    script: Script,
+    settings: AppSettings,
+    ctx: AgentRunContext,
+    eventsRepo: EventsRepo,
+    reviewExistingOnly: boolean,
+  ): Promise<boolean> {
+    const artifacts = new ArtifactsRepo(this.db);
+    let lastReview: ReviewReport | null = null;
+
+    for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
+      let sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
+      if (!(reviewExistingOnly && attempt === 0 && sbArt && sbArt.data.scriptVersion === script.version)) {
+        const runId = eventsRepo.startNodeRun({ projectId, node: 'storyboard', attempt: attempt + 1 });
+        this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'running', at: Date.now() });
+
+        try {
+          const out = await runStoryboarder(
+            {
+              script,
+              input,
+              themeId,
+              previousReview: lastReview,
+            },
+            ctx,
+          );
+
+          if ('needsScriptChange' in out) {
+            eventsRepo.finishNodeRun({ id: runId, state: 'error', errorCode: 'GATE_SCRIPT_NOT_APPROVED' });
+            this.emit(projectId, { type: 'edge', projectId, from: 'storyboard', to: 'script', active: true });
+            throw new AppError('GATE_SCRIPT_NOT_APPROVED', { reason: out.needsScriptChange });
+          }
+
+          const inputHash = computeStepInputHash({
+            input: { script, themeId, lastReview },
+            promptVersion: out.promptVersion,
+            cli: settings.agentAssignments.storyboarder.cli ?? settings.defaultCli,
+          });
+          sbArt = artifacts.saveNext({
+            projectId,
+            kind: 'storyboard',
+            data: out.storyboard,
+            status: 'draft',
+            inputHash,
+            producedBy: out.producedBy,
+          });
+          writeStepCacheFile({
+            projectFolder,
+            node: 'storyboard',
+            inputHash,
+            data: out.storyboard,
+            producedBy: out.producedBy,
+          });
+          eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+          this.emit(projectId, {
+            type: 'artifact',
+            projectId,
+            node: 'storyboard',
+            kind: 'storyboard',
+            ref: `storyboard:v${sbArt.version}`,
+          });
+          this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'done', at: Date.now() });
+        } catch (err) {
+          eventsRepo.finishNodeRun({
+            id: runId,
+            state: 'error',
+            errorCode: err instanceof AppError ? err.code : 'INTERNAL',
+          });
+          throw err;
+        }
+      }
+
+      this.emit(projectId, { type: 'edge', projectId, from: 'storyboard', to: 'storyboard_review', active: true });
+      const revRunId = eventsRepo.startNodeRun({
+        projectId,
+        node: 'storyboard_review',
+        attempt: attempt + 1,
+      });
+      this.emit(projectId, { type: 'node', projectId, node: 'storyboard_review', state: 'running', at: Date.now() });
+
+      try {
+        const rev = await runStoryboardReview(
+          {
+            storyboard: sbArt.data,
+            storyboardVersion: sbArt.version,
+            script,
+            input,
+            skipLlm: this.deps.skipLlmReview,
+          },
+          ctx,
+        );
+        lastReview = rev.report;
+        artifacts.saveNext({
+          projectId,
+          kind: 'review',
+          data: rev.report,
+          inputHash: computeStepInputHash({ input: sbArt.data, promptVersion: rev.promptVersion }),
+          producedBy: rev.producedBy,
+        });
+        eventsRepo.finishNodeRun({ id: revRunId, state: 'done' });
+        this.emit(projectId, { type: 'node', projectId, node: 'storyboard_review', state: 'done', at: Date.now() });
+
+        if (rev.report.passed) {
+          return true;
+        }
+
+        if (attempt < MAX_AUTO_RETRIES) {
+          this.emit(projectId, {
+            type: 'edge',
+            projectId,
+            from: 'storyboard_review',
+            to: 'storyboard',
+            active: true,
+          });
+        }
+      } catch (err) {
+        eventsRepo.finishNodeRun({
+          id: revRunId,
+          state: 'error',
+          errorCode: err instanceof AppError ? err.code : 'INTERNAL',
+        });
+        throw err;
+      }
+    }
+
+    return false;
+  }
+
+  private async executeProductionStage(
+    projectId: string,
+    projectFolder: string,
+    projectSlug: string,
+    input: ProjectInput,
+    settings: AppSettings,
+    signal: AbortSignal,
+    eventsRepo: EventsRepo,
+  ): Promise<void> {
+    // Hard server-side approval gate right before voice/align/compose/render
+    assertApprovedForNode(this.db, projectId, 'voice', settings);
+
+    const artifacts = new ArtifactsRepo(this.db);
+    const scriptArt = artifacts.getLatest<Script>(projectId, 'script')!;
+    const sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard')!;
+
+    const voiceRunId = eventsRepo.startNodeRun({ projectId, node: 'voice', attempt: 1 });
+    this.emit(projectId, { type: 'node', projectId, node: 'voice', state: 'running', at: Date.now() });
+
+    const ttsService =
+      this.deps.ttsService ??
+      new TtsService({
+        getElevenLabsKey: this.deps.getElevenLabsKey,
+      });
+    const normCtx = buildNormalizeContext(this.db, projectId, settings);
+    const clipsRepo = new VoiceClipsRepo(this.db);
+    const existingClips = clipsRepo.listForScriptVersion(projectId, scriptArt.version);
+    const cachedClips: Record<string, { hash: string; audioPath: string; durationMs: number; words: never[]; approx?: boolean }> = {};
+    for (const c of existingClips) {
+      cachedClips[c.lineId] = {
+        hash: c.textHash,
+        audioPath: path.isAbsolute(c.relPath) ? c.relPath : path.join(projectFolder, c.relPath),
+        durationMs: c.durationMs,
+        words: (c.wordsJson ? JSON.parse(c.wordsJson) : []) as never[],
+      };
+    }
+
+    const providerId: VoiceEngineId = settings.voiceEngine;
+    const defaultVoice =
+      settings.voiceId ||
+      (scriptArt.data.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural');
+
+    const ttsOut = await ttsService.synthesizeScriptLines({
+      script: scriptArt.data,
+      audioRootDir: path.join(projectFolder, 'audio'),
+      providerId,
+      voice: defaultVoice,
+      rate: settings.voiceSpeed,
+      autoFallback: settings.voiceAutoFallback,
+      globalOverrides: normCtx.globalOverrides,
+      projectOverrides: normCtx.projectOverrides,
+      numberStyle: normCtx.numberStyle,
+      cachedClips,
+      onProgress: (done: number, total: number) => {
+        this.emit(projectId, {
+          type: 'node',
+          projectId,
+          node: 'voice',
+          state: 'running',
+          progress: done / Math.max(1, total),
+          at: Date.now(),
+        });
+      },
+      signal,
+    });
+
+    for (const clip of ttsOut.clips) {
+      clipsRepo.upsertClip({
+        projectId,
+        scriptVersion: scriptArt.version,
+        lineId: clip.lineId,
+        provider: providerId,
+        voice: defaultVoice,
+        spokenText: clip.spokenText,
+        textHash: clip.hash,
+        relPath: path.relative(projectFolder, clip.audioPath),
+        durationMs: clip.durationMs,
+        wordsJson: JSON.stringify(clip.words),
+      });
+    }
+
+    eventsRepo.finishNodeRun({ id: voiceRunId, state: 'done' });
+    this.emit(projectId, { type: 'node', projectId, node: 'voice', state: 'done', at: Date.now() });
+    this.emit(projectId, { type: 'edge', projectId, from: 'voice', to: 'align', active: true });
+
+    const alignRunId = eventsRepo.startNodeRun({ projectId, node: 'align', attempt: 1 });
+    this.emit(projectId, { type: 'node', projectId, node: 'align', state: 'running', at: Date.now() });
+
+    const mixedOutPath = path.join(projectFolder, 'audio', `v${scriptArt.version}`, 'mix.m4a');
+    mkdirSync(path.dirname(mixedOutPath), { recursive: true });
+    const whooshPath = path.join(getSfxDir(), 'whoosh.wav');
+    const mixRes = await mixAudioTracks({
+      voiceTrackPath: ttsOut.voiceTrackPath,
+      sfxEvents: existsSync(whooshPath) ? [{ wavPath: whooshPath, atMs: 120 }] : undefined,
+      outputPath: mixedOutPath,
+      signal,
+    });
+
+    eventsRepo.finishNodeRun({ id: alignRunId, state: 'done' });
+    this.emit(projectId, { type: 'node', projectId, node: 'align', state: 'done', at: Date.now() });
+    this.emit(projectId, { type: 'edge', projectId, from: 'align', to: 'compose', active: true });
+
+    if (this.deps.skipRenderExecution) {
+      this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'done', at: Date.now() });
+      this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
+      this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
+      this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+      return;
+    }
+
+    assertApprovedForNode(this.db, projectId, 'compose', settings);
+    const engine = this.deps.renderEngine ?? new PlaywrightFfmpegEngine();
+    const theme = loadThemeById(sbArt.data.themeId);
+
+    const composeRunId = eventsRepo.startNodeRun({ projectId, node: 'compose', attempt: 1 });
+    this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'running', at: Date.now() });
+
+    const composedList = [];
+    for (const fmt of sbArt.data.formats) {
+      const req: ComposeRequest = {
+        workDir: path.join(projectFolder, 'cache'),
+        storyboard: sbArt.data,
+        script: scriptArt.data,
+        theme: {
+          id: theme.id,
+          name: theme.name[input.language],
+          primary: theme.vars['--c-primary'],
+          secondary: theme.vars['--c-secondary'],
+          accent: theme.vars['--c-accent'],
+          background: theme.vars['--c-bg'],
+          surface: theme.vars['--c-surface'],
+          text: theme.vars['--c-text'],
+          textMuted: theme.vars['--c-muted'],
+        },
+        brand: input.brand,
+        voice: {
+          perLine: ttsOut.perLine,
+          mixedAudioPath: mixRes.outputPath,
+        },
+        assets: input.assets,
+        captions: { enabled: true, style: theme.caption.style },
+        lang: input.language,
+        fps: 30,
+        format: fmt,
+      };
+      composedList.push(await engine.compose(req));
+    }
+    eventsRepo.finishNodeRun({ id: composeRunId, state: 'done' });
+    this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'done', at: Date.now() });
+    this.emit(projectId, { type: 'edge', projectId, from: 'compose', to: 'render', active: true });
+
+    assertApprovedForNode(this.db, projectId, 'render', settings);
+    const renderRunId = eventsRepo.startNodeRun({ projectId, node: 'render', attempt: 1 });
+    this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'running', at: Date.now() });
+
+    const rendersDir = path.join(projectFolder, 'renders');
+    mkdirSync(rendersDir, { recursive: true });
+    for (const composed of composedList) {
+      const fmtSlug = composed.format.replace(':', 'x');
+      const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v1.mp4`);
+      const res = await engine.render(
+        composed,
+        {
+          format: composed.format,
+          fps: 30,
+          out: outMp4,
+          onProgress: (p) => {
+            this.emit(projectId, {
+              type: 'node',
+              projectId,
+              node: 'render',
+              state: 'running',
+              progress: p,
+              at: Date.now(),
+            });
+          },
+        },
+        signal,
+      );
+      this.emit(projectId, {
+        type: 'artifact',
+        projectId,
+        node: 'render',
+        kind: 'video',
+        ref: res.path,
+      });
+    }
+
+    eventsRepo.finishNodeRun({ id: renderRunId, state: 'done' });
+    this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
+    this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
+    this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+
+    writeFileSync(
+      path.join(projectFolder, 'last-render.json'),
+      JSON.stringify({ projectId, scriptVersion: scriptArt.version, at: Date.now() }, null, 2),
+      'utf8',
+    );
+  }
+}

@@ -14,7 +14,13 @@ import { setUiLanguage, translate, translateError, getUiLanguage } from '../i18n
 import { extractFailure, ipc, type UiErrorInfo } from '../lib/ipc';
 import { applyReduceMotion, applyThemeMode } from '../lib/theme';
 
-export type AppView = 'library' | 'wizard' | 'settings' | 'about';
+export type AppView =
+  | 'library'
+  | 'wizard'
+  | 'script_review'
+  | 'storyboard_review'
+  | 'settings'
+  | 'about';
 export type SettingsTabId = 'general' | 'ai' | 'voice' | 'pron' | 'video' | 'storage' | 'advanced';
 
 export interface ToastMessage {
@@ -41,6 +47,7 @@ interface AppState {
   envReport: EnvCheckReport | null;
   checkingEnv: boolean;
   projects: ProjectSummary[];
+  activeProjectId: string | null;
   activeView: AppView;
   settingsTab: SettingsTabId;
   onboardingOpen: boolean;
@@ -50,12 +57,14 @@ interface AppState {
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
   deleteProject: (projectId: string) => Promise<boolean>;
+  openProjectReview: (projectId: string, view: 'script_review' | 'storyboard_review') => void;
   updateSettings: (patch: AppSettingsPatch, showSavedToast?: boolean) => Promise<boolean>;
   detectClis: (refresh?: boolean) => Promise<void>;
   testCli: (input: CliTestInput) => Promise<void>;
   checkEnv: () => Promise<void>;
   pickProjectsFolder: () => Promise<string | null>;
   openFolder: (folderPath: string) => Promise<void>;
+  setActiveProjectId: (projectId: string | null) => void;
   setActiveView: (view: AppView) => void;
   setSettingsTab: (tab: SettingsTabId) => void;
   setOnboardingOpen: (open: boolean) => void;
@@ -77,6 +86,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   envReport: null,
   checkingEnv: false,
   projects: [],
+  activeProjectId: null,
   activeView: 'library',
   settingsTab: 'general',
   onboardingOpen: false,
@@ -107,13 +117,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     applyThemeMode(settings.theme);
     applyReduceMotion(settings.reduceMotion, appInfo?.systemReducedMotion);
 
+    const projects = projectsRes.ok ? projectsRes.data.projects : [];
     set({
       bootstrapping: false,
       appInfo,
       settings,
       detectedClis: cliRes.ok ? cliRes.data.clis : [],
       envReport: envRes.ok ? envRes.data : null,
-      projects: projectsRes.ok ? projectsRes.data.projects : [],
+      projects,
+      activeProjectId: get().activeProjectId ?? projects[0]?.id ?? null,
       onboardingOpen: !settings.onboardingCompleted,
     });
   },
@@ -145,6 +157,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     await get().refreshProjects();
     return true;
+  },
+
+  openProjectReview: (projectId, view) => {
+    set({ activeProjectId: projectId, activeView: view });
   },
 
   updateSettings: async (patch, showSavedToast = false) => {
@@ -284,6 +300,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  setActiveProjectId: (projectId) => set({ activeProjectId: projectId }),
   setActiveView: (view) => set({ activeView: view }),
   setSettingsTab: (tab) => set({ settingsTab: tab }),
   setOnboardingOpen: (open) => set({ onboardingOpen: open }),

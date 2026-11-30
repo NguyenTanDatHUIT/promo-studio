@@ -221,3 +221,29 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ---- Script & Storyboard Review ---- */
+.script-line-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.spoken-preview-box {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  line-height: var(--lh-normal);
+  min-height: 96px;
+}
+
+.pron-mark {
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  font-weight: var(--fw-semibold);
+}

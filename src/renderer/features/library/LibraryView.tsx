@@ -2,18 +2,35 @@ import { useState } from 'react';
 import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { PROJECT_STATUS_KEYS } from '../../i18n/keys';
+import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
 
 export function LibraryView() {
-  const { t } = useT();
+  const { t, tError } = useT();
   const projects = useAppStore((s) => s.projects);
   const setActiveView = useAppStore((s) => s.setActiveView);
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const openFolder = useAppStore((s) => s.openFolder);
   const deleteProject = useAppStore((s) => s.deleteProject);
+  const openProjectReview = useAppStore((s) => s.openProjectReview);
+  const refreshProjects = useAppStore((s) => s.refreshProjects);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
+
+  const handleStartOrResume = async (projectId: string, isResume: boolean) => {
+    setStartingId(projectId);
+    const res = isResume ? await ipc.resumePipeline(projectId) : await ipc.startPipeline(projectId);
+    setStartingId(null);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    await refreshProjects();
+  };
 
   return (
     <div className="stack-lg">
@@ -110,6 +127,35 @@ export function LibraryView() {
                   />
                 ) : (
                   <div className="row-wrap">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      loading={startingId === project.id}
+                      onClick={() =>
+                        void handleStartOrResume(
+                          project.id,
+                          project.status === 'error' || project.status === 'cancelled',
+                        )
+                      }
+                    >
+                      {project.status === 'error' || project.status === 'cancelled'
+                        ? t('library.action.resumePipeline')
+                        : t('library.action.startPipeline')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openProjectReview(project.id, 'script_review')}
+                    >
+                      {t('library.action.reviewScript')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openProjectReview(project.id, 'storyboard_review')}
+                    >
+                      {t('library.action.reviewScenes')}
+                    </Button>
                     <Button
                       size="sm"
                       variant="secondary"

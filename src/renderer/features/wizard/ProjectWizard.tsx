@@ -15,6 +15,7 @@ import { createInitialWizardDraft, type WizardDraft } from './types';
 export function ProjectWizard() {
   const { t, lang } = useT();
   const refreshProjects = useAppStore((s) => s.refreshProjects);
+  const setActiveProjectId = useAppStore((s) => s.setActiveProjectId);
   const setActiveView = useAppStore((s) => s.setActiveView);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -164,6 +165,7 @@ export function ProjectWizard() {
     }
 
     await refreshProjects();
+    setActiveProjectId(draft.projectId);
     addToast({
       tone: 'success',
       title: t('wizard.savedProject', { name: draft.name.trim() }),

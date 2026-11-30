@@ -1,3 +1,4 @@
+import { IPC_CHANNELS } from '../shared/ipc-channels';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
@@ -7,9 +8,12 @@ import { ProjectsRepo } from './db/repos/projectsRepo';
 import { SettingsRepo } from './db/repos/settingsRepo';
 import { registerPhase1Ipc } from './ipc/phase1Handlers';
 import { registerPhase2Ipc } from './ipc/phase2Handlers';
+import { registerPhase4Ipc } from './ipc/phase4Handlers';
+import { PipelineOrchestrator } from './pipeline/orchestrator';
 import { PlaywrightFfmpegEngine } from './render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from './render/spikeFixture';
 import { createAppLogger } from './util/log';
+import { SecretStore } from './util/safeStorage';
 import { createMainWindow } from './window';
 
 function getFlagValue(flag: string): string | undefined {
@@ -171,6 +175,23 @@ void app.whenReady().then(async () => {
     projectsRepo,
     ingestRepo,
     modelsDir: path.join(appDataRoot, 'models'),
+    logger,
+    getWindow: () => mainWindow,
+  });
+
+  const secretStore = new SecretStore(appDataRoot);
+  const orchestrator = new PipelineOrchestrator({
+    db,
+    getElevenLabsKey: () => secretStore.getSecret('elevenlabs'),
+    emitEvent: (event) => {
+      mainWindow?.webContents.send(IPC_CHANNELS.WORKFLOW_EVENT, event);
+    },
+  });
+
+  registerPhase4Ipc({
+    db,
+    orchestrator,
+    secretStore,
     logger,
     getWindow: () => mainWindow,
   });

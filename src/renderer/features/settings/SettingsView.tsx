@@ -1,19 +1,16 @@
-import type {
-  ReduceMotionMode,
-  ThemeMode,
-  VoiceEngineId,
-} from '@shared/ipc-contract';
+import type { ReduceMotionMode, ThemeMode } from '@shared/ipc-contract';
 import { Button, Card, ErrorBanner, Icon } from '../../components';
 import { useT } from '../../i18n';
 import {
   MOTION_LABEL_KEYS,
   SETTINGS_TAB_KEYS,
   THEME_LABEL_KEYS,
-  VOICE_LABEL_KEYS,
 } from '../../i18n/keys';
 import { useAppStore, type SettingsTabId } from '../../store/appStore';
 import { EnvCheckPanel } from '../onboarding/EnvCheckPanel';
 import { AiSettingsTab } from './AiSettingsTab';
+import { PronunciationTab } from './PronunciationTab';
+import { VoiceSettingsTab } from './VoiceSettingsTab';
 
 const SETTINGS_TABS: readonly SettingsTabId[] = [
   'general',
@@ -26,7 +23,6 @@ const SETTINGS_TABS: readonly SettingsTabId[] = [
 ] as const;
 
 const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'] as const;
-const VOICE_ENGINES: readonly VoiceEngineId[] = ['vieneu', 'edge', 'elevenlabs', 'mock'] as const;
 const MOTION_MODES: readonly ReduceMotionMode[] = ['system', 'on', 'off'] as const;
 
 export function SettingsView() {
@@ -143,62 +139,9 @@ export function SettingsView() {
 
         {settingsTab === 'ai' && <AiSettingsTab />}
 
-        {settingsTab === 'voice' && (
-          <Card title={t('settings.tab.voice')}>
-            <div className="stack-lg">
-              <div className="field">
-                <label htmlFor="settings-voice-engine" className="field__label">
-                  {t('settings.voice.engine')}
-                </label>
-                <select
-                  id="settings-voice-engine"
-                  className="select"
-                  value={settings.voiceEngine}
-                  onChange={(event) => {
-                    void updateSettings(
-                      { voiceEngine: event.target.value as VoiceEngineId },
-                      true,
-                    );
-                  }}
-                >
-                  {VOICE_ENGINES.map((engine) => (
-                    <option key={engine} value={engine}>
-                      {t(VOICE_LABEL_KEYS[engine])}
-                    </option>
-                  ))}
-                </select>
-              </div>
+        {settingsTab === 'voice' && <VoiceSettingsTab />}
 
-              <div className="field">
-                <label htmlFor="settings-voice-speed" className="field__label tabular-nums">
-                  {t('settings.voice.speed', { speed: settings.voiceSpeed.toFixed(2) })}
-                </label>
-                <input
-                  id="settings-voice-speed"
-                  type="range"
-                  min={0.8}
-                  max={1.3}
-                  step={0.05}
-                  value={settings.voiceSpeed}
-                  onChange={(event) => {
-                    void updateSettings(
-                      { voiceSpeed: Number(event.target.value) },
-                      true,
-                    );
-                  }}
-                />
-              </div>
-
-              <ErrorBanner tone="info" message={t('settings.voice.phase2Hint')} />
-            </div>
-          </Card>
-        )}
-
-        {settingsTab === 'pron' && (
-          <Card title={t('settings.tab.pron')}>
-            <ErrorBanner tone="info" message={t('settings.pron.phase2Hint')} />
-          </Card>
-        )}
+        {settingsTab === 'pron' && <PronunciationTab />}
 
         {settingsTab === 'video' && (
           <Card title={t('settings.tab.video')}>
