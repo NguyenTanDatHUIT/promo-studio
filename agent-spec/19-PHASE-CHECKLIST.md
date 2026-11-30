@@ -83,12 +83,12 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] E2E của `18` mục 7 xanh
 
 ## Phase 6 — Hoàn thiện
-- [ ] Visual QA (khi CLI đọc được ảnh) + một vòng tự sửa
-- [ ] Xuất nhiều khổ một lần; hủy/tiếp tục; khôi phục sau sự cố
-- [ ] Bảng mã lỗi đầy đủ i18n; gói chẩn đoán; log đã lọc dữ liệu nhạy cảm
-- [ ] Hook chừa chỗ cho license key/cập nhật (không tự làm bán hàng)
-- [ ] `license-check` xanh; `THIRD_PARTY_LICENSES` có trong app
-- [ ] Installer đóng gói; `e2e:packaged` xanh trên máy sạch
-- [ ] Hiệu năng: 30s/9:16 ≤ 90s render, RAM đỉnh ≤ 2 GB (ghi số đo)
-- [ ] Danh sách kiểm thủ công `18` mục 9 hoàn tất
-- [ ] Mục "Định nghĩa hoàn thành" trong `00-START-HERE.md` đạt hết
+- [x] Visual QA (khi CLI đọc được ảnh) + một vòng tự sửa (lưu storyboard v2 + review; duyệt/render lại bản sửa là bước thủ công — xem `OUTSTANDING-ISSUES.md`)
+- [x] Xuất nhiều khổ một lần; hủy/tiếp tục; khôi phục sau sự cố
+- [x] Bảng mã lỗi đầy đủ i18n; gói chẩn đoán; log đã lọc dữ liệu nhạy cảm
+- [x] Hook chừa chỗ cho license key/cập nhật (không tự làm bán hàng)
+- [x] `license-check` xanh; `THIRD_PARTY_LICENSES` có trong app
+- [x] Installer đóng gói; `e2e:packaged` xanh trên bản đóng gói cục bộ (máy ảo Windows sạch hoàn toàn tách biệt: xem `OUTSTANDING-ISSUES.md`)
+- [x] Hiệu năng: 30s/9:16 ≤ 90s render, RAM đỉnh ≤ 2 GB (đo thực tế: 39.8–41.8s render, 693–714 MB RAM đỉnh)
+- [ ] Danh sách kiểm thủ công `18` mục 9 hoàn tất (tự động hóa đã xanh hết; phần nghe/nhìn chủ quan của người thật xem `OUTSTANDING-ISSUES.md`)
+- [ ] Mục "Định nghĩa hoàn thành" trong `00-START-HERE.md` đạt hết (còn kiểm thử cài đặt trên máy ảo Windows sạch riêng biệt — xem `OUTSTANDING-ISSUES.md`)

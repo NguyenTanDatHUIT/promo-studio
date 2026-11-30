@@ -47,4 +47,6 @@
 4. **Third-Party AI CLI Consumer OAuth ToS (`05-LLM-CLI-ADAPTERS.md` §8)**
    - Consumer OAuth plans for `agy`, `claude`, and `codex` carry ToS restrictions regarding automated third-party harnesses; Settings AI tab displays `settings.ai.terms` and recommends API-key auth for commercial/automated use.
 5. **30s 9:16 Render Benchmark (`scripts/benchmark-render.ts`, `82cf9ec`)**
-   - Measured real 6-scene 30s `9:16` (1080×1920 @ 30fps) render via `PlaywrightFfmpegEngine`: **41,805 ms** (`41.8s <= 90s` target) and **714 MB** peak working-set RAM (`<= 2048 MB` target).
+   - Measured real 6-scene 30s `9:16` (1080×1920 @ 30fps) render via `PlaywrightFfmpegEngine`: **39,807–41,805 ms** (`39.8–41.8s <= 90s` target) and **693–714 MB** peak working-set RAM (`<= 2048 MB` target).
+6. **`visual_qa` Auto-Fix Re-Render Workflow Behavior (`orchestrator.ts`)**
+   - When `visual_qa` runs (`supportsImages: true`) and finds `major`/`blocker` issues, the single auto-fix loop saves a refined storyboard `v2` + `storyboard_review` artifact and finishes at `done`, leaving user re-approval of storyboard `v2` and triggering `retryNode('compose')` as an explicit user action rather than automatically re-pausing at `storyboard_approval` mid-`done`.
