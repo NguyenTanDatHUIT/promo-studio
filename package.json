@@ -1,0 +1,35 @@
+{
+  "name": "promo-studio",
+  "private": true,
+  "productName": "Promo Video Studio",
+  "version": "0.1.0",
+  "author": "Promo Video Studio",
+  "description": "Desktop Promo Video Studio for Windows",
+  "main": ".vite/build/main.js",
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify:render": "tsx scripts/verify-render.ts",
+    "license-check": "tsx scripts/license-check.ts"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
+    "@electron-forge/maker-zip": "^8.0.1",
+    "@electron-forge/plugin-vite": "^8.0.1",
+    "@types/node": "^22.15.0",
+    "electron": "^45.5.0",
+    "license-checker-rseidelsohn": "^5.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

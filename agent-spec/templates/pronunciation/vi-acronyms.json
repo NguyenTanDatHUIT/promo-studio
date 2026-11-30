@@ -1,0 +1,2029 @@
+{
+ "_readme": "Từ điển phát âm có sẵn (chỉ đọc). Người dùng ghi đè bằng mục của họ. Quy tắc khớp: xem agent-spec/22-PRONUNCIATION.md. \"ai\" chữ thường là từ tiếng Việt nên không có trong danh sách.",
+ "version": 1,
+ "entries": [
+  {
+   "term": "AI",
+   "spoken": "ây ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "API",
+   "spoken": "ây pi ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CRM",
+   "spoken": "xi a em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ERP",
+   "spoken": "i a pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "KPI",
+   "spoken": "cây pi ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ROI",
+   "spoken": "a âu ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SEO",
+   "spoken": "ét i âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SEM",
+   "spoken": "ét i em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CEO",
+   "spoken": "xi i âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CFO",
+   "spoken": "xi ép âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CTO",
+   "spoken": "xi ti âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "COO",
+   "spoken": "xi âu âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CMO",
+   "spoken": "xi em âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "HR",
+   "spoken": "ếch a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "PR",
+   "spoken": "pi a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "QR",
+   "spoken": "kiu a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "USB",
+   "spoken": "diu ét bi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "VAT",
+   "spoken": "vi ây ti",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "GPS",
+   "spoken": "gi pi ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "LED",
+   "spoken": "eo i đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "LCD",
+   "spoken": "eo xi đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "OLED",
+   "spoken": "âu eo i đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "TV",
+   "spoken": "ti vi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "PC",
+   "spoken": "pi xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "IT",
+   "spoken": "ai ti",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "UI",
+   "spoken": "diu ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "UX",
+   "spoken": "diu ích",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "OTP",
+   "spoken": "âu ti pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SMS",
+   "spoken": "ét em ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ATM",
+   "spoken": "ây ti em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "VIP",
+   "spoken": "vi ai pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "FAQ",
+   "spoken": "ép ây kiu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CTA",
+   "spoken": "xi ti ây",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CPC",
+   "spoken": "xi pi xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CPM",
+   "spoken": "xi pi em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CTR",
+   "spoken": "xi ti a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "DIY",
+   "spoken": "đi ai oai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "PDF",
+   "spoken": "pi đi ép",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CV",
+   "spoken": "xi vi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "HD",
+   "spoken": "ếch đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "FHD",
+   "spoken": "ép ếch đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "UHD",
+   "spoken": "diu ếch đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "NFC",
+   "spoken": "en ép xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "RFID",
+   "spoken": "a ép ai đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "VPN",
+   "spoken": "vi pi en",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SSD",
+   "spoken": "ét ét đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "HDD",
+   "spoken": "ếch đi đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CPU",
+   "spoken": "xi pi diu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "GPU",
+   "spoken": "gi pi diu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "OS",
+   "spoken": "âu ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "HDMI",
+   "spoken": "ếch đi em ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "LTE",
+   "spoken": "eo ti i",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SIM",
+   "spoken": "xim",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "URL",
+   "spoken": "diu a eo",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "HTML",
+   "spoken": "ếch ti em eo",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CSS",
+   "spoken": "xi ét ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SQL",
+   "spoken": "ét kiu eo",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "PIN",
+   "spoken": "pin",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ID",
+   "spoken": "ai đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "IP",
+   "spoken": "ai pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "USP",
+   "spoken": "diu ét pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "OEM",
+   "spoken": "âu i em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ODM",
+   "spoken": "âu đi em",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "MBA",
+   "spoken": "em bi ây",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CSKH",
+   "spoken": "chăm sóc khách hàng",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "GDP",
+   "spoken": "gi đi pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "FDI",
+   "spoken": "ép đi ai",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "OKR",
+   "spoken": "âu cây a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SLA",
+   "spoken": "ét eo ây",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SOP",
+   "spoken": "ét âu pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "POS",
+   "spoken": "pi âu ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "NPS",
+   "spoken": "en pi ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "LMS",
+   "spoken": "eo em ét",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SKU",
+   "spoken": "ét cây diu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CRO",
+   "spoken": "xi a âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "PPC",
+   "spoken": "pi pi xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "ROAS",
+   "spoken": "ro-át",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "AOV",
+   "spoken": "ây âu vi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "LTV",
+   "spoken": "eo ti vi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "CAC",
+   "spoken": "xi ây xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "MVP",
+   "spoken": "em vi pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "R&D",
+   "spoken": "a và đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "Q&A",
+   "spoken": "kiu và ây",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "A/B",
+   "spoken": "ây bi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "B2B",
+   "spoken": "bi tu bi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "B2C",
+   "spoken": "bi tu xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "C2C",
+   "spoken": "xi tu xi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "O2O",
+   "spoken": "âu tu âu",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "P2P",
+   "spoken": "pi tu pi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "E2E",
+   "spoken": "i tu i",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "24/7",
+   "spoken": "hai mươi tư trên bảy",
+   "caseSensitive": false,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "3D",
+   "spoken": "ba đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "2D",
+   "spoken": "hai đi",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "VR",
+   "spoken": "vi a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "AR",
+   "spoken": "ây a",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "AI/ML",
+   "spoken": "ây ai em eo",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "IoT",
+   "spoken": "ai âu ti",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "SaaS",
+   "spoken": "xát",
+   "caseSensitive": true,
+   "notes": "viết tắt đọc từng chữ"
+  },
+  {
+   "term": "4K",
+   "spoken": "bốn cây",
+   "caseSensitive": true
+  },
+  {
+   "term": "8K",
+   "spoken": "tám cây",
+   "caseSensitive": true
+  },
+  {
+   "term": "app",
+   "spoken": "áp",
+   "caseSensitive": false
+  },
+  {
+   "term": "App",
+   "spoken": "áp",
+   "caseSensitive": true
+  },
+  {
+   "term": "application",
+   "spoken": "ép-li-kây-sần",
+   "caseSensitive": false
+  },
+  {
+   "term": "online",
+   "spoken": "on-lai",
+   "caseSensitive": false
+  },
+  {
+   "term": "offline",
+   "spoken": "óp-lai",
+   "caseSensitive": false
+  },
+  {
+   "term": "video",
+   "spoken": "vi-đê-ô",
+   "caseSensitive": false
+  },
+  {
+   "term": "audio",
+   "spoken": "o-đi-ô",
+   "caseSensitive": false
+  },
+  {
+   "term": "marketing",
+   "spoken": "mác-két-ting",
+   "caseSensitive": false
+  },
+  {
+   "term": "digital",
+   "spoken": "đi-gi-tồ",
+   "caseSensitive": false
+  },
+  {
+   "term": "website",
+   "spoken": "oép-sai",
+   "caseSensitive": false
+  },
+  {
+   "term": "web",
+   "spoken": "oép",
+   "caseSensitive": false
+  },
+  {
+   "term": "email",
+   "spoken": "i-meo",
+   "caseSensitive": false
+  },
+  {
+   "term": "Wi-Fi",
+   "spoken": "oai phai",
+   "caseSensitive": true
+  },
+  {
+   "term": "WiFi",
+   "spoken": "oai phai",
+   "caseSensitive": true
+  },
+  {
+   "term": "wifi",
+   "spoken": "oai phai",
+   "caseSensitive": false
+  },
+  {
+   "term": "Bluetooth",
+   "spoken": "blu-tút",
+   "caseSensitive": true
+  },
+  {
+   "term": "sale",
+   "spoken": "xây",
+   "caseSensitive": false
+  },
+  {
+   "term": "Sale",
+   "spoken": "xây",
+   "caseSensitive": true
+  },
+  {
+   "term": "combo",
+   "spoken": "côm-bô",
+   "caseSensitive": false
+  },
+  {
+   "term": "voucher",
+   "spoken": "vau-chơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "freeship",
+   "spoken": "phri-ship",
+   "caseSensitive": false
+  },
+  {
+   "term": "Freeship",
+   "spoken": "phri-ship",
+   "caseSensitive": true
+  },
+  {
+   "term": "hotline",
+   "spoken": "hót-lai",
+   "caseSensitive": false
+  },
+  {
+   "term": "Hotline",
+   "spoken": "hót-lai",
+   "caseSensitive": true
+  },
+  {
+   "term": "showroom",
+   "spoken": "sâu-rum",
+   "caseSensitive": false
+  },
+  {
+   "term": "livestream",
+   "spoken": "lai-strim",
+   "caseSensitive": false
+  },
+  {
+   "term": "Livestream",
+   "spoken": "lai-strim",
+   "caseSensitive": true
+  },
+  {
+   "term": "brand",
+   "spoken": "brén",
+   "caseSensitive": false
+  },
+  {
+   "term": "feedback",
+   "spoken": "phít-bách",
+   "caseSensitive": false
+  },
+  {
+   "term": "review",
+   "spoken": "ri-viu",
+   "caseSensitive": false
+  },
+  {
+   "term": "Review",
+   "spoken": "ri-viu",
+   "caseSensitive": true
+  },
+  {
+   "term": "trend",
+   "spoken": "trên",
+   "caseSensitive": false
+  },
+  {
+   "term": "hashtag",
+   "spoken": "hát-tách",
+   "caseSensitive": false
+  },
+  {
+   "term": "content",
+   "spoken": "con-ten",
+   "caseSensitive": false
+  },
+  {
+   "term": "fanpage",
+   "spoken": "phan-pết",
+   "caseSensitive": false
+  },
+  {
+   "term": "Fanpage",
+   "spoken": "phan-pết",
+   "caseSensitive": true
+  },
+  {
+   "term": "inbox",
+   "spoken": "in-bốc",
+   "caseSensitive": false
+  },
+  {
+   "term": "Inbox",
+   "spoken": "in-bốc",
+   "caseSensitive": true
+  },
+  {
+   "term": "link",
+   "spoken": "lin",
+   "caseSensitive": false
+  },
+  {
+   "term": "Link",
+   "spoken": "lin",
+   "caseSensitive": true
+  },
+  {
+   "term": "like",
+   "spoken": "lai",
+   "caseSensitive": false
+  },
+  {
+   "term": "share",
+   "spoken": "se",
+   "caseSensitive": false
+  },
+  {
+   "term": "follow",
+   "spoken": "pho-lâu",
+   "caseSensitive": false
+  },
+  {
+   "term": "comment",
+   "spoken": "com-men",
+   "caseSensitive": false
+  },
+  {
+   "term": "login",
+   "spoken": "lốc-in",
+   "caseSensitive": false
+  },
+  {
+   "term": "logo",
+   "spoken": "lô-gô",
+   "caseSensitive": false
+  },
+  {
+   "term": "Logo",
+   "spoken": "lô-gô",
+   "caseSensitive": true
+  },
+  {
+   "term": "slogan",
+   "spoken": "sờ-lô-gân",
+   "caseSensitive": false
+  },
+  {
+   "term": "design",
+   "spoken": "đi-zai",
+   "caseSensitive": false
+  },
+  {
+   "term": "Design",
+   "spoken": "đi-zai",
+   "caseSensitive": true
+  },
+  {
+   "term": "designer",
+   "spoken": "đi-zai-nơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "style",
+   "spoken": "sờ-tai",
+   "caseSensitive": false
+  },
+  {
+   "term": "fashion",
+   "spoken": "phé-sần",
+   "caseSensitive": false
+  },
+  {
+   "term": "phone",
+   "spoken": "phôn",
+   "caseSensitive": false
+  },
+  {
+   "term": "smartphone",
+   "spoken": "sờ-mát-phôn",
+   "caseSensitive": false
+  },
+  {
+   "term": "laptop",
+   "spoken": "láp-tóp",
+   "caseSensitive": false
+  },
+  {
+   "term": "camera",
+   "spoken": "ca-me-ra",
+   "caseSensitive": false
+  },
+  {
+   "term": "smart",
+   "spoken": "sờ-mát",
+   "caseSensitive": false
+  },
+  {
+   "term": "pro",
+   "spoken": "pờ-rô",
+   "caseSensitive": false
+  },
+  {
+   "term": "Pro",
+   "spoken": "pờ-rô",
+   "caseSensitive": true
+  },
+  {
+   "term": "max",
+   "spoken": "mác",
+   "caseSensitive": false
+  },
+  {
+   "term": "Max",
+   "spoken": "mác",
+   "caseSensitive": true
+  },
+  {
+   "term": "plus",
+   "spoken": "pờ-lát",
+   "caseSensitive": false
+  },
+  {
+   "term": "Plus",
+   "spoken": "pờ-lát",
+   "caseSensitive": true
+  },
+  {
+   "term": "mini",
+   "spoken": "mi-ni",
+   "caseSensitive": false
+  },
+  {
+   "term": "Mini",
+   "spoken": "mi-ni",
+   "caseSensitive": true
+  },
+  {
+   "term": "premium",
+   "spoken": "pờ-ri-mi-âm",
+   "caseSensitive": false
+  },
+  {
+   "term": "Premium",
+   "spoken": "pờ-ri-mi-âm",
+   "caseSensitive": true
+  },
+  {
+   "term": "free",
+   "spoken": "phri",
+   "caseSensitive": false
+  },
+  {
+   "term": "Free",
+   "spoken": "phri",
+   "caseSensitive": true
+  },
+  {
+   "term": "new",
+   "spoken": "niu",
+   "caseSensitive": false
+  },
+  {
+   "term": "New",
+   "spoken": "niu",
+   "caseSensitive": true
+  },
+  {
+   "term": "hot",
+   "spoken": "hót",
+   "caseSensitive": false
+  },
+  {
+   "term": "Hot",
+   "spoken": "hót",
+   "caseSensitive": true
+  },
+  {
+   "term": "best seller",
+   "spoken": "bét xê-lơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "bestseller",
+   "spoken": "bét xê-lơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "startup",
+   "spoken": "sờ-tát-ấp",
+   "caseSensitive": false
+  },
+  {
+   "term": "Startup",
+   "spoken": "sờ-tát-ấp",
+   "caseSensitive": true
+  },
+  {
+   "term": "team",
+   "spoken": "tim",
+   "caseSensitive": false
+  },
+  {
+   "term": "Team",
+   "spoken": "tim",
+   "caseSensitive": true
+  },
+  {
+   "term": "meeting",
+   "spoken": "mi-ting",
+   "caseSensitive": false
+  },
+  {
+   "term": "deadline",
+   "spoken": "đét-lai",
+   "caseSensitive": false
+  },
+  {
+   "term": "manager",
+   "spoken": "ma-na-giơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "Manager",
+   "spoken": "ma-na-giơ",
+   "caseSensitive": true
+  },
+  {
+   "term": "office",
+   "spoken": "óp-phít",
+   "caseSensitive": false
+  },
+  {
+   "term": "Office",
+   "spoken": "óp-phít",
+   "caseSensitive": true
+  },
+  {
+   "term": "shop",
+   "spoken": "sốp",
+   "caseSensitive": false
+  },
+  {
+   "term": "Shop",
+   "spoken": "sốp",
+   "caseSensitive": true
+  },
+  {
+   "term": "store",
+   "spoken": "sờ-to",
+   "caseSensitive": false
+  },
+  {
+   "term": "Store",
+   "spoken": "sờ-to",
+   "caseSensitive": true
+  },
+  {
+   "term": "cashback",
+   "spoken": "cát-bách",
+   "caseSensitive": false
+  },
+  {
+   "term": "Cashback",
+   "spoken": "cát-bách",
+   "caseSensitive": true
+  },
+  {
+   "term": "update",
+   "spoken": "úp-đết",
+   "caseSensitive": false
+  },
+  {
+   "term": "Update",
+   "spoken": "úp-đết",
+   "caseSensitive": true
+  },
+  {
+   "term": "download",
+   "spoken": "đao-lốt",
+   "caseSensitive": false
+  },
+  {
+   "term": "Download",
+   "spoken": "đao-lốt",
+   "caseSensitive": true
+  },
+  {
+   "term": "upload",
+   "spoken": "úp-lốt",
+   "caseSensitive": false
+  },
+  {
+   "term": "scan",
+   "spoken": "sờ-can",
+   "caseSensitive": false
+  },
+  {
+   "term": "Scan",
+   "spoken": "sờ-can",
+   "caseSensitive": true
+  },
+  {
+   "term": "cloud",
+   "spoken": "clao",
+   "caseSensitive": false
+  },
+  {
+   "term": "Cloud",
+   "spoken": "clao",
+   "caseSensitive": true
+  },
+  {
+   "term": "data",
+   "spoken": "đa-ta",
+   "caseSensitive": false
+  },
+  {
+   "term": "Data",
+   "spoken": "đa-ta",
+   "caseSensitive": true
+  },
+  {
+   "term": "Big Data",
+   "spoken": "bích đây-ta",
+   "caseSensitive": true
+  },
+  {
+   "term": "AI Agent",
+   "spoken": "ây ai ây-giần",
+   "caseSensitive": true
+  },
+  {
+   "term": "chatbot",
+   "spoken": "chát-bót",
+   "caseSensitive": false
+  },
+  {
+   "term": "Chatbot",
+   "spoken": "chát-bót",
+   "caseSensitive": true
+  },
+  {
+   "term": "blog",
+   "spoken": "blốc",
+   "caseSensitive": false
+  },
+  {
+   "term": "Blog",
+   "spoken": "blốc",
+   "caseSensitive": true
+  },
+  {
+   "term": "vlog",
+   "spoken": "vi-lốc",
+   "caseSensitive": false
+  },
+  {
+   "term": "podcast",
+   "spoken": "pót-cát",
+   "caseSensitive": false
+  },
+  {
+   "term": "Podcast",
+   "spoken": "pót-cát",
+   "caseSensitive": true
+  },
+  {
+   "term": "story",
+   "spoken": "sờ-to-ri",
+   "caseSensitive": false
+  },
+  {
+   "term": "Story",
+   "spoken": "sờ-to-ri",
+   "caseSensitive": true
+  },
+  {
+   "term": "reels",
+   "spoken": "rin",
+   "caseSensitive": false
+  },
+  {
+   "term": "Reels",
+   "spoken": "rin",
+   "caseSensitive": true
+  },
+  {
+   "term": "Shorts",
+   "spoken": "sót",
+   "caseSensitive": true
+  },
+  {
+   "term": "case study",
+   "spoken": "kết sờ-tạt-đi",
+   "caseSensitive": false
+  },
+  {
+   "term": "demo",
+   "spoken": "đe-mô",
+   "caseSensitive": false
+  },
+  {
+   "term": "Demo",
+   "spoken": "đe-mô",
+   "caseSensitive": true
+  },
+  {
+   "term": "trial",
+   "spoken": "trai-ồ",
+   "caseSensitive": false
+  },
+  {
+   "term": "Trial",
+   "spoken": "trai-ồ",
+   "caseSensitive": true
+  },
+  {
+   "term": "feature",
+   "spoken": "phi-chơ",
+   "caseSensitive": false
+  },
+  {
+   "term": "Feature",
+   "spoken": "phi-chơ",
+   "caseSensitive": true
+  },
+  {
+   "term": "dashboard",
+   "spoken": "đát-bo",
+   "caseSensitive": false
+  },
+  {
+   "term": "Dashboard",
+   "spoken": "đát-bo",
+   "caseSensitive": true
+  },
+  {
+   "term": "report",
+   "spoken": "ri-pót",
+   "caseSensitive": false
+  },
+  {
+   "term": "Report",
+   "spoken": "ri-pót",
+   "caseSensitive": true
+  },
+  {
+   "term": "template",
+   "spoken": "tem-pờ-lết",
+   "caseSensitive": false
+  },
+  {
+   "term": "Template",
+   "spoken": "tem-pờ-lết",
+   "caseSensitive": true
+  },
+  {
+   "term": "booking",
+   "spoken": "bu-king",
+   "caseSensitive": false
+  },
+  {
+   "term": "Booking",
+   "spoken": "bu-king",
+   "caseSensitive": true
+  },
+  {
+   "term": "check-in",
+   "spoken": "chéc-in",
+   "caseSensitive": false
+  },
+  {
+   "term": "checkin",
+   "spoken": "chéc-in",
+   "caseSensitive": false
+  },
+  {
+   "term": "check in",
+   "spoken": "chéc in",
+   "caseSensitive": false
+  },
+  {
+   "term": "spa",
+   "spoken": "xpa",
+   "caseSensitive": false
+  },
+  {
+   "term": "Spa",
+   "spoken": "xpa",
+   "caseSensitive": true
+  },
+  {
+   "term": "gym",
+   "spoken": "dim",
+   "caseSensitive": false
+  },
+  {
+   "term": "Gym",
+   "spoken": "dim",
+   "caseSensitive": true
+  },
+  {
+   "term": "yoga",
+   "spoken": "dô-ga",
+   "caseSensitive": false
+  },
+  {
+   "term": "Yoga",
+   "spoken": "dô-ga",
+   "caseSensitive": true
+  },
+  {
+   "term": "coffee",
+   "spoken": "cà phê",
+   "caseSensitive": false
+  },
+  {
+   "term": "Coffee",
+   "spoken": "cà phê",
+   "caseSensitive": true
+  },
+  {
+   "term": "cafe",
+   "spoken": "ca-phê",
+   "caseSensitive": false
+  },
+  {
+   "term": "Cafe",
+   "spoken": "ca-phê",
+   "caseSensitive": true
+  },
+  {
+   "term": "café",
+   "spoken": "ca-phê",
+   "caseSensitive": false
+  },
+  {
+   "term": "topping",
+   "spoken": "tóp-ping",
+   "caseSensitive": false
+  },
+  {
+   "term": "Topping",
+   "spoken": "tóp-ping",
+   "caseSensitive": true
+  },
+  {
+   "term": "delivery",
+   "spoken": "đi-li-vơ-ri",
+   "caseSensitive": false
+  },
+  {
+   "term": "Delivery",
+   "spoken": "đi-li-vơ-ri",
+   "caseSensitive": true
+  },
+  {
+   "term": "COD",
+   "spoken": "xi âu đi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Takeaway",
+   "spoken": "tếch-ơ-quây",
+   "caseSensitive": true
+  },
+  {
+   "term": "takeaway",
+   "spoken": "tếch-ơ-quây",
+   "caseSensitive": false
+  },
+  {
+   "term": "eco",
+   "spoken": "e-cô",
+   "caseSensitive": false
+  },
+  {
+   "term": "Eco",
+   "spoken": "e-cô",
+   "caseSensitive": true
+  },
+  {
+   "term": "organic",
+   "spoken": "o-ga-níc",
+   "caseSensitive": false
+  },
+  {
+   "term": "Organic",
+   "spoken": "o-ga-níc",
+   "caseSensitive": true
+  },
+  {
+   "term": "vegan",
+   "spoken": "vi-gần",
+   "caseSensitive": false
+  },
+  {
+   "term": "Vegan",
+   "spoken": "vi-gần",
+   "caseSensitive": true
+  },
+  {
+   "term": "handmade",
+   "spoken": "hen-mết",
+   "caseSensitive": false
+  },
+  {
+   "term": "Handmade",
+   "spoken": "hen-mết",
+   "caseSensitive": true
+  },
+  {
+   "term": "Facebook",
+   "spoken": "phây-búc",
+   "caseSensitive": true
+  },
+  {
+   "term": "Instagram",
+   "spoken": "in-sờ-ta-gram",
+   "caseSensitive": true
+  },
+  {
+   "term": "TikTok",
+   "spoken": "tích-tốc",
+   "caseSensitive": true
+  },
+  {
+   "term": "Tiktok",
+   "spoken": "tích-tốc",
+   "caseSensitive": true
+  },
+  {
+   "term": "YouTube",
+   "spoken": "diu-túp",
+   "caseSensitive": true
+  },
+  {
+   "term": "Youtube",
+   "spoken": "diu-túp",
+   "caseSensitive": true
+  },
+  {
+   "term": "Google",
+   "spoken": "gu-gồ",
+   "caseSensitive": true
+  },
+  {
+   "term": "Zalo",
+   "spoken": "da-lô",
+   "caseSensitive": true
+  },
+  {
+   "term": "Messenger",
+   "spoken": "mét-sen-giơ",
+   "caseSensitive": true
+  },
+  {
+   "term": "LinkedIn",
+   "spoken": "lin-kết-in",
+   "caseSensitive": true
+  },
+  {
+   "term": "Shopee",
+   "spoken": "sốp-pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Lazada",
+   "spoken": "la-da-đa",
+   "caseSensitive": true
+  },
+  {
+   "term": "Tiki",
+   "spoken": "ti-ki",
+   "caseSensitive": true
+  },
+  {
+   "term": "Grab",
+   "spoken": "gờ-ráp",
+   "caseSensitive": true
+  },
+  {
+   "term": "Uber",
+   "spoken": "u-bơ",
+   "caseSensitive": true
+  },
+  {
+   "term": "Gojek",
+   "spoken": "gô-giếc",
+   "caseSensitive": true
+  },
+  {
+   "term": "Apple",
+   "spoken": "áp-pồ",
+   "caseSensitive": true
+  },
+  {
+   "term": "iPhone",
+   "spoken": "ai-phôn",
+   "caseSensitive": true
+  },
+  {
+   "term": "iPad",
+   "spoken": "ai-pét",
+   "caseSensitive": true
+  },
+  {
+   "term": "MacBook",
+   "spoken": "méc-búc",
+   "caseSensitive": true
+  },
+  {
+   "term": "Samsung",
+   "spoken": "sam-sung",
+   "caseSensitive": true
+  },
+  {
+   "term": "Android",
+   "spoken": "an-đroi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Windows",
+   "spoken": "uyn-đâu",
+   "caseSensitive": true
+  },
+  {
+   "term": "Microsoft",
+   "spoken": "mai-cờ-rô-sốp",
+   "caseSensitive": true
+  },
+  {
+   "term": "Zoom",
+   "spoken": "zum",
+   "caseSensitive": true
+  },
+  {
+   "term": "Excel",
+   "spoken": "éc-xeo",
+   "caseSensitive": true
+  },
+  {
+   "term": "Word",
+   "spoken": "uơ",
+   "caseSensitive": true
+  },
+  {
+   "term": "PowerPoint",
+   "spoken": "pao-poi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Canva",
+   "spoken": "can-va",
+   "caseSensitive": true
+  },
+  {
+   "term": "Photoshop",
+   "spoken": "phô-tô-sốp",
+   "caseSensitive": true
+  },
+  {
+   "term": "ChatGPT",
+   "spoken": "chát gi pi ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "GPT",
+   "spoken": "gi pi ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "Gmail",
+   "spoken": "gi-meo",
+   "caseSensitive": true
+  },
+  {
+   "term": "Netflix",
+   "spoken": "nét-phờ-lích",
+   "caseSensitive": true
+  },
+  {
+   "term": "Spotify",
+   "spoken": "sờ-pốt-ti-phai",
+   "caseSensitive": true
+  },
+  {
+   "term": "Amazon",
+   "spoken": "am-ma-zôn",
+   "caseSensitive": true
+  },
+  {
+   "term": "Alibaba",
+   "spoken": "a-li-ba-ba",
+   "caseSensitive": true
+  },
+  {
+   "term": "Nike",
+   "spoken": "nai-ki",
+   "caseSensitive": true
+  },
+  {
+   "term": "Adidas",
+   "spoken": "a-đi-đát",
+   "caseSensitive": true
+  },
+  {
+   "term": "Starbucks",
+   "spoken": "sờ-ta-bắc",
+   "caseSensitive": true
+  },
+  {
+   "term": "McDonald's",
+   "spoken": "mắc-đô-nôn",
+   "caseSensitive": true
+  },
+  {
+   "term": "KFC",
+   "spoken": "cây ép xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Coca-Cola",
+   "spoken": "cô-ca cô-la",
+   "caseSensitive": true
+  },
+  {
+   "term": "Pepsi",
+   "spoken": "pép-xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Honda",
+   "spoken": "hôn-đa",
+   "caseSensitive": true
+  },
+  {
+   "term": "Toyota",
+   "spoken": "tô-yô-ta",
+   "caseSensitive": true
+  },
+  {
+   "term": "VinFast",
+   "spoken": "vin-phát",
+   "caseSensitive": true
+  },
+  {
+   "term": "Viettel",
+   "spoken": "viết-ten",
+   "caseSensitive": true
+  },
+  {
+   "term": "MoMo",
+   "spoken": "mô-mô",
+   "caseSensitive": true
+  },
+  {
+   "term": "ZaloPay",
+   "spoken": "da-lô pây",
+   "caseSensitive": true
+  },
+  {
+   "term": "VNPay",
+   "spoken": "vi en pây",
+   "caseSensitive": true
+  },
+  {
+   "term": "Vietcombank",
+   "spoken": "viết-com-banh",
+   "caseSensitive": true
+  },
+  {
+   "term": "Techcombank",
+   "spoken": "téc-com-banh",
+   "caseSensitive": true
+  },
+  {
+   "term": "VPBank",
+   "spoken": "vi pi banh",
+   "caseSensitive": true
+  },
+  {
+   "term": "Wi-Fi 6",
+   "spoken": "oai phai sáu",
+   "caseSensitive": true
+  },
+  {
+   "term": "Type-C",
+   "spoken": "tai xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "USB-C",
+   "spoken": "diu ét bi xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "5G",
+   "spoken": "năm gi",
+   "caseSensitive": true
+  },
+  {
+   "term": "4G",
+   "spoken": "bốn gi",
+   "caseSensitive": true
+  },
+  {
+   "term": "3G",
+   "spoken": "ba gi",
+   "caseSensitive": true
+  },
+  {
+   "term": "2G",
+   "spoken": "hai gi",
+   "caseSensitive": true
+  },
+  {
+   "term": "GB",
+   "spoken": "ghi-ga-bai",
+   "caseSensitive": true
+  },
+  {
+   "term": "MB",
+   "spoken": "mê-ga-bai",
+   "caseSensitive": true
+  },
+  {
+   "term": "KB",
+   "spoken": "ki-lô-bai",
+   "caseSensitive": true
+  },
+  {
+   "term": "TB",
+   "spoken": "tê-ra-bai",
+   "caseSensitive": true
+  },
+  {
+   "term": "RAM",
+   "spoken": "ram",
+   "caseSensitive": true
+  },
+  {
+   "term": "ROM",
+   "spoken": "rom",
+   "caseSensitive": true
+  },
+  {
+   "term": "ppm",
+   "spoken": "pi-pi-em",
+   "caseSensitive": false
+  },
+  {
+   "term": "rpm",
+   "spoken": "vòng trên phút",
+   "caseSensitive": false
+  },
+  {
+   "term": "Ok",
+   "spoken": "ô-kê",
+   "caseSensitive": true
+  },
+  {
+   "term": "OK",
+   "spoken": "ô-kê",
+   "caseSensitive": true
+  },
+  {
+   "term": "ok",
+   "spoken": "ô-kê",
+   "caseSensitive": false
+  },
+  {
+   "term": "okay",
+   "spoken": "ô-kê",
+   "caseSensitive": false
+  },
+  {
+   "term": "Hello",
+   "spoken": "hê-lô",
+   "caseSensitive": true
+  },
+  {
+   "term": "wow",
+   "spoken": "oa",
+   "caseSensitive": false
+  },
+  {
+   "term": "Wow",
+   "spoken": "oa",
+   "caseSensitive": true
+  },
+  {
+   "term": "VS",
+   "spoken": "vẹc-sớt",
+   "caseSensitive": true
+  },
+  {
+   "term": "vs",
+   "spoken": "vẹc-sớt",
+   "caseSensitive": false
+  },
+  {
+   "term": "No.1",
+   "spoken": "số một",
+   "caseSensitive": true
+  },
+  {
+   "term": "No1",
+   "spoken": "số một",
+   "caseSensitive": true
+  },
+  {
+   "term": "Top 1",
+   "spoken": "tốp một",
+   "caseSensitive": true
+  },
+  {
+   "term": "Top 3",
+   "spoken": "tốp ba",
+   "caseSensitive": true
+  },
+  {
+   "term": "Top 5",
+   "spoken": "tốp năm",
+   "caseSensitive": true
+  },
+  {
+   "term": "Top 10",
+   "spoken": "tốp mười",
+   "caseSensitive": true
+  },
+  {
+   "term": "24h",
+   "spoken": "hai mươi tư giờ",
+   "caseSensitive": false
+  },
+  {
+   "term": "12h",
+   "spoken": "mười hai giờ",
+   "caseSensitive": false
+  },
+  {
+   "term": "v2",
+   "spoken": "vê hai",
+   "caseSensitive": false
+  },
+  {
+   "term": "v3",
+   "spoken": "vê ba",
+   "caseSensitive": false
+  },
+  {
+   "term": "2.0",
+   "spoken": "hai chấm không",
+   "caseSensitive": false
+  },
+  {
+   "term": "3.0",
+   "spoken": "ba chấm không",
+   "caseSensitive": false
+  },
+  {
+   "term": "4.0",
+   "spoken": "bốn chấm không",
+   "caseSensitive": false
+  },
+  {
+   "term": "5.0",
+   "spoken": "năm chấm không",
+   "caseSensitive": false
+  },
+  {
+   "term": "Q1",
+   "spoken": "quý một",
+   "caseSensitive": true
+  },
+  {
+   "term": "Q2",
+   "spoken": "quý hai",
+   "caseSensitive": true
+  },
+  {
+   "term": "Q3",
+   "spoken": "quý ba",
+   "caseSensitive": true
+  },
+  {
+   "term": "Q4",
+   "spoken": "quý bốn",
+   "caseSensitive": true
+  },
+  {
+   "term": "F&B",
+   "spoken": "ép en bi",
+   "caseSensitive": true
+  },
+  {
+   "term": "M&A",
+   "spoken": "em en ây",
+   "caseSensitive": true
+  },
+  {
+   "term": "B&B",
+   "spoken": "bi en bi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Co.",
+   "spoken": "công ty",
+   "caseSensitive": true
+  },
+  {
+   "term": "Ltd",
+   "spoken": "lim-mịt",
+   "caseSensitive": true
+  },
+  {
+   "term": "JSC",
+   "spoken": "dây ét xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "LLC",
+   "spoken": "eo eo xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Inc",
+   "spoken": "ing",
+   "caseSensitive": true
+  },
+  {
+   "term": "Corp",
+   "spoken": "co-pờ",
+   "caseSensitive": true
+  },
+  {
+   "term": "TNHH",
+   "spoken": "trách nhiệm hữu hạn",
+   "caseSensitive": true
+  },
+  {
+   "term": "CP",
+   "spoken": "cổ phần",
+   "caseSensitive": true
+  },
+  {
+   "term": "MST",
+   "spoken": "mã số thuế",
+   "caseSensitive": true
+  },
+  {
+   "term": "GĐ",
+   "spoken": "giám đốc",
+   "caseSensitive": true
+  },
+  {
+   "term": "TP.HCM",
+   "spoken": "thành phố Hồ Chí Minh",
+   "caseSensitive": true
+  },
+  {
+   "term": "TP HCM",
+   "spoken": "thành phố Hồ Chí Minh",
+   "caseSensitive": true
+  },
+  {
+   "term": "TPHCM",
+   "spoken": "thành phố Hồ Chí Minh",
+   "caseSensitive": true
+  },
+  {
+   "term": "HCM",
+   "spoken": "ếch xi em",
+   "caseSensitive": true
+  },
+  {
+   "term": "HN",
+   "spoken": "Hà Nội",
+   "caseSensitive": true
+  },
+  {
+   "term": "ĐN",
+   "spoken": "Đà Nẵng",
+   "caseSensitive": true
+  },
+  {
+   "term": "SG",
+   "spoken": "Sài Gòn",
+   "caseSensitive": true
+  },
+  {
+   "term": "SĐT",
+   "spoken": "số điện thoại",
+   "caseSensitive": true
+  },
+  {
+   "term": "đt",
+   "spoken": "điện thoại",
+   "caseSensitive": false
+  },
+  {
+   "term": "ĐT",
+   "spoken": "điện thoại",
+   "caseSensitive": true
+  },
+  {
+   "term": "đ",
+   "spoken": "đồng",
+   "caseSensitive": false
+  },
+  {
+   "term": "VNĐ",
+   "spoken": "đồng",
+   "caseSensitive": true
+  },
+  {
+   "term": "VND",
+   "spoken": "đồng",
+   "caseSensitive": true
+  },
+  {
+   "term": "USD",
+   "spoken": "đô la Mỹ",
+   "caseSensitive": true
+  },
+  {
+   "term": "EUR",
+   "spoken": "ơ-rô",
+   "caseSensitive": true
+  }
+ ]
+}

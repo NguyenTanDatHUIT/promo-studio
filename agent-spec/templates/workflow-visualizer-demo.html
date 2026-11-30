@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="vi" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workflow Visualizer — demo</title>
+<style>
+/* Bản rút gọn từ templates/ui-tokens.css để file này tự chạy được */
+:root,:root[data-theme="light"]{color-scheme:light;--c-bg:#F6F7FB;--c-surface:#fff;--c-surface-2:#EEF0F7;--c-border:#DDE1EC;--c-text:#131A2A;--c-muted:#556079;--c-primary:#3B5BDB;--c-on-primary:#fff;--c-accent:#F59F00;--c-success:#12805C;--c-danger:#C92A2A;--c-focus:rgba(59,91,219,.45);--wf-edge:#B9C0D4;--wf-skipped:#9AA3B8;--shadow:0 1px 3px rgba(19,26,42,.1)}
+:root[data-theme="dark"]{color-scheme:dark;--c-bg:#0E1220;--c-surface:#161B2E;--c-surface-2:#1E2540;--c-border:#2C3556;--c-text:#E8ECF8;--c-muted:#9AA5C4;--c-primary:#7C93FF;--c-on-primary:#0E1220;--c-accent:#FFB84D;--c-success:#4FD1A1;--c-danger:#FF8A8A;--c-focus:rgba(124,147,255,.55);--wf-edge:#3A4570;--wf-skipped:#6B7699;--shadow:0 1px 2px rgba(0,0,0,.4)}
+@media (prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--c-bg:#0E1220;--c-surface:#161B2E;--c-surface-2:#1E2540;--c-border:#2C3556;--c-text:#E8ECF8;--c-muted:#9AA5C4;--c-primary:#7C93FF;--c-on-primary:#0E1220;--c-accent:#FFB84D;--c-success:#4FD1A1;--c-danger:#FF8A8A;--c-focus:rgba(124,147,255,.55);--wf-edge:#3A4570;--wf-skipped:#6B7699;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--c-bg);color:var(--c-text);font:14px/1.5 Inter,"Be Vietnam Pro",system-ui,"Segoe UI",sans-serif}
+:focus-visible{outline:none;box-shadow:0 0 0 3px var(--c-focus);border-radius:8px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--c-surface);border-bottom:1px solid var(--c-border)}
+h1{font-size:16px;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button.b,select{font:inherit;min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text);cursor:pointer;font-weight:600}
+button.b:hover:not(:disabled){background:var(--c-surface-2)}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+button.b.primary{background:var(--c-primary);border-color:var(--c-primary);color:var(--c-on-primary)}
+label.chk{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--c-muted)}
+main{max-width:1280px;margin:0 auto;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:16px;background:var(--c-surface);border:1px solid var(--c-border);box-shadow:var(--shadow);margin-bottom:16px;transition:background .3s}
+.bar.waiting{background:color-mix(in srgb,var(--c-accent) 16%,var(--c-surface));border-color:var(--c-accent)}
+.bar .t{font-weight:700}.bar .s{color:var(--c-muted);font-size:13px}
+.stage{position:relative;background:var(--c-surface);border:1px solid var(--c-border);border-radius:20px;padding:46px 28px 28px;box-shadow:var(--shadow);overflow:auto}
+.row{position:relative;display:grid;grid-template-columns:repeat(7,minmax(128px,1fr));gap:26px;z-index:2}
+.row+.row{margin-top:88px}
+svg.edges{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+.lane{position:absolute;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted);font-weight:700;white-space:nowrap;z-index:3}
+.edge{fill:none;stroke:var(--wf-edge);stroke-width:2;stroke-linecap:round}
+.edge.done{stroke:var(--c-success)}
+.edge.active{stroke:var(--c-primary);stroke-dasharray:7 7;animation:flow 1s linear infinite}
+.edge.loop{stroke-dasharray:3 6;opacity:0}
+.edge.loop.on{opacity:1;stroke:var(--c-accent);animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.node{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;text-align:left;min-height:84px;padding:10px 12px;border-radius:14px;border:2px solid var(--c-border);background:var(--c-surface);box-shadow:var(--shadow);color:inherit;font:inherit;cursor:pointer;transition:transform .25s,border-color .25s,background .25s}
+.node .top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}
+.node .ic{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:12px;border:2px solid var(--c-border);color:var(--c-muted)}
+.node .sub{font-size:12px;color:var(--c-muted);min-height:16px}
+.node .pg{height:5px;border-radius:99px;background:var(--c-surface-2);overflow:hidden;opacity:0;transition:opacity .2s}
+.node .pg i{display:block;height:100%;width:0;background:var(--c-primary);transition:width .2s linear}
+.node.running{border-color:var(--c-primary);transform:translateY(-2px)}
+.node.running .pg{opacity:1}
+.node.running .ic{border-color:var(--c-primary);border-top-color:transparent;animation:spin 1s linear infinite;color:transparent}
+.node.running::after{content:"";position:absolute;inset:-5px;border-radius:18px;border:2px solid var(--c-primary);opacity:0;animation:breathe 1.6s ease-in-out infinite}
+.node.waiting{border-color:var(--c-accent);background:color-mix(in srgb,var(--c-accent) 14%,var(--c-surface));transform:translateY(-3px)}
+.node.waiting .ic{border-color:var(--c-accent);color:var(--c-accent)}
+.node.waiting::after{content:"";position:absolute;inset:-2px;border-radius:16px;border:3px solid var(--c-accent);animation:pulse 1.8s ease-out infinite}
+.node.done{border-color:var(--c-success)}
+.node.done .ic{background:var(--c-success);border-color:var(--c-success);color:var(--c-surface)}
+.node.error{border-color:var(--c-danger);animation:shake .4s 1}
+.node.error .ic{background:var(--c-danger);border-color:var(--c-danger);color:var(--c-surface)}
+.node.skipped{opacity:.55;border-style:dashed;border-color:var(--wf-skipped)}
+.node.gate::before{content:"";position:absolute;right:8px;top:8px;width:8px;height:8px;border-radius:2px;background:var(--c-accent);transform:rotate(45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{opacity:0}50%{opacity:.35}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c-accent) 60%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.below{display:grid;grid-template-columns:1fr 340px;gap:16px;margin-top:16px}
+@media(max-width:900px){.below{grid-template-columns:1fr}}
+.card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--c-muted);text-transform:uppercase;letter-spacing:.05em}
+#log{max-height:200px;overflow:auto;font:12.5px/1.6 ui-monospace,Consolas,monospace}
+#log .w{color:var(--c-accent)}#log .e{color:var(--c-danger)}
+#detail dl{margin:0;font-size:13px}#detail dt{font-weight:700;margin-top:8px}#detail dd{margin:2px 0 0;color:var(--c-muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important}
+ .node.waiting,.node.running{border-width:4px}
+ .edge.active,.edge.loop.on{stroke-dasharray:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i="title">Sơ đồ workflow — bản mẫu</h1>
+  <div class="ctl">
+    <button class="b primary" id="bStart" data-i="start">Bắt đầu</button>
+    <button class="b" id="bApprove" disabled data-i="approve">Duyệt, làm tiếp</button>
+    <button class="b" id="bChanges" disabled data-i="changes">Yêu cầu viết lại</button>
+    <button class="b" id="bError" disabled data-i="err">Giả lập lỗi</button>
+    <button class="b" id="bRetry" disabled data-i="retry">Thử lại</button>
+    <button class="b" id="bReset" data-i="reset">Đặt lại</button>
+    <label class="chk"><input type="checkbox" id="cSb" checked> <span data-i="sbGate">Bật duyệt các cảnh</span></label>
+    <select id="selTheme" aria-label="Theme"><option value="system">Theo hệ thống</option><option value="light">Sáng</option><option value="dark">Tối</option></select>
+    <select id="selLang" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select>
+  </div>
+</header>
+<main>
+  <div class="bar" id="bar">
+    <div><div class="t" id="barT">—</div><div class="s" id="barS"></div></div>
+    <div class="s" id="barP"></div>
+  </div>
+  <div class="stage" id="stage">
+    <svg class="edges" id="svg" aria-hidden="true"></svg>
+    <div class="row" id="row1"></div>
+    <div class="row" id="row2"></div>
+  </div>
+  <div class="below">
+    <div class="card"><h2 data-i="log">Nhật ký</h2><div id="log" role="log"></div></div>
+    <div class="card" id="detail"><h2 data-i="detail">Chi tiết bước</h2><div id="detailBody" class="s"></div></div>
+  </div>
+  <ol class="sr" id="srList" aria-live="polite"></ol>
+</main>
+<script>
+const NODES=[
+ {id:'ingest',ic:'↓'},{id:'strategy',ic:'✦'},
+ {id:'script',ic:'✎'},{id:'script_review',ic:'⚖'},{id:'script_approval',ic:'✋',gate:1},
+ {id:'storyboard',ic:'▦'},{id:'storyboard_review',ic:'⚖'},{id:'storyboard_approval',ic:'✋',gate:1},
+ {id:'voice',ic:'♪'},{id:'align',ic:'≋'},{id:'compose',ic:'◧'},{id:'render',ic:'▶'},{id:'visual_qa',ic:'◉'},{id:'done',ic:'★'}
+];
+const LANE_START=[0,2,5,8];
+const L={
+ vi:{title:'Sơ đồ workflow — bản mẫu',start:'Bắt đầu',approve:'Duyệt, làm tiếp',changes:'Yêu cầu viết lại',err:'Giả lập lỗi',retry:'Thử lại',reset:'Đặt lại',sbGate:'Bật duyệt các cảnh',log:'Nhật ký',detail:'Chi tiết bước',
+  lanes:['Chuẩn bị','Lời thoại','Các cảnh','Sản xuất'],
+  st:{idle:'Chưa tới',running:'Đang chạy',waiting:'Chờ bạn duyệt',done:'Đã xong',error:'Có lỗi',skipped:'Bỏ qua'},
+  n:{ingest:'Đọc nội dung',strategy:'Lên ý tưởng',script:'Viết lời thoại',script_review:'Kiểm tra lời thoại',script_approval:'Bạn duyệt lời thoại',storyboard:'Dựng các cảnh',storyboard_review:'Kiểm tra các cảnh',storyboard_approval:'Bạn duyệt các cảnh',voice:'Tạo giọng đọc',align:'Khớp chữ với giọng',compose:'Ghép cảnh',render:'Xuất video',visual_qa:'Soát hình ảnh',done:'Hoàn tất'},
+  idleMsg:'Nhấn "Bắt đầu" để chạy thử.',working:'Đang làm',waitingFor:'Đang chờ bạn',attempt:'lần thử',step:'Bước',of:'trên',
+  logs:{start:'Bắt đầu dự án mẫu',ok:'xong',run:'đang chạy',gate:'Cần bạn xem và duyệt',appr:'Bạn đã duyệt',chg:'Bạn yêu cầu viết lại → quay lại bước viết lời thoại',err:'Gặp lỗi (giả lập)',retry:'Thử lại bước',fin:'Video đã sẵn sàng'},
+  dIn:'Bước này',dState:'Trạng thái',dTry:'Số lần chạy',dHint:'Bấm vào một bước để xem chi tiết.'},
+ en:{title:'Workflow diagram — demo',start:'Start',approve:'Approve & continue',changes:'Request rewrite',err:'Simulate error',retry:'Retry',reset:'Reset',sbGate:'Review scenes step on',log:'Log',detail:'Step details',
+  lanes:['Prepare','Script','Scenes','Production'],
+  st:{idle:'Not yet',running:'Running',waiting:'Waiting for you',done:'Done',error:'Error',skipped:'Skipped'},
+  n:{ingest:'Read content',strategy:'Plan ideas',script:'Write script',script_review:'Check script',script_approval:'You approve script',storyboard:'Build scenes',storyboard_review:'Check scenes',storyboard_approval:'You approve scenes',voice:'Make voice-over',align:'Match words to voice',compose:'Assemble scenes',render:'Export video',visual_qa:'Visual check',done:'Finished'},
+  idleMsg:'Press "Start" to try it.',working:'Working on',waitingFor:'Waiting for you',attempt:'attempt',step:'Step',of:'of',
+  logs:{start:'Started demo project',ok:'done',run:'running',gate:'Needs your review',appr:'You approved',chg:'You asked for a rewrite → back to Write script',err:'Error (simulated)',retry:'Retrying step',fin:'Your video is ready'},
+  dIn:'This step',dState:'State',dTry:'Runs',dHint:'Click a step to see details.'}
+};
+let lang='vi',S={},tries={},run=null,timer=null,sel=null,cur=-1,sbOn=true;
+const $=id=>document.getElementById(id), stage=$('stage'), NS='http://www.w3.org/2000/svg';
+const T=()=>L[lang];
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function build(){
+ const r1=$('row1'),r2=$('row2');r1.innerHTML='';r2.innerHTML='';
+ NODES.forEach((n,i)=>{
+  const b=document.createElement('button');b.type='button';b.className='node idle'+(n.gate?' gate':'');b.id='n_'+n.id;
+  b.innerHTML='<span class="top"><span class="ic" aria-hidden="true">'+n.ic+'</span><span class="nm"></span></span><span class="sub"></span><span class="pg"><i></i></span>';
+  b.onclick=()=>{sel=n.id;detail()};
+  (i<7?r1:r2).appendChild(b);
+ });
+ document.querySelectorAll('.lane').forEach(e=>e.remove());
+ LANE_START.forEach((_,k)=>{const el=document.createElement('div');el.className='lane';el.dataset.k=k;stage.appendChild(el)});
+}
+function setState(id,st,sub,pg){S[id]={st,sub:sub||'',pg:pg??null};paint(id)}
+function paint(id){
+ const el=$('n_'+id),d=S[id]||{st:'idle'},gate=NODES.find(n=>n.id===id).gate;
+ el.className='node '+d.st+(gate?' gate':'');
+ el.querySelector('.nm').textContent=T().n[id];
+ el.querySelector('.sub').textContent=d.sub||T().st[d.st];
+ el.querySelector('.pg i').style.width=d.pg!=null?Math.round(d.pg*100)+'%':'0%';
+ const ic=el.querySelector('.ic');
+ if(d.st==='done')ic.textContent='✓';else if(d.st==='error')ic.textContent='!';else ic.textContent=NODES.find(n=>n.id===id).ic;
+ el.setAttribute('aria-label',T().n[id]+', '+T().st[d.st]+(d.sub?', '+d.sub:''));
+}
+/* vị trí tính từ offsetLeft/offsetTop so với .stage (position:relative) */
+function center(id){
+ const e=$('n_'+id);let x=0,y=0,n=e;
+ while(n&&n!==stage){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}
+ return{l:x,r:x+e.offsetWidth,t:y,b:y+e.offsetHeight,cx:x+e.offsetWidth/2,cy:y+e.offsetHeight/2};
+}
+function mk(d,cls){const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('class','edge '+cls);$('svg').appendChild(p)}
+function drawEdges(){
+ const svg=$('svg');svg.innerHTML='';svg.setAttribute('width',stage.scrollWidth);svg.setAttribute('height',stage.scrollHeight);
+ for(let i=0;i<NODES.length-1;i++){
+  const sa=S[NODES[i].id]?.st,sb=S[NODES[i+1].id]?.st;
+  if(sa==='skipped'||(sb==='skipped'&&i+1<NODES.length-1))continue;
+  const a=center(NODES[i].id),b=center(NODES[i+1].id);
+  let cls='';if(sa==='done'&&(sb==='done'||sb==='skipped'))cls='done';
+  if((sa==='done'||sa==='skipped')&&(sb==='running'||sb==='waiting'))cls='active';
+  mk(i===6?`M ${a.cx} ${a.b} C ${a.cx} ${a.b+44}, ${b.cx} ${b.t-44}, ${b.cx} ${b.t}`:`M ${a.r} ${a.cy} L ${b.l} ${b.cy}`,cls);
+ }
+ if(S.storyboard_approval?.st==='skipped'){
+  const a=center('storyboard_review'),b=center('voice'),sa=S.storyboard_review?.st,sb=S.voice?.st;
+  let cls='';if(sa==='done'&&sb==='done')cls='done';if(sa==='done'&&sb==='running')cls='active';
+  mk(`M ${a.cx} ${a.b} C ${a.cx} ${a.b+44}, ${b.cx} ${b.t-44}, ${b.cx} ${b.t}`,cls);
+ }
+ const loop=(from,to,lift,on)=>{const a=center(from),b=center(to);mk(`M ${a.cx} ${a.t} C ${a.cx} ${a.t-lift}, ${b.cx} ${b.t-lift}, ${b.cx} ${b.t}`,'loop'+(on?' on':''))};
+ loop('script_review','script',34,false);
+ loop('script_approval','script',52,run&&run.loop==='script_approval');
+ loop('storyboard_review','storyboard',34,false);
+ layoutLanes();
+}
+function layoutLanes(){
+ document.querySelectorAll('.lane').forEach(e=>{const c=center(NODES[LANE_START[e.dataset.k]].id);e.style.left=c.l+'px';e.style.top=(c.t-24)+'px';e.textContent=T().lanes[e.dataset.k]});
+}
+function bar(){
+ const b=$('bar');
+ if(cur<0&&!Object.values(S).some(v=>v.st!=='idle')){$('barT').textContent=T().idleMsg;$('barS').textContent='';$('barP').textContent='';b.className='bar';return}
+ const cn=NODES[cur<0?0:cur],st=S[cn.id]?.st,done=NODES.filter(n=>S[n.id]?.st==='done'||S[n.id]?.st==='skipped').length;
+ b.className='bar'+(st==='waiting'?' waiting':'');
+ $('barT').textContent=(st==='waiting'?T().waitingFor+': ':st==='error'?'⚠ ':cn.id==='done'&&st==='done'?'★ ':'● '+T().working+': ')+T().n[cn.id];
+ $('barS').textContent=S[cn.id]?.sub||'';
+ $('barP').textContent=T().step+' '+done+' '+T().of+' '+NODES.length;
+}
+function detail(){
+ const el=$('detailBody');
+ if(!sel){el.textContent=T().dHint;return}
+ el.innerHTML='<dl><dt></dt><dd></dd><dt></dt><dd></dd><dt></dt><dd></dd></dl>';
+ const x=el.querySelectorAll('dt,dd');
+ x[0].textContent=T().dIn;x[1].textContent=T().n[sel];x[2].textContent=T().dState;x[3].textContent=T().st[S[sel]?.st||'idle'];x[4].textContent=T().dTry;x[5].textContent=String(tries[sel]||0);
+}
+function srList(){const ol=$('srList');ol.innerHTML='';NODES.forEach(n=>{const li=document.createElement('li');li.textContent=T().n[n.id]+': '+T().st[S[n.id]?.st||'idle'];ol.appendChild(li)})}
+function log(msg,cls){const d=document.createElement('div');if(cls)d.className=cls;d.textContent=new Date().toLocaleTimeString()+'  '+msg;$('log').appendChild(d);$('log').scrollTop=1e9}
+function btns(){
+ const st=cur>=0?S[NODES[cur].id]?.st:null;
+ $('bStart').disabled=!!run;$('bApprove').disabled=st!=='waiting';$('bChanges').disabled=st!=='waiting'||NODES[cur].id!=='script_approval';
+ $('bError').disabled=st!=='running';$('bRetry').disabled=st!=='error';
+}
+function repaintAll(){
+ NODES.forEach(n=>paint(n.id));
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=T()[e.dataset.i]);
+ document.documentElement.lang=lang;bar();detail();drawEdges();srList();btns();
+}
+function sync(){NODES.forEach(n=>paint(n.id));bar();detail();drawEdges();srList();btns()}
+function goto(i){
+ cur=i;const n=NODES[i];
+ if(n.id==='done'){setState('done','done');log(T().logs.fin);run=null;sync();return}
+ if(n.id==='storyboard_approval'&&!sbOn){setState(n.id,'skipped');sync();return goto(i+1)}
+ tries[n.id]=(tries[n.id]||0)+1;
+ if(n.gate){setState(n.id,'waiting',T().st.waiting);log(T().logs.gate+': '+T().n[n.id],'w');run={waiting:true};sync();return}
+ let p=0;setState(n.id,'running',tries[n.id]>1?T().attempt+' '+tries[n.id]:'',0);log(T().n[n.id]+' — '+T().logs.run);sync();
+ clearInterval(timer);
+ timer=setInterval(()=>{
+  p+=0.12;
+  if(p>=1){clearInterval(timer);setState(n.id,'done');log(T().n[n.id]+' — '+T().logs.ok);sync();setTimeout(()=>{if(S[n.id].st==='done')goto(i+1)},reduce()?0:380)}
+  else{setState(n.id,'running',S[n.id].sub,p);bar()}
+ },200);
+}
+$('bStart').onclick=()=>{reset();run={};log(T().logs.start);goto(0)};
+$('bApprove').onclick=()=>{const n=NODES[cur];setState(n.id,'done');log(T().logs.appr+': '+T().n[n.id]);run={};sync();goto(cur+1)};
+$('bChanges').onclick=()=>{
+ setState(NODES[cur].id,'idle');log(T().logs.chg,'w');['script','script_review'].forEach(x=>setState(x,'idle'));
+ run={loop:'script_approval'};drawEdges();setTimeout(()=>{run={};goto(2)},reduce()?0:700);
+};
+$('bError').onclick=()=>{clearInterval(timer);const n=NODES[cur];setState(n.id,'error',T().st.error);log(T().logs.err,'e');sync()};
+$('bRetry').onclick=()=>{log(T().logs.retry+': '+T().n[NODES[cur].id]);goto(cur)};
+$('bReset').onclick=()=>reset();
+$('cSb').onchange=e=>{sbOn=e.target.checked;if(cur<=6){setState('storyboard_approval',sbOn?'idle':'skipped');sync()}};
+$('selTheme').onchange=e=>{document.documentElement.dataset.theme=e.target.value};
+$('selLang').onchange=e=>{lang=e.target.value;repaintAll()};
+function reset(){
+ clearInterval(timer);S={};tries={};run=null;cur=-1;sel=null;$('log').innerHTML='';
+ NODES.forEach(n=>S[n.id]={st:'idle'});if(!sbOn)S.storyboard_approval={st:'skipped'};
+ repaintAll();
+}
+addEventListener('resize',drawEdges);
+build();reset();
+</script>
+</body>
+</html>

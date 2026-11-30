@@ -1,0 +1,43 @@
+{
+ "_readme": "Tên chữ cái theo cách người Việt đọc từ viết tắt tiếng Anh. Dùng khi đánh vần từ chưa có trong từ điển.",
+ "letters": {
+  "A": "ây",
+  "B": "bi",
+  "C": "xi",
+  "D": "đi",
+  "E": "i",
+  "F": "ép",
+  "G": "gi",
+  "H": "ếch",
+  "I": "ai",
+  "J": "dây",
+  "K": "cây",
+  "L": "eo",
+  "M": "em",
+  "N": "en",
+  "O": "âu",
+  "P": "pi",
+  "Q": "kiu",
+  "R": "a",
+  "S": "ét",
+  "T": "ti",
+  "U": "diu",
+  "V": "vi",
+  "W": "vê kép",
+  "X": "ích",
+  "Y": "oai",
+  "Z": "dét"
+ },
+ "digits": {
+  "0": "không",
+  "1": "một",
+  "2": "hai",
+  "3": "ba",
+  "4": "bốn",
+  "5": "năm",
+  "6": "sáu",
+  "7": "bảy",
+  "8": "tám",
+  "9": "chín"
+ }
+}

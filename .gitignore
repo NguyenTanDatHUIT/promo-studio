@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build & packaging outputs
+out/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Bundled large binaries (re-fetched via scripts/ensure-binaries.ts or setup)
+resources/bin/ffmpeg/*.exe
+resources/bin/ffmpeg/*.dll
+resources/bin/playwright-browsers/
+
+# Environment & secrets
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.secret
+
+# Logs & temp / user data
+logs/
+*.log
+tmp/
+temp/
+user-data/
+.promo-studio-tmp/
+renders/
+
+# Test artifacts
+tests/gallery/
+tests/output/
+coverage/
+
+# OS & editor
+.DS_Store
+Thumbs.db

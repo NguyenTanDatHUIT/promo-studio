@@ -1,0 +1,94 @@
+# 19 — CHECKLIST TIẾN ĐỘ
+
+Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng (`18-TESTING.md`). Mỗi phase kết thúc bằng báo cáo theo mẫu ở `01-MASTER-PROMPT.md`.
+
+## Phase 0 — Spike engine (cổng)
+- [ ] Khung Electron tối thiểu chạy được (dev + đóng gói)
+- [ ] Node ≥ 22.19 cho tiến trình render (đã xác định cách cấp)
+- [ ] HyperFrames render 1 cảnh 9:16, 15s, có audio mock + karaoke → MP4
+- [ ] ffprobe: 1080×1920, 30fps, 15,0s ± 0,1s, có audio
+- [ ] Tốc độ ≤ 3× thời lượng (ghi số đo)
+- [ ] Xác định: hai lần render cho khung giống nhau
+- [ ] Chữ tiếng Việt đủ dấu
+- [ ] Đường dẫn có dấu/khoảng trắng chạy được
+- [ ] Hủy ≤ 3s, không tiến trình mồ côi
+- [ ] Chạy trên máy sạch (không Node/Chrome/FFmpeg)
+- [ ] Danh sách license nhị phân đóng kèm; không GPL/AGPL
+- [ ] Quyết định GSAP vs Web Animations API (ghi `DECISIONS.md`)
+- [ ] Nếu trượt → phương án B đã làm và đạt cùng tiêu chí
+- [ ] `16-RENDER-ENGINE.md` cập nhật theo API thật của phiên bản đã cài
+
+## Phase 1 — Khung app + AI CLI
+- [ ] Electron Forge + Vite + React + TS strict; cấu trúc thư mục theo `03`
+- [ ] Bảo mật renderer: contextIsolation, sandbox, preload với kênh cố định, zod ở IPC
+- [ ] SQLite + migration đầu tiên (`13`)
+- [ ] i18n vi/en (`t`, kiểu khóa, `check-i18n` xanh)
+- [ ] Token UI sáng/tối/hệ thống, đổi tức thì, giảm chuyển động
+- [ ] `detectClis` + 3 adapter (agy, claude, codex) — cờ đã xác minh bằng `--help`
+- [ ] `generateJson` (zod + retry + `extractJson`) có test với fixture
+- [ ] Chạy CLI không shell, prompt qua stdin, timeout + kill cây
+- [ ] Màn Cài đặt (trợ lý AI, giao diện, ngôn ngữ); "Thử kết nối" chạy thật
+- [ ] Onboarding 4 bước + kiểm tra môi trường (`21`)
+- [ ] Ghi nhận điều khoản dùng CLI trong `05` mục 8
+
+## Phase 2 — Nhập liệu + thương hiệu
+- [ ] Wizard "Dự án mới" 5 bước (`10`)
+- [ ] Brief, ảnh, URL, PDF, DOCX đều ra `ProjectInput` hợp lệ
+- [ ] Chặn URL nội bộ (test các địa chỉ trong `14`)
+- [ ] Trang tĩnh + trang JS-rendered đều lấy được nội dung
+- [ ] Rút `facts` có nguồn; mâu thuẫn → `warnings`
+- [ ] Ảnh: chuẩn hóa, loại trùng, cảnh báo ảnh nhỏ
+- [ ] Tách nền ảnh sản phẩm (model đã kiểm license), PNG có alpha
+- [ ] Bảng màu từ logo + kiểm tương phản
+- [ ] Phát hiện thông tin cá nhân → cảnh báo
+- [ ] Chống prompt-injection trong nội dung nhập (test)
+
+## Phase 3 — Thư viện cảnh + theme video
+- [ ] 12 cảnh × 2 khổ có `template/style/timeline/schema/sample`
+- [ ] 6 theme + `check-theme-contrast` xanh
+- [ ] Font Việt đóng kèm + test đủ glyph
+- [ ] Karaoke caption component
+- [ ] Chuyển cảnh `cut/fade/slide/zoom/wipe`
+- [ ] Animation xác định (seek theo t)
+- [ ] `gen-scene-catalog` tự sinh `scene-catalog.md`
+- [ ] `verify:gallery` xanh (không tràn chữ, cỡ chữ ≥ tối thiểu, vùng an toàn)
+- [ ] Ghi đè bằng brand kit hoạt động và qua kiểm tương phản
+- [ ] `assets/ATTRIBUTION.md` đầy đủ cho font/icon/SFX
+
+## Phase 4 — Agent + cổng duyệt + giọng đọc
+- [ ] 4 agent + read-aloud reviewer chạy qua `generateJson`; prompt có `promptVersion`
+- [ ] Guard thuần code cho script và storyboard
+- [ ] Máy trạng thái script `draft → reviewed → approved`; sửa → về `draft`, version +1
+- [ ] **`assertApproved` ở main; toàn bộ test mục 4 của `18` xanh**
+- [ ] Màn Duyệt lời thoại (hai cột, nghe thử, đặt cách đọc, khóa nút khi còn lỗi)
+- [ ] Màn Duyệt các cảnh (đếm ký tự, không sửa lời đọc)
+- [ ] `normalizeVi` + từ điển (có sẵn/người dùng/dự án) + bộ 64 test xanh
+- [ ] Provider giọng: vieneu, edge, elevenlabs (tùy key), mock
+- [ ] Ánh xạ thẻ pause/emphasis/rate → SSML/dấu câu
+- [ ] Cache theo câu; nghe thử không cần duyệt
+- [ ] Căn thời gian chữ (WordBoundary hoặc whisper; dự phòng chia đều)
+- [ ] Trộn âm: giọng −16 LUFS, ducking nhạc, tổng −14…−16
+- [ ] Fallback khi mọi CLI lỗi: tự viết lời thoại, vẫn qua guard + cổng
+- [ ] `verify:agents` chạy trên mọi CLI có mặt
+
+## Phase 5 — Giao diện đầy đủ + sơ đồ workflow
+- [ ] Thư viện dự án; Workflow; Duyệt; Kết quả; Cài đặt; Giới thiệu
+- [ ] Sơ đồ workflow vẽ từ sự kiện thật; 6 trạng thái; cạnh chảy; node chờ có xung nhịp
+- [ ] Cạnh quay vòng + nhãn lần thử; `storyboard_approval` tắt → `skipped`
+- [ ] Ngăn kéo chi tiết + "Chạy lại bước này"
+- [ ] Reduced-motion: bản tĩnh có biểu tượng + chữ
+- [ ] Danh sách bước dạng chữ cho trình đọc màn hình
+- [ ] Mở lại dự án dở: dựng lại sơ đồ từ DB
+- [ ] Phím tắt + truy cập (axe không lỗi nghiêm trọng, sáng + tối)
+- [ ] E2E của `18` mục 7 xanh
+
+## Phase 6 — Hoàn thiện
+- [ ] Visual QA (khi CLI đọc được ảnh) + một vòng tự sửa
+- [ ] Xuất nhiều khổ một lần; hủy/tiếp tục; khôi phục sau sự cố
+- [ ] Bảng mã lỗi đầy đủ i18n; gói chẩn đoán; log đã lọc dữ liệu nhạy cảm
+- [ ] Hook chừa chỗ cho license key/cập nhật (không tự làm bán hàng)
+- [ ] `license-check` xanh; `THIRD_PARTY_LICENSES` có trong app
+- [ ] Installer đóng gói; `e2e:packaged` xanh trên máy sạch
+- [ ] Hiệu năng: 30s/9:16 ≤ 90s render, RAM đỉnh ≤ 2 GB (ghi số đo)
+- [ ] Danh sách kiểm thủ công `18` mục 9 hoàn tất
+- [ ] Mục "Định nghĩa hoàn thành" trong `00-START-HERE.md` đạt hết

@@ -1,0 +1,11 @@
+PROMO VIDEO STUDIO — THIRD PARTY LICENSES
+Generated: 2026-11-30T16:55:15.925Z
+
+== NPM Production Dependencies ==
+- playwright-core@1.65.1: Apache-2.0 (https://github.com/microsoft/playwright)
+- zod@3.25.76: MIT (https://github.com/colinhacks/zod)
+
+== Bundled Fonts & External Binaries ==
+- Be Vietnam Pro: SIL Open Font License 1.1 (assets/fonts/be-vietnam-pro/OFL.txt)
+- FFmpeg / FFprobe (ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers): LGPL v2.1+/v3 shared build, no GPL/x264 (resources/bin/ffmpeg/LICENSE.txt)
+- Chromium Headless Shell: BSD-3-Clause (resources/bin/playwright-browsers/)

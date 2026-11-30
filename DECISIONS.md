@@ -1,0 +1,34 @@
+# Architectural & Licensing Decisions (`DECISIONS.md`)
+
+## D-001: Render Engine — Switch from HyperFrames to Plan B (`playwright-ffmpeg`)
+- **Date:** 2026-11-30 (Phase 0)
+- **Evaluated Packages:** `hyperframes@0.10.2`, `@hyperframes/core@0.10.2`, `@hyperframes/engine@0.10.2`, `@hyperframes/producer@0.10.2` (Apache-2.0).
+- **Findings:**
+  1. Inspected `@hyperframes/engine@0.10.2` (`dist/services/chunkEncoder.js`, `dist/services/streamingEncoder.js`, `dist/utils/gpuEncoder.js`) and executed `buildEncoderArgs({ useGpu: false, codec: 'h264' })`.
+  2. For all CPU/software H.264 encodes (`useGpu: false`, or any Windows host lacking NVENC/QSV/AMF GPU encoders), HyperFrames **hardcodes `-c:v libx264` and `-x264-params`**.
+  3. `libx264` is GPL-licensed and strictly forbidden by `02-RULES.md` §A.2, `04-TECH-STACK.md`, and `16-RENDER-ENGINE.md` §3.4. Target machines are explicitly not required to have a dedicated GPU (`04-TECH-STACK.md`: "Không cần GPU").
+  4. HyperFrames has no built-in support for LGPL/BSD H.264 (`libopenh264`) or Windows MediaFoundation (`h264_mf`), and requires a ~77-package dependency tree (`puppeteer`, `hono`, `@hono/node-server`, `linkedom`, etc.).
+- **Decision:** Immediately switch to **Plan B (`playwright-ffmpeg`)** per `16-RENDER-ENGINE.md` §5, implemented behind the engine-agnostic `RenderEngine` interface (`id: 'playwright-ffmpeg'`). Uninstall `@hyperframes/*` from production dependencies and use `playwright-core` (Apache-2.0) + deterministic `window.__seek(tSec)` + LGPL FFmpeg (`image2pipe` + audio mix).
+
+## D-002: Animation Engine — Web Animations API (WAAPI) + Deterministic JS/CSS vs GSAP
+- **Date:** 2026-11-30 (Phase 0)
+- **Evaluated License:** GSAP (`gsap`) is distributed under Webflow's proprietary **Standard "No Charge" GSAP License** (not OSI-approved MIT/Apache/BSD/ISC). It includes a non-compete clause prohibiting use in tools that allow users to build visual animations without code in ways that compete with Webflow's visual animation builder.
+- **Decision:** **Reject GSAP** due to non-allowlist proprietary license (`02-RULES.md` §A.3) and commercial non-compete ambiguity for a desktop video studio sold to customers (`02-RULES.md` §A.5). Use **Web Animations API (WAAPI) + pure deterministic JS/CSS timeline** driven synchronously by `window.__seek(tSec)`. Zero third-party license burden, zero extra bundle size, and 100% deterministic frame seeking.
+
+## D-003: LGPL FFmpeg Windows Bundling
+- **Date:** 2026-11-30 (Phase 0)
+- **Source:** `BtbN/FFmpeg-Builds` (`ffmpeg-n9.1-latest-win64-lgpl-shared-9.1.zip`), placed in `resources/bin/ffmpeg/` and packaged via Electron Forge `extraResource`.
+- **Verification:** `ffmpeg.exe -version` confirms `--enable-version3`, `--enable-shared`, `--enable-libopenh264`, `--disable-libx264`, `--disable-libx265`, and **no** `--enable-gpl` or `--enable-nonfree`.
+- **Usage & Compliance:**
+  - Invoked strictly as an external child process (`ffmpeg.exe` / `ffprobe.exe`) with dynamically linked LGPL shared DLLs (`02-RULES.md` §A.2).
+  - H.264 video encoding uses `libopenh264` (BSD-licensed OpenH264) or `h264_mf` (Windows MediaFoundation) with `-pix_fmt yuv420p -movflags +faststart`, and audio uses native FFmpeg LGPL `aac`.
+
+## D-004: Headless Chromium Bundling for Offline Packaged Builds
+- **Date:** 2026-11-30 (Phase 0)
+- **Decision:** Bundle `chromium-headless-shell` (via `playwright-core` `PLAYWRIGHT_BROWSERS_PATH`) inside `resources/bin/playwright-browsers/` using Electron Forge `extraResource`.
+- **Rationale:** Ensures packaged installs work on clean Windows machines with no global Chrome/Edge/Node installed and no runtime download required. Open-source Chromium Headless Shell carries a BSD-3-Clause license (allowlisted).
+
+## D-005: Render Worker Process & Electron Runtime
+- **Date:** 2026-11-30 (Phase 0)
+- **Decision:** Electron (`45.5.0`) embeds Node.js `v24.x` (`>= 22.19.0`). Heavy render work runs in a dedicated `child_process.fork()` worker (`render-worker.js`) spawned from Electron's main process using Electron's embedded `ELECTRON_RUN_AS_NODE=1` runtime—no separate `node.exe` binary is needed.
+- **Cancellation:** `AbortSignal` sends a cancel IPC message to the worker and kills the full process tree (`taskkill /T /F /PID` on Windows) within <= 3s, deleting temporary `.part.mp4` files before atomic rename.
