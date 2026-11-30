@@ -1,0 +1,233 @@
+{
+ "_readme": "Đơn vị đo: ký hiệu → cách đọc. Áp dụng khi đứng ngay sau số (có thể cách một khoảng trắng).",
+ "units": [
+  {
+   "symbol": "kg",
+   "spoken": "ki-lô-gam"
+  },
+  {
+   "symbol": "g",
+   "spoken": "gam"
+  },
+  {
+   "symbol": "mg",
+   "spoken": "mi-li-gam"
+  },
+  {
+   "symbol": "l",
+   "spoken": "lít"
+  },
+  {
+   "symbol": "ml",
+   "spoken": "mi-li-lít"
+  },
+  {
+   "symbol": "m",
+   "spoken": "mét"
+  },
+  {
+   "symbol": "cm",
+   "spoken": "xen-ti-mét"
+  },
+  {
+   "symbol": "mm",
+   "spoken": "mi-li-mét"
+  },
+  {
+   "symbol": "km",
+   "spoken": "ki-lô-mét"
+  },
+  {
+   "symbol": "m²",
+   "spoken": "mét vuông"
+  },
+  {
+   "symbol": "m2",
+   "spoken": "mét vuông"
+  },
+  {
+   "symbol": "m³",
+   "spoken": "mét khối"
+  },
+  {
+   "symbol": "m3",
+   "spoken": "mét khối"
+  },
+  {
+   "symbol": "cm²",
+   "spoken": "xen-ti-mét vuông"
+  },
+  {
+   "symbol": "km²",
+   "spoken": "ki-lô-mét vuông"
+  },
+  {
+   "symbol": "km/h",
+   "spoken": "ki-lô-mét trên giờ"
+  },
+  {
+   "symbol": "m/s",
+   "spoken": "mét trên giây"
+  },
+  {
+   "symbol": "°C",
+   "spoken": "độ xê"
+  },
+  {
+   "symbol": "°F",
+   "spoken": "độ ép"
+  },
+  {
+   "symbol": "V",
+   "spoken": "vôn"
+  },
+  {
+   "symbol": "W",
+   "spoken": "oát"
+  },
+  {
+   "symbol": "kW",
+   "spoken": "ki-lô-oát"
+  },
+  {
+   "symbol": "Wh",
+   "spoken": "oát giờ"
+  },
+  {
+   "symbol": "kWh",
+   "spoken": "ki-lô-oát giờ"
+  },
+  {
+   "symbol": "A",
+   "spoken": "am-pe"
+  },
+  {
+   "symbol": "mA",
+   "spoken": "mi-li-am-pe"
+  },
+  {
+   "symbol": "Ah",
+   "spoken": "am-pe giờ"
+  },
+  {
+   "symbol": "mAh",
+   "spoken": "mi-li-am-pe giờ"
+  },
+  {
+   "symbol": "Hz",
+   "spoken": "héc"
+  },
+  {
+   "symbol": "kHz",
+   "spoken": "ki-lô-héc"
+  },
+  {
+   "symbol": "MHz",
+   "spoken": "mê-ga-héc"
+  },
+  {
+   "symbol": "GHz",
+   "spoken": "ghi-ga-héc"
+  },
+  {
+   "symbol": "dB",
+   "spoken": "đê-xi-ben"
+  },
+  {
+   "symbol": "lm",
+   "spoken": "lu-men"
+  },
+  {
+   "symbol": "lux",
+   "spoken": "lúc"
+  },
+  {
+   "symbol": "bar",
+   "spoken": "ba"
+  },
+  {
+   "symbol": "psi",
+   "spoken": "pi ét ai"
+  },
+  {
+   "symbol": "kcal",
+   "spoken": "ki-lô-ca-lo"
+  },
+  {
+   "symbol": "cal",
+   "spoken": "ca-lo"
+  },
+  {
+   "symbol": "GB",
+   "spoken": "ghi-ga-bai"
+  },
+  {
+   "symbol": "MB",
+   "spoken": "mê-ga-bai"
+  },
+  {
+   "symbol": "KB",
+   "spoken": "ki-lô-bai"
+  },
+  {
+   "symbol": "TB",
+   "spoken": "tê-ra-bai"
+  },
+  {
+   "symbol": "Mbps",
+   "spoken": "mê-ga-bít trên giây"
+  },
+  {
+   "symbol": "Gbps",
+   "spoken": "ghi-ga-bít trên giây"
+  },
+  {
+   "symbol": "fps",
+   "spoken": "ép pi ét"
+  },
+  {
+   "symbol": "p",
+   "spoken": "pi"
+  },
+  {
+   "symbol": "px",
+   "spoken": "pích-xeo"
+  },
+  {
+   "symbol": "dpi",
+   "spoken": "đi pi ai"
+  },
+  {
+   "symbol": "%",
+   "spoken": "phần trăm"
+  },
+  {
+   "symbol": "‰",
+   "spoken": "phần nghìn"
+  },
+  {
+   "symbol": "h",
+   "spoken": "giờ"
+  },
+  {
+   "symbol": "s",
+   "spoken": "giây"
+  },
+  {
+   "symbol": "ms",
+   "spoken": "mi-li-giây"
+  },
+  {
+   "symbol": "ph",
+   "spoken": "phút"
+  },
+  {
+   "symbol": "phút",
+   "spoken": "phút"
+  },
+  {
+   "symbol": "kb",
+   "spoken": "ki-lô-bít"
+  }
+ ]
+}
