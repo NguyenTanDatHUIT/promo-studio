@@ -7,3 +7,10 @@
 2. **Engine & Animation Decisions / Caveats (Resolved in `DECISIONS.md`)**
    - HyperFrames `0.10.2` was rejected because `@hyperframes/engine` hardcodes GPL `libx264` for CPU encoding; switched to Plan B (`playwright-ffmpeg`) using `libopenh264` + LGPL shared FFmpeg (`DECISIONS.md` D-001, D-003).
    - GSAP was rejected due to Webflow's proprietary license non-compete clause; standardized on deterministic Web Animations API (WAAPI) + `window.__seek(tSec)` (`DECISIONS.md` D-002).
+
+## Phase 1
+1. **SQLite Implementation (`node:sqlite` vs `better-sqlite3`, D-006)**
+   - **Reason:** Host build machine lacks MSVC / Visual Studio C++ Build Tools, and `better-sqlite3@13.2.0` has no prebuilt binary for Electron 45 (ABI 150).
+   - **Resolution:** Approved by `@coordinator` (#14) to use built-in `node:sqlite` (`DatabaseSync`, MIT / SQLite Public Domain), verified in both Vitest (Node 24.20.0) and packaged Electron 45.5.0 (Node 24.22.3).
+2. **Third-Party AI CLI Terms-of-Use Notice (`05-LLM-CLI-ADAPTERS.md` §8)**
+   - Consumer OAuth plans for `agy`, `claude`, and `codex` carry ToS restrictions regarding third-party automated harnesses. Settings AI tab displays `settings.ai.terms` notice and users run their own local CLI/account at their own discretion; API-key auth is recommended for commercial/automated workflows.

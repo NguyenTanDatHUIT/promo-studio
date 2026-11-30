@@ -19,17 +19,17 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] `16-RENDER-ENGINE.md` cập nhật theo API thật của phiên bản đã cài
 
 ## Phase 1 — Khung app + AI CLI
-- [ ] Electron Forge + Vite + React + TS strict; cấu trúc thư mục theo `03`
-- [ ] Bảo mật renderer: contextIsolation, sandbox, preload với kênh cố định, zod ở IPC
-- [ ] SQLite + migration đầu tiên (`13`)
-- [ ] i18n vi/en (`t`, kiểu khóa, `check-i18n` xanh)
-- [ ] Token UI sáng/tối/hệ thống, đổi tức thì, giảm chuyển động
-- [ ] `detectClis` + 3 adapter (agy, claude, codex) — cờ đã xác minh bằng `--help`
-- [ ] `generateJson` (zod + retry + `extractJson`) có test với fixture
-- [ ] Chạy CLI không shell, prompt qua stdin, timeout + kill cây
-- [ ] Màn Cài đặt (trợ lý AI, giao diện, ngôn ngữ); "Thử kết nối" chạy thật
-- [ ] Onboarding 4 bước + kiểm tra môi trường (`21`)
-- [ ] Ghi nhận điều khoản dùng CLI trong `05` mục 8
+- [x] Electron Forge + Vite + React + TS strict; cấu trúc thư mục theo `03`
+- [x] Bảo mật renderer: contextIsolation, sandbox, preload với kênh cố định, zod ở IPC
+- [x] SQLite + migration đầu tiên (`13`, dùng `node:sqlite` `DatabaseSync` theo D-006)
+- [x] i18n vi/en (`t`, kiểu khóa, `check-i18n` xanh — `331` khóa)
+- [x] Token UI sáng/tối/hệ thống, đổi tức thì, giảm chuyển động
+- [x] `detectClis` + 3 adapter (agy, claude, codex) — cờ đã xác minh bằng `--help` (`05-LLM-CLI-ADAPTERS.md` §3)
+- [x] `generateJson` (zod + retry + `extractJson`) có test với fixture (`18/18` unit + `1/1` `REAL_CLI=1`)
+- [x] Chạy CLI không shell, prompt qua stdin, timeout + kill cây
+- [x] Màn Cài đặt (trợ lý AI, giao diện, ngôn ngữ); "Thử kết nối" chạy thật
+- [x] Onboarding 4 bước + kiểm tra môi trường (`21`)
+- [x] Ghi nhận điều khoản dùng CLI trong `05` mục 8
 
 ## Phase 2 — Nhập liệu + thương hiệu
 - [ ] Wizard "Dự án mới" 5 bước (`10`)
