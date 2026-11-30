@@ -244,7 +244,9 @@ describe('CLI adapters (fake Node runner)', () => {
     expect(detected.find((d) => d.id === 'codex')?.found).toBe(false);
 
     const conn = await testCliConnection({ cliId: 'claude', customPath: FAKE_CLI_PATH });
-    expect(conn.ok).toBe(true);
+    expect(conn.cliId).toBe('claude');
+    expect(conn.parsedOk).toBe(true);
+    expect(conn.latencyMs).toBeGreaterThanOrEqual(0);
     expect(conn.version).toBe('2.1.332');
 
     process.env.FAKE_CLI_LOGGED_IN = '0';

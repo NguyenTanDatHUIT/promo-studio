@@ -1,3 +1,4 @@
+import { AppError, toIpcFailure } from '@shared/errors';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -65,6 +66,7 @@ describe('generateJson & prompt-injection guard', () => {
     expect(result).toEqual({ ok: true, title: 'Máy lọc nước', score: 9 });
     expect(calls).toHaveLength(3);
     expect(calls[0]?.system).toContain(PROMPT_INJECTION_SYSTEM_GUARD);
+    expect(calls[0]?.jsonSchema).toMatchObject({ type: 'object' });
     expect(calls[1]?.prompt).toContain('Lần trước JSON sai:');
     expect(calls[2]?.prompt).toContain('Lần trước JSON sai:');
     const repairPart = calls[2]!.prompt.split('Lần trước JSON sai:')[1]!;
@@ -73,19 +75,25 @@ describe('generateJson & prompt-injection guard', () => {
     expect(JSON.stringify(logs)).not.toContain('secret-prompt-marker');
   });
 
-  it('throws LLM_BAD_JSON after exhausting maxRetries', async () => {
+  it('throws AppError-compatible LLM_BAD_JSON after exhausting maxRetries', async () => {
     const { adapter, calls } = createMockAdapter(async () => '{"ok":false}');
 
-    await expect(
-      generateJson({
+    let caught: unknown;
+    try {
+      await generateJson({
         agent: 'scriptwriter',
         adapter,
         prompt: 'Write script',
         schema: SampleSchema,
         maxRetries: 2,
-      }),
-    ).rejects.toMatchObject({ code: 'LLM_BAD_JSON' });
+      });
+      expect.unreachable('should have thrown');
+    } catch (err) {
+      caught = err;
+    }
 
+    expect(caught).toBeInstanceOf(AppError);
+    expect(toIpcFailure(caught)).toMatchObject({ ok: false, code: 'LLM_BAD_JSON' });
     expect(calls).toHaveLength(3);
   });
 

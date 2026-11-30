@@ -1,4 +1,5 @@
-import type { ZodError } from 'zod';
+import type { ZodError, ZodType } from 'zod';
+import { zodToJsonSchema } from 'zod-to-json-schema';
 import { extractJson } from './extractJson';
 import { cleanupTempDir, createIsolatedTempDir } from './spawnCli';
 import { LlmCliError, type GenerateJsonParams, type LlmRunLogMeta } from './types';
@@ -98,6 +99,21 @@ function isTransientCliError(err: unknown): boolean {
   return err.code === 'CLI_TIMEOUT' || err.code === 'LLM_UNAVAILABLE';
 }
 
+function resolveJsonSchema<T>(
+  schema: ZodType<T>,
+  explicitSchema?: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (explicitSchema) return explicitSchema;
+  try {
+    const generated = zodToJsonSchema(
+      schema as unknown as Parameters<typeof zodToJsonSchema>[0],
+    ) as Record<string, unknown>;
+    return generated.type === 'object' ? generated : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateJson<T>(
   params: GenerateJsonParams<T> & {
     onLog?: (meta: LlmRunLogMeta) => void;
@@ -118,8 +134,9 @@ export async function generateJson<T>(
 
   const ownTempDir = !params.cwd;
   const workDir = params.cwd ?? createIsolatedTempDir('promo-llm-');
+  const resolvedJsonSchema = resolveJsonSchema(params.schema, params.jsonSchema);
   const systemPrompt = buildSystemWithInjectionGuard(params.system);
-  const basePrompt = buildPromptWithSchemaInstruction(params.prompt, params.jsonSchema);
+  const basePrompt = buildPromptWithSchemaInstruction(params.prompt, resolvedJsonSchema);
 
   let repairSuffix = '';
   let transientRetried = false;
@@ -134,7 +151,7 @@ export async function generateJson<T>(
           {
             system: systemPrompt,
             prompt: attemptPrompt,
-            jsonSchema: params.jsonSchema,
+            jsonSchema: resolvedJsonSchema,
             model: params.model,
             effort: params.effort,
             timeoutSec,

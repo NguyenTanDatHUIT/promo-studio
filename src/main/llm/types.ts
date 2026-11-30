@@ -1,10 +1,12 @@
+import { AppError, type ErrorCode, type ErrorParams } from '@shared/errors';
+import type { CliDetectEntry, CliId, EffortLevel } from '@shared/ipc-contract';
 import type { ZodType } from 'zod';
 
-export type CliId = 'agy' | 'claude' | 'codex';
+export type { CliId };
+export type CliEffort = EffortLevel;
 
-export type CliEffort = 'low' | 'medium' | 'high';
-
-export type LlmErrorCode =
+export type LlmErrorCode = Extract<
+  ErrorCode,
   | 'CLI_NOT_FOUND'
   | 'CLI_NOT_LOGGED_IN'
   | 'CLI_QUOTA'
@@ -12,34 +14,25 @@ export type LlmErrorCode =
   | 'LLM_BAD_JSON'
   | 'LLM_UNAVAILABLE'
   | 'RENDER_CANCELLED'
-  | 'INTERNAL';
+  | 'INTERNAL'
+>;
 
-export class LlmCliError extends Error {
-  readonly code: LlmErrorCode;
-  readonly params?: Record<string, string | number>;
-  override readonly cause?: unknown;
+export class LlmCliError extends AppError {
+  declare readonly code: LlmErrorCode;
 
   constructor(
     code: LlmErrorCode,
     message: string,
-    params?: Record<string, string | number>,
+    params?: ErrorParams,
     cause?: unknown,
   ) {
-    super(message);
+    super(code, params, cause);
     this.name = 'LlmCliError';
-    this.code = code;
-    this.params = params;
-    this.cause = cause;
+    this.message = message;
   }
 }
 
-export interface CliDetectResult {
-  id: CliId;
-  found: boolean;
-  path?: string;
-  version?: string;
-  loggedIn?: boolean;
-  supportsImages: boolean;
+export interface CliDetectResult extends CliDetectEntry {
   errorCode?: LlmErrorCode;
 }
 

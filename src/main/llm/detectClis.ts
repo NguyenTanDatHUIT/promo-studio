@@ -1,3 +1,4 @@
+import type { CliTestResult } from '@shared/ipc-contract';
 import { agyAdapter } from './cliAdapters/agy';
 import { claudeAdapter } from './cliAdapters/claude';
 import { codexAdapter } from './cliAdapters/codex';
@@ -51,7 +52,7 @@ export async function testCliConnection(params: {
   model?: string;
   timeoutSec?: number;
   signal?: AbortSignal;
-}): Promise<{ ok: true; durationMs: number; version?: string }> {
+}): Promise<CliTestResult> {
   const adapter = getCliAdapter(params.cliId);
   const detectResult = await adapter.detect(params.customPath);
   if (!detectResult.found) {
@@ -94,9 +95,11 @@ export async function testCliConnection(params: {
     }
 
     return {
-      ok: true,
-      durationMs: res.durationMs,
+      cliId: params.cliId,
+      latencyMs: res.durationMs,
+      parsedOk: true,
       version: detectResult.version,
+      model: params.model?.trim() || undefined,
     };
   } catch (err) {
     if (err instanceof LlmCliError) throw err;
