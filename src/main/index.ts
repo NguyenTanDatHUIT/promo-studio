@@ -10,6 +10,7 @@ import { registerPhase1Ipc } from './ipc/phase1Handlers';
 import { registerPhase2Ipc } from './ipc/phase2Handlers';
 import { registerPhase4Ipc } from './ipc/phase4Handlers';
 import { registerPhase5Ipc } from './ipc/phase5Handlers';
+import { registerPhase6Ipc } from './ipc/phase6Handlers';
 import { PipelineOrchestrator } from './pipeline/orchestrator';
 import { PlaywrightFfmpegEngine } from './render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from './render/spikeFixture';
@@ -200,6 +201,15 @@ void app.whenReady().then(async () => {
 
   registerPhase5Ipc({
     db,
+    logger,
+    getWindow: () => mainWindow,
+  });
+
+  registerPhase6Ipc({
+    db,
+    logsDir: path.join(appDataRoot, 'logs'),
+    diagnosticsOutDir: path.join(appDataRoot, 'diagnostics'),
+    appVersion: app.getVersion(),
     logger,
     getWindow: () => mainWindow,
   });

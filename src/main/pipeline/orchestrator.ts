@@ -20,6 +20,7 @@ import { runScriptwriter } from '../agents/scriptwriter';
 import { runStoryboardReview } from '../agents/storyboardReview';
 import { runStoryboarder } from '../agents/storyboarder';
 import { runStrategist } from '../agents/strategist';
+import { runVisualQa, supportsVisualQaCli } from '../agents/visualQa';
 import { ApprovalsRepo } from '../db/repos/approvalsRepo';
 import { ArtifactsRepo } from '../db/repos/artifactsRepo';
 import { EventsRepo } from '../db/repos/eventsRepo';
@@ -32,7 +33,12 @@ import type { ComposeRequest, RenderEngine } from '../render/RenderEngine';
 import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
 import { loadThemeById } from '../render/themeResolver';
 import { getSfxDir } from '../util/paths';
-import { computeStepInputHash, readStepCache, writeStepCacheFile } from './cache';
+import {
+  computeStepInputHash,
+  invalidateDownstreamCache,
+  readStepCache,
+  writeStepCacheFile,
+} from './cache';
 import { assertApprovedForNode, buildNormalizeContext, isProductionNode } from './gates';
 
 export interface PipelineRunDeps {
@@ -44,6 +50,7 @@ export interface PipelineRunDeps {
   renderEngine?: RenderEngine;
   skipLlmReview?: boolean;
   skipRenderExecution?: boolean;
+  forceVisualQa?: boolean;
 }
 
 const MAX_AUTO_RETRIES = 2;
@@ -152,6 +159,15 @@ export class PipelineOrchestrator {
     const settings = new SettingsRepo(this.db).get();
     if (isProductionNode(node)) {
       assertApprovedForNode(this.db, projectId, node, settings);
+    }
+    const project = new ProjectsRepo(this.db).getById(projectId);
+    if (project) {
+      invalidateDownstreamCache({
+        db: this.db,
+        projectId,
+        projectFolder: project.folder,
+        fromNode: node,
+      });
     }
     await this.runFrom(projectId, node);
   }
@@ -875,7 +891,11 @@ export class PipelineOrchestrator {
     const rendersDir = path.join(projectFolder, 'renders');
     mkdirSync(rendersDir, { recursive: true });
     const rendersRepo = new RendersRepo(this.db);
-    for (const composed of composedList) {
+    const savedRenderIds: string[] = [];
+    const totalFormats = Math.max(1, composedList.length);
+
+    for (let fmtIdx = 0; fmtIdx < composedList.length; fmtIdx++) {
+      const composed = composedList[fmtIdx]!;
       const fmtSlug = composed.format.replace(':', 'x');
       const renderIdx = rendersRepo.nextRenderIndex(projectId, composed.format);
       const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v${renderIdx}.mp4`);
@@ -891,14 +911,14 @@ export class PipelineOrchestrator {
               projectId,
               node: 'render',
               state: 'running',
-              progress: p,
+              progress: (fmtIdx + p) / totalFormats,
               at: Date.now(),
             });
           },
         },
         signal,
       );
-      rendersRepo.save({
+      const saved = rendersRepo.save({
         projectId,
         format: composed.format,
         scriptVersion: scriptArt.version,
@@ -908,6 +928,7 @@ export class PipelineOrchestrator {
         sizeBytes: res.sizeBytes,
         engine: engine.id,
       });
+      savedRenderIds.push(saved.id);
       this.emit(projectId, {
         type: 'artifact',
         projectId,
@@ -919,8 +940,89 @@ export class PipelineOrchestrator {
 
     eventsRepo.finishNodeRun({ id: renderRunId, state: 'done' });
     this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
-    this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
-    this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+    this.emit(projectId, { type: 'edge', projectId, from: 'render', to: 'visual_qa', active: true });
+
+    const shouldRunQa =
+      this.deps.forceVisualQa === true ||
+      (!this.deps.skipLlmReview && supportsVisualQaCli(settings).supported);
+
+    if (!shouldRunQa) {
+      this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
+      this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+    } else {
+      const qaRunId = eventsRepo.startNodeRun({ projectId, node: 'visual_qa', attempt: 1 });
+      this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'running', at: Date.now() });
+      const ctx = this.createAgentContext(settings, signal, projectId);
+      const qaOut = await runVisualQa({
+        composedProjects: composedList,
+        storyboard: sbArt.data,
+        storyboardVersion: sbArt.version,
+        projectDir: projectFolder,
+        engine,
+        ctx,
+        forceSupportCheck: this.deps.forceVisualQa,
+      });
+
+      if (qaOut.skipped || !qaOut.report) {
+        eventsRepo.finishNodeRun({ id: qaRunId, state: 'skipped' });
+        this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
+        this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+      } else {
+        artifacts.saveNext({
+          projectId,
+          kind: 'review',
+          data: qaOut.report,
+          inputHash: computeStepInputHash({ input: qaOut.stillPaths, promptVersion: qaOut.promptVersion ?? 1 }),
+          producedBy: qaOut.producedBy ?? 'visual-qa',
+        });
+        const qaJson = JSON.stringify(qaOut.report);
+        for (const rId of savedRenderIds) {
+          rendersRepo.updateQaReport(rId, qaJson);
+        }
+        eventsRepo.finishNodeRun({ id: qaRunId, state: 'done' });
+        this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'done', at: Date.now() });
+
+        const hasMajorOrBlocker =
+          !qaOut.report.passed ||
+          qaOut.report.issues.some((i) => i.severity === 'blocker' || i.severity === 'major');
+        const alreadyAutoFixed = eventsRepo.countAttempts(projectId, 'visual_qa') > 1;
+
+        if (hasMajorOrBlocker && !alreadyAutoFixed) {
+          // Single automatic storyboard props refinement loop (never modifies narration)
+          this.emit(projectId, { type: 'edge', projectId, from: 'visual_qa', to: 'storyboard', active: true });
+          const sbFixOut = await runStoryboarder(
+            {
+              script: scriptArt.data,
+              input,
+              themeId: sbArt.data.themeId,
+              previousReview: qaOut.report,
+            },
+            ctx,
+          );
+          if ('storyboard' in sbFixOut) {
+            const fixedSb = artifacts.saveNext({
+              projectId,
+              kind: 'storyboard',
+              data: sbFixOut.storyboard,
+              status: 'draft',
+              inputHash: computeStepInputHash({ input: sbFixOut.storyboard, promptVersion: sbFixOut.promptVersion }),
+              producedBy: `${sbFixOut.producedBy}+visual-qa-fix`,
+            });
+            await runStoryboardReview(
+              {
+                storyboard: fixedSb.data,
+                storyboardVersion: fixedSb.version,
+                script: scriptArt.data,
+                input,
+                skipLlm: this.deps.skipLlmReview,
+              },
+              ctx,
+            );
+          }
+        }
+        this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
+      }
+    }
 
     writeFileSync(
       path.join(projectFolder, 'last-render.json'),

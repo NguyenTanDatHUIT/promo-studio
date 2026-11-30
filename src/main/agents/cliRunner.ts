@@ -28,6 +28,7 @@ export async function runRoleJson<T>(params: {
   prompt: string;
   promptVersion: number;
   timeoutSecOverride?: number;
+  images?: string[];
   ctx: AgentRunContext;
 }): Promise<{ data: T; producedBy: string; cliId: CliId; model?: string }> {
   const assignment = params.ctx.settings.agentAssignments[params.role];
@@ -66,6 +67,7 @@ export async function runRoleJson<T>(params: {
     model: assignment.model,
     effort: assignment.effort,
     timeoutSec,
+    images: params.images,
     signal: params.ctx.signal,
     onLog: params.ctx.onLog,
   })) as T;

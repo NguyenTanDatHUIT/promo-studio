@@ -117,4 +117,12 @@ export class RendersRepo {
       .get(projectId, format) as { cnt: number };
     return Number(row.cnt) + 1;
   }
+
+  updateQaReport(id: string, qaReportJson: string): void {
+    withTransaction(this.db, () => {
+      this.db
+        .prepare('UPDATE renders SET qa_report_json = ? WHERE id = ?')
+        .run(qaReportJson, id);
+    });
+  }
 }
