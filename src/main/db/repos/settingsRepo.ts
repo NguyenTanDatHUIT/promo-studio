@@ -84,17 +84,50 @@ export class SettingsRepo {
     const validPatch = AppSettingsPatchSchema.parse(patch);
     const current = this.get();
 
+    const nextAssignments = { ...current.agentAssignments };
+    if (validPatch.agentAssignments) {
+      for (const role of Object.keys(validPatch.agentAssignments) as Array<
+        keyof typeof current.agentAssignments
+      >) {
+        const rolePatch = validPatch.agentAssignments[role];
+        if (!rolePatch) continue;
+        const merged = { ...nextAssignments[role] };
+        if (rolePatch.cli !== undefined) merged.cli = rolePatch.cli;
+        if (rolePatch.model === null || rolePatch.model === '') {
+          delete merged.model;
+        } else if (rolePatch.model !== undefined) {
+          const trimmed = rolePatch.model.trim();
+          if (trimmed) merged.model = trimmed;
+          else delete merged.model;
+        }
+        if (rolePatch.effort === null) {
+          delete merged.effort;
+        } else if (rolePatch.effort !== undefined) {
+          merged.effort = rolePatch.effort;
+        }
+        nextAssignments[role] = merged;
+      }
+    }
+
+    const nextCustomPaths = { ...current.cliCustomPaths };
+    if (validPatch.cliCustomPaths) {
+      for (const cliId of ['agy', 'claude', 'codex'] as const) {
+        const val = validPatch.cliCustomPaths[cliId];
+        if (val === undefined) continue;
+        if (val === null || val.trim() === '') {
+          delete nextCustomPaths[cliId];
+        } else {
+          nextCustomPaths[cliId] = val.trim();
+        }
+      }
+    }
+
+    const { agentAssignments: _aa, cliCustomPaths: _cp, ...scalarPatch } = validPatch;
     const next: AppSettings = AppSettingsSchema.parse({
       ...current,
-      ...validPatch,
-      agentAssignments: {
-        ...current.agentAssignments,
-        ...(validPatch.agentAssignments ?? {}),
-      },
-      cliCustomPaths: {
-        ...current.cliCustomPaths,
-        ...(validPatch.cliCustomPaths ?? {}),
-      },
+      ...scalarPatch,
+      agentAssignments: nextAssignments,
+      cliCustomPaths: nextCustomPaths,
     });
 
     const now = Date.now();

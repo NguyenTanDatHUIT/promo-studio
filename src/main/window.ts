@@ -1,9 +1,18 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, nativeTheme, systemPreferences } from 'electron';
 import { IPC_CHANNELS } from '../shared/ipc-contract';
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
 declare const MAIN_WINDOW_VITE_NAME: string;
+
+function resolvePreloadPath(): string {
+  const cjsPath = path.join(__dirname, 'index.cjs');
+  if (existsSync(cjsPath)) return cjsPath;
+  const jsPath = path.join(__dirname, 'index.js');
+  if (existsSync(jsPath)) return jsPath;
+  return path.join(__dirname, 'preload.js');
+}
 
 export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -16,7 +25,7 @@ export function createMainWindow(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      preload: path.join(__dirname, 'preload.js'),
+      preload: resolvePreloadPath(),
     },
   });
 

@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS, type PromoStudioBridge } from '../shared/ipc-contract';
+import { IPC_CHANNELS } from '../shared/ipc-channels';
+import type { PromoStudioBridge } from '../shared/ipc-contract';
 import type { WorkflowEvent } from '../shared/workflow';
 
 export type { PromoStudioBridge };

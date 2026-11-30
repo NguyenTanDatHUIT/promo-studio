@@ -136,7 +136,8 @@ void app.whenReady().then(async () => {
     return;
   }
 
-  const appDataRoot = path.join(app.getPath('appData'), 'PromoStudio');
+  const appDataRoot =
+    process.env.PROMO_STUDIO_DATA_DIR?.trim() || path.join(app.getPath('appData'), 'PromoStudio');
   mkdirSync(appDataRoot, { recursive: true });
 
   const { logger, setLevel } = createAppLogger(path.join(appDataRoot, 'logs'), 'info');

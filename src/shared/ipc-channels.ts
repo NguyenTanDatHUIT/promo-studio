@@ -1,0 +1,17 @@
+export const IPC_CHANNELS = {
+  APP_INFO: 'app:info',
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_SET: 'settings:set',
+  CLI_DETECT: 'cli:detect',
+  CLI_TEST: 'cli:test',
+  ENV_CHECK: 'env:check',
+  PROJECT_LIST: 'project:list',
+  PROJECT_CREATE: 'project:create',
+  PROJECT_OPEN: 'project:open',
+  PROJECT_DELETE: 'project:delete',
+  LICENSE_LIST: 'license:list',
+  DIALOG_PICK_FOLDER: 'dialog:pickFolder',
+  SHELL_OPEN_PATH: 'shell:openPath',
+  THEME_SYSTEM_CHANGED: 'theme:systemChanged',
+  WORKFLOW_EVENT: 'workflow:event',
+} as const;

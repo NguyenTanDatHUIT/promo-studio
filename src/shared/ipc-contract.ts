@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { AspectRatio, Lang, NodeId } from './schemas/common';
+import type { IpcResult } from './errors';
+import { IPC_CHANNELS } from './ipc-channels';
+import type { WorkflowEvent } from './workflow';
+
+export { IPC_CHANNELS };
 
 export const CliId = z.enum(['agy', 'claude', 'codex']);
 export type CliId = z.infer<typeof CliId>;
@@ -65,13 +70,29 @@ export const AppSettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
+export const AgentAssignmentPatchSchema = z.object({
+  cli: CliId.nullable().optional(),
+  model: z.string().max(120).nullable().optional(),
+  effort: EffortLevel.nullable().optional(),
+});
+export type AgentAssignmentPatch = z.infer<typeof AgentAssignmentPatchSchema>;
+
+export const AgentAssignmentsPatchSchema = z.object({
+  strategist: AgentAssignmentPatchSchema.optional(),
+  scriptwriter: AgentAssignmentPatchSchema.optional(),
+  script_review: AgentAssignmentPatchSchema.optional(),
+  storyboarder: AgentAssignmentPatchSchema.optional(),
+  storyboard_review: AgentAssignmentPatchSchema.optional(),
+  visual_qa: AgentAssignmentPatchSchema.optional(),
+});
+
 export const AppSettingsPatchSchema = AppSettingsSchema.partial().extend({
-  agentAssignments: AgentAssignmentsSchema.partial().optional(),
+  agentAssignments: AgentAssignmentsPatchSchema.optional(),
   cliCustomPaths: z
     .object({
-      agy: z.string().optional(),
-      claude: z.string().optional(),
-      codex: z.string().optional(),
+      agy: z.string().nullable().optional(),
+      claude: z.string().nullable().optional(),
+      codex: z.string().nullable().optional(),
     })
     .optional(),
 });
@@ -158,9 +179,6 @@ export const AppInfoSchema = z.object({
 });
 export type AppInfo = z.infer<typeof AppInfoSchema>;
 
-import type { IpcResult } from './errors';
-import type { WorkflowEvent } from './workflow';
-
 export interface PromoStudioBridge {
   getAppInfo: () => Promise<IpcResult<AppInfo>>;
   getSettings: () => Promise<IpcResult<AppSettings>>;
@@ -178,21 +196,3 @@ export interface PromoStudioBridge {
   onSystemThemeChanged: (cb: (payload: { isDark: boolean; reducedMotion: boolean }) => void) => () => void;
   onWorkflowEvent: (cb: (event: WorkflowEvent) => void) => () => void;
 }
-
-export const IPC_CHANNELS = {
-  APP_INFO: 'app:info',
-  SETTINGS_GET: 'settings:get',
-  SETTINGS_SET: 'settings:set',
-  CLI_DETECT: 'cli:detect',
-  CLI_TEST: 'cli:test',
-  ENV_CHECK: 'env:check',
-  PROJECT_LIST: 'project:list',
-  PROJECT_CREATE: 'project:create',
-  PROJECT_OPEN: 'project:open',
-  PROJECT_DELETE: 'project:delete',
-  LICENSE_LIST: 'license:list',
-  DIALOG_PICK_FOLDER: 'dialog:pickFolder',
-  SHELL_OPEN_PATH: 'shell:openPath',
-  THEME_SYSTEM_CHANGED: 'theme:systemChanged',
-  WORKFLOW_EVENT: 'workflow:event',
-} as const;

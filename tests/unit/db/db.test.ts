@@ -95,12 +95,24 @@ describe('Phase 1 SQLite DB, Migrations & Repos', () => {
         uiLanguage: 'vi',
         theme: 'dark',
         defaultCli: 'claude',
-        agentAssignments: { strategist: { cli: 'claude', effort: 'high' } },
+        agentAssignments: { strategist: { cli: 'claude', model: 'sonnet', effort: 'high' } },
+        cliCustomPaths: { claude: 'C:\\tools\\claude.exe' },
       });
       expect(updated.uiLanguage).toBe('vi');
       expect(updated.theme).toBe('dark');
       expect(updated.agentAssignments.strategist.cli).toBe('claude');
+      expect(updated.agentAssignments.strategist.model).toBe('sonnet');
       expect(updated.agentAssignments.visual_qa.cli).toBeNull();
+      expect(updated.cliCustomPaths.claude).toBe('C:\\tools\\claude.exe');
+
+      // Clearing cliCustomPaths and model via '' or null
+      const cleared = settingsRepo.set({
+        cliCustomPaths: { claude: '' },
+        agentAssignments: { strategist: { model: null } },
+      });
+      expect(cleared.cliCustomPaths.claude).toBeUndefined();
+      expect(cleared.agentAssignments.strategist.model).toBeUndefined();
+      expect(cleared.agentAssignments.strategist.cli).toBe('claude');
 
       const projectsRepo = new ProjectsRepo(db);
       const proj = projectsRepo.create(
