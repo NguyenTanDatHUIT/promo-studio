@@ -19,12 +19,14 @@
     "check": "npm run typecheck && npm run lint && npm run check:i18n && npm run check:theme-contrast && npm run gen:scene-catalog -- --check && npm run license-check",
     "verify:render": "tsx scripts/verify-render.ts",
     "verify:gallery": "tsx scripts/verify-gallery.ts",
+    "verify:agents": "tsx scripts/verify-agents.ts",
     "license-check": "tsx scripts/license-check.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "cheerio": "^1.2.0",
     "mammoth": "^1.13.0",
+    "msedge-tts": "^2.1.1",
     "node-vibrant": "^4.0.4",
     "pdf-parse": "^2.4.5",
     "pino": "^10.4.0",

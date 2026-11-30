@@ -52,6 +52,27 @@ export function getSfxDir(): string {
   return path.resolve(process.cwd(), 'assets', 'sfx');
 }
 
+export function getPromptsDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'prompts');
+  }
+  return path.resolve(process.cwd(), 'prompts');
+}
+
+export function getKnowledgeDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'knowledge');
+  }
+  return path.resolve(process.cwd(), 'knowledge');
+}
+
+export function getPronunciationDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'pronunciation');
+  }
+  return path.resolve(process.cwd(), 'resources', 'pronunciation');
+}
+
 export function getChromiumHeadlessPath(): string {
   const browsersDir = isPackagedElectron()
     ? path.join(process.resourcesPath, 'playwright-browsers')

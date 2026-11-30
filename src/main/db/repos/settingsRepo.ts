@@ -33,6 +33,8 @@ export function buildDefaultSettings(systemLocale = 'vi'): AppSettings {
     cliTimeoutSec: 300,
     voiceEngine: 'edge',
     voiceSpeed: 1.0,
+    voiceAutoFallback: false,
+    voiceNumberStyle: { four: 'tu', zero: 'linh', thousand: 'nghin' },
     reviewStoryboard: true,
     reduceMotion: 'system',
     logLevel: 'info',
@@ -71,6 +73,10 @@ export class SettingsRepo {
         cliCustomPaths: {
           ...this.defaults.cliCustomPaths,
           ...((raw.cliCustomPaths as Record<string, unknown> | undefined) ?? {}),
+        },
+        voiceNumberStyle: {
+          ...this.defaults.voiceNumberStyle,
+          ...((raw.voiceNumberStyle as Record<string, unknown> | undefined) ?? {}),
         },
       };
       const parsed = AppSettingsSchema.safeParse(merged);
@@ -122,10 +128,27 @@ export class SettingsRepo {
       }
     }
 
-    const { agentAssignments: _aa, cliCustomPaths: _cp, ...scalarPatch } = validPatch;
+    const {
+      agentAssignments: _aa,
+      cliCustomPaths: _cp,
+      voiceId: rawVoiceId,
+      voiceNumberStyle: rawNumberStyle,
+      ...scalarPatch
+    } = validPatch;
+    const nextVoiceId =
+      rawVoiceId === null || rawVoiceId === ''
+        ? undefined
+        : rawVoiceId !== undefined
+          ? rawVoiceId.trim()
+          : current.voiceId;
     const next: AppSettings = AppSettingsSchema.parse({
       ...current,
       ...scalarPatch,
+      ...(nextVoiceId ? { voiceId: nextVoiceId } : { voiceId: undefined }),
+      voiceNumberStyle: {
+        ...current.voiceNumberStyle,
+        ...(rawNumberStyle ?? {}),
+      },
       agentAssignments: nextAssignments,
       cliCustomPaths: nextCustomPaths,
     });

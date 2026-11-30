@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AspectRatio, AssetRef, BrandKit, Lang, NodeId } from './schemas/common';
 import { ProjectInput } from './schemas/input-brief';
+import { Approval, ReviewReport } from './schemas/review';
+import { Script, ScriptLine, SpeechTag, Storyboard } from './schemas/script-storyboard';
 import type { IpcResult } from './errors';
 import { IPC_CHANNELS } from './ipc-channels';
 import type { WorkflowEvent } from './workflow';
@@ -39,6 +41,13 @@ export type ReduceMotionMode = z.infer<typeof ReduceMotionMode>;
 export const VoiceEngineId = z.enum(['vieneu', 'edge', 'elevenlabs', 'mock']);
 export type VoiceEngineId = z.infer<typeof VoiceEngineId>;
 
+export const VoiceNumberStyleSchema = z.object({
+  four: z.enum(['tu', 'bon']).default('tu'),
+  zero: z.enum(['linh', 'le']).default('linh'),
+  thousand: z.enum(['nghin', 'ngan']).default('nghin'),
+});
+export type VoiceNumberStyle = z.infer<typeof VoiceNumberStyleSchema>;
+
 export const AgentAssignmentsSchema = z.object({
   strategist: AgentAssignmentSchema,
   scriptwriter: AgentAssignmentSchema,
@@ -62,7 +71,14 @@ export const AppSettingsSchema = z.object({
   }),
   cliTimeoutSec: z.number().int().min(30).max(900),
   voiceEngine: VoiceEngineId,
+  voiceId: z.string().optional(),
   voiceSpeed: z.number().min(0.8).max(1.3),
+  voiceAutoFallback: z.boolean().default(false),
+  voiceNumberStyle: VoiceNumberStyleSchema.default({
+    four: 'tu',
+    zero: 'linh',
+    thousand: 'nghin',
+  }),
   reviewStoryboard: z.boolean(),
   reduceMotion: ReduceMotionMode,
   logLevel: z.enum(['info', 'debug']),
@@ -96,6 +112,8 @@ export const AppSettingsPatchSchema = AppSettingsSchema.partial().extend({
       codex: z.string().nullable().optional(),
     })
     .optional(),
+  voiceId: z.string().nullable().optional(),
+  voiceNumberStyle: VoiceNumberStyleSchema.partial().optional(),
 });
 export type AppSettingsPatch = z.infer<typeof AppSettingsPatchSchema>;
 
@@ -300,10 +318,184 @@ export const PickFilesInputSchema = z.object({
 });
 export type PickFilesInput = z.infer<typeof PickFilesInputSchema>;
 
+// Phase 4: Pipeline, Review Gates, Pronunciation & Voice Preview
+export const PipelineProjectInputSchema = z.object({
+  projectId: z.string().min(1),
+});
+
+export const PipelineRetryNodeInputSchema = z.object({
+  projectId: z.string().min(1),
+  node: NodeId,
+});
+
+export const SecretKeyIdSchema = z.enum(['elevenlabs']);
+export type SecretKeyId = z.infer<typeof SecretKeyIdSchema>;
+
+export const SecretSetInputSchema = z.object({
+  key: SecretKeyIdSchema,
+  value: z.string().min(1),
+});
+
+export const SecretKeyInputSchema = z.object({
+  key: SecretKeyIdSchema,
+});
+
+export const NormalizationTraceEntrySchema = z.object({
+  step: z.string(),
+  before: z.string(),
+  after: z.string(),
+});
+export type NormalizationTraceEntry = z.infer<typeof NormalizationTraceEntrySchema>;
+
+export const UnresolvedTermSchema = z.object({
+  term: z.string(),
+  reason: z.string().optional(),
+});
+export type UnresolvedTerm = z.infer<typeof UnresolvedTermSchema>;
+
+export const NormalizedScriptLineSchema = z.object({
+  lineId: z.string(),
+  displayText: z.string(),
+  spokenText: z.string(),
+  displayTokens: z.array(z.string()),
+  spokenWordCounts: z.array(z.number().int()),
+  unresolved: z.array(UnresolvedTermSchema),
+  trace: z.array(NormalizationTraceEntrySchema),
+});
+export type NormalizedScriptLine = z.infer<typeof NormalizedScriptLineSchema>;
+
+export const ScriptGetInputSchema = z.object({
+  projectId: z.string().min(1),
+  version: z.number().int().min(1).optional(),
+});
+
+export const ScriptGetResultSchema = z.object({
+  script: Script.nullable(),
+  review: ReviewReport.nullable(),
+  approval: Approval.nullable(),
+  normalizedLines: z.array(NormalizedScriptLineSchema),
+});
+export type ScriptGetResult = z.infer<typeof ScriptGetResultSchema>;
+
+export const ScriptUpdateInputSchema = z.object({
+  projectId: z.string().min(1),
+  lines: z.array(ScriptLine).min(3),
+});
+export type ScriptUpdateInput = z.infer<typeof ScriptUpdateInputSchema>;
+
+export const ScriptMutateResultSchema = z.object({
+  script: Script,
+  review: ReviewReport,
+  normalizedLines: z.array(NormalizedScriptLineSchema),
+});
+export type ScriptMutateResult = z.infer<typeof ScriptMutateResultSchema>;
+
+export const GateApproveInputSchema = z.object({
+  projectId: z.string().min(1),
+  version: z.number().int().min(1),
+});
+
+export const GateRequestChangesInputSchema = z.object({
+  projectId: z.string().min(1),
+  version: z.number().int().min(1),
+  comment: z.string().trim().min(1).max(2000),
+});
+
+export const StoryboardGetInputSchema = z.object({
+  projectId: z.string().min(1),
+  version: z.number().int().min(1).optional(),
+});
+
+export const StoryboardGetResultSchema = z.object({
+  storyboard: Storyboard.nullable(),
+  version: z.number().int().nullable(),
+  review: ReviewReport.nullable(),
+  approval: Approval.nullable(),
+  script: Script.nullable(),
+});
+export type StoryboardGetResult = z.infer<typeof StoryboardGetResultSchema>;
+
+export const StoryboardUpdateInputSchema = z.object({
+  projectId: z.string().min(1),
+  storyboard: Storyboard,
+});
+
+export const StoryboardUpdateResultSchema = z.object({
+  storyboard: Storyboard,
+  version: z.number().int(),
+  review: ReviewReport,
+});
+export type StoryboardUpdateResult = z.infer<typeof StoryboardUpdateResultSchema>;
+
+export const VoicePreviewInputSchema = z.object({
+  projectId: z.string().min(1),
+  lineId: z.string().min(1),
+  text: z.string().min(1).max(500),
+  tags: z.array(SpeechTag).optional(),
+  language: Lang.optional(),
+  provider: VoiceEngineId.optional(),
+  voice: z.string().optional(),
+});
+export type VoicePreviewInput = z.infer<typeof VoicePreviewInputSchema>;
+
+export const VoicePreviewResultSchema = z.object({
+  audioPath: z.string(),
+  durationMs: z.number(),
+  spokenText: z.string(),
+  unresolved: z.array(UnresolvedTermSchema),
+  provider: VoiceEngineId,
+});
+export type VoicePreviewResult = z.infer<typeof VoicePreviewResultSchema>;
+
+export const PronunciationOverrideEntrySchema = z.object({
+  id: z.string(),
+  scope: z.enum(['global', 'project']),
+  projectId: z.string().nullable(),
+  term: z.string().min(1),
+  spoken: z.string().min(1),
+  caseSensitive: z.boolean(),
+  notes: z.string().nullable(),
+  updatedAt: z.number(),
+});
+export type PronunciationOverrideEntry = z.infer<typeof PronunciationOverrideEntrySchema>;
+
+export const PronListInputSchema = z.object({
+  projectId: z.string().optional(),
+});
+
+export const PronUpsertInputSchema = z.object({
+  scope: z.enum(['global', 'project']),
+  projectId: z.string().optional(),
+  term: z.string().trim().min(1).max(120),
+  spoken: z.string().trim().min(1).max(200),
+  caseSensitive: z.boolean().default(false),
+  notes: z.string().max(400).optional(),
+});
+export type PronUpsertInput = z.input<typeof PronUpsertInputSchema>;
+
+export const PronRemoveInputSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const EventsListInputSchema = z.object({
+  projectId: z.string().min(1),
+  afterId: z.number().int().min(0).optional(),
+});
+
+export interface PersistedWorkflowEvent {
+  id: number;
+  projectId: string;
+  event: WorkflowEvent;
+  at: number;
+}
+
 export interface PromoStudioBridge {
   getAppInfo: () => Promise<IpcResult<AppInfo>>;
   getSettings: () => Promise<IpcResult<AppSettings>>;
   setSettings: (patch: AppSettingsPatch) => Promise<IpcResult<AppSettings>>;
+  setSecret: (key: SecretKeyId, value: string) => Promise<IpcResult<{ saved: boolean }>>;
+  hasSecret: (key: SecretKeyId) => Promise<IpcResult<{ exists: boolean }>>;
+  deleteSecret: (key: SecretKeyId) => Promise<IpcResult<{ deleted: boolean }>>;
   detectClis: (opts?: { refresh?: boolean }) => Promise<IpcResult<{ clis: CliDetectEntry[] }>>;
   testCli: (input: CliTestInput) => Promise<IpcResult<CliTestResult>>;
   checkEnv: () => Promise<IpcResult<EnvCheckReport>>;
@@ -318,6 +510,35 @@ export interface PromoStudioBridge {
   removeBg: (input: InputRemoveBg) => Promise<IpcResult<InputRemoveBgResult>>;
   extractBrandKit: (input: InputExtractBrandKit) => Promise<IpcResult<InputExtractBrandKitResult>>;
   buildProjectInput: (input: InputBuildProjectInput) => Promise<IpcResult<InputBuildProjectInputResult>>;
+  startPipeline: (projectId: string) => Promise<IpcResult<{ started: boolean }>>;
+  cancelPipeline: (projectId: string) => Promise<IpcResult<{ cancelled: boolean }>>;
+  resumePipeline: (projectId: string) => Promise<IpcResult<{ resumed: boolean }>>;
+  retryNode: (projectId: string, node: NodeId) => Promise<IpcResult<{ retried: boolean }>>;
+  getScript: (projectId: string, version?: number) => Promise<IpcResult<ScriptGetResult>>;
+  updateScript: (input: ScriptUpdateInput) => Promise<IpcResult<ScriptMutateResult>>;
+  approveScript: (projectId: string, version: number) => Promise<IpcResult<{ script: Script; approval: Approval }>>;
+  requestScriptChanges: (
+    projectId: string,
+    version: number,
+    comment: string,
+  ) => Promise<IpcResult<{ approval: Approval }>>;
+  saveManualScript: (input: ScriptUpdateInput) => Promise<IpcResult<ScriptMutateResult>>;
+  getStoryboard: (projectId: string, version?: number) => Promise<IpcResult<StoryboardGetResult>>;
+  updateStoryboard: (input: {
+    projectId: string;
+    storyboard: Storyboard;
+  }) => Promise<IpcResult<StoryboardUpdateResult>>;
+  approveStoryboard: (projectId: string, version: number) => Promise<IpcResult<{ approval: Approval }>>;
+  requestStoryboardChanges: (
+    projectId: string,
+    version: number,
+    comment: string,
+  ) => Promise<IpcResult<{ approval: Approval }>>;
+  previewVoice: (input: VoicePreviewInput) => Promise<IpcResult<VoicePreviewResult>>;
+  listPronunciation: (projectId?: string) => Promise<IpcResult<{ entries: PronunciationOverrideEntry[] }>>;
+  upsertPronunciation: (input: PronUpsertInput) => Promise<IpcResult<{ entry: PronunciationOverrideEntry }>>;
+  removePronunciation: (id: string) => Promise<IpcResult<{ removed: boolean }>>;
+  listEvents: (projectId: string, afterId?: number) => Promise<IpcResult<{ events: PersistedWorkflowEvent[] }>>;
   listLicenses: () => Promise<IpcResult<{ text: string; attribution: string }>>;
   pickFolder: (defaultPath?: string) => Promise<IpcResult<{ path: string | null }>>;
   pickFiles: (opts?: PickFilesInput) => Promise<IpcResult<{ filePaths: string[] }>>;
