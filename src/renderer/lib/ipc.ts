@@ -3,9 +3,11 @@ import type {
   AppInfo,
   AppSettings,
   AppSettingsPatch,
+  ArtifactSummary,
   CliDetectEntry,
   CliTestInput,
   CliTestResult,
+  E2eSimulateWorkflowInput,
   EnvCheckReport,
   IngestedSourceSummary,
   InputAddBrief,
@@ -21,9 +23,11 @@ import type {
   PersistedWorkflowEvent,
   PickFilesInput,
   ProjectCreateInput,
+  ProjectOpenResult,
   ProjectSummary,
   PronunciationOverrideEntry,
   PronUpsertInput,
+  RenderRecordSummary,
   ScriptGetResult,
   ScriptMutateResult,
   ScriptUpdateInput,
@@ -101,7 +105,7 @@ export const ipc = {
       ? window.promoStudio.createProject(input)
       : Promise.resolve(missingBridgeFailure()),
 
-  openProject: (projectId: string): Promise<IpcResult<{ project: ProjectSummary }>> =>
+  openProject: (projectId: string): Promise<IpcResult<ProjectOpenResult>> =>
     window.promoStudio
       ? window.promoStudio.openProject(projectId)
       : Promise.resolve(missingBridgeFailure()),
@@ -109,6 +113,46 @@ export const ipc = {
   deleteProject: (projectId: string, hard = false): Promise<IpcResult<{ deleted: boolean }>> =>
     window.promoStudio
       ? window.promoStudio.deleteProject(projectId, hard)
+      : Promise.resolve(missingBridgeFailure()),
+
+  duplicateProject: (
+    projectId: string,
+    newName?: string,
+  ): Promise<IpcResult<{ project: ProjectSummary }>> =>
+    window.promoStudio
+      ? window.promoStudio.duplicateProject(projectId, newName)
+      : Promise.resolve(missingBridgeFailure()),
+
+  exportProject: (
+    projectId: string,
+    opts?: { includeVideos?: boolean; outPath?: string },
+  ): Promise<IpcResult<{ zipPath: string; sizeBytes: number }>> =>
+    window.promoStudio
+      ? window.promoStudio.exportProject(projectId, opts)
+      : Promise.resolve(missingBridgeFailure()),
+
+  listRenders: (projectId: string): Promise<IpcResult<{ renders: RenderRecordSummary[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.listRenders(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  openRenderFolder: (
+    projectId: string,
+  ): Promise<IpcResult<{ opened: boolean; folder: string }>> =>
+    window.promoStudio
+      ? window.promoStudio.openRenderFolder(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  listArtifacts: (projectId: string): Promise<IpcResult<{ artifacts: ArtifactSummary[] }>> =>
+    window.promoStudio
+      ? window.promoStudio.listArtifacts(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  simulateWorkflowE2e: (
+    input: E2eSimulateWorkflowInput,
+  ): Promise<IpcResult<{ emitted: number }>> =>
+    window.promoStudio
+      ? window.promoStudio.simulateWorkflowE2e(input)
       : Promise.resolve(missingBridgeFailure()),
 
   addBrief: (input: InputAddBrief): Promise<IpcResult<IngestedSourceSummary>> =>

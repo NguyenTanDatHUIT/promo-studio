@@ -7,7 +7,8 @@ import type {
   ThemeMode,
   VoiceEngineId,
 } from '@shared/ipc-contract';
-import type { AssetRef } from '@shared/schemas/common';
+import type { AssetRef, NodeId, NodeState } from '@shared/schemas/common';
+import type { WorkflowLane } from '@shared/workflow';
 import type { ProjectInput } from '@shared/schemas/input-brief';
 import type { ReviewIssue } from '@shared/schemas/review';
 import type { ScriptLine, StoryboardScene } from '@shared/schemas/script-storyboard';
@@ -158,4 +159,37 @@ export const TRANSITION_LABEL_KEYS: Record<StoryboardScene['transitionIn'], I18n
   slide: 'review.scenes.transition.slide',
   zoom: 'review.scenes.transition.zoom',
   wipe: 'review.scenes.transition.wipe',
+};
+
+export const WORKFLOW_NODE_KEYS: Record<NodeId, I18nKey> = {
+  ingest: 'workflow.node.ingest',
+  strategy: 'workflow.node.strategy',
+  script: 'workflow.node.script',
+  script_review: 'workflow.node.script_review',
+  script_approval: 'workflow.node.script_approval',
+  storyboard: 'workflow.node.storyboard',
+  storyboard_review: 'workflow.node.storyboard_review',
+  storyboard_approval: 'workflow.node.storyboard_approval',
+  voice: 'workflow.node.voice',
+  align: 'workflow.node.align',
+  compose: 'workflow.node.compose',
+  render: 'workflow.node.render',
+  visual_qa: 'workflow.node.visual_qa',
+  done: 'workflow.node.done',
+};
+
+export const WORKFLOW_STATE_KEYS: Record<NodeState, I18nKey> = {
+  idle: 'workflow.state.idle',
+  running: 'workflow.state.running',
+  waiting: 'workflow.state.waiting',
+  done: 'workflow.state.done',
+  error: 'workflow.state.error',
+  skipped: 'workflow.state.skipped',
+};
+
+export const WORKFLOW_LANE_KEYS: Record<WorkflowLane, I18nKey> = {
+  prepare: 'workflow.lane.prepare',
+  script: 'workflow.lane.script',
+  scenes: 'workflow.lane.scenes',
+  production: 'workflow.lane.production',
 };

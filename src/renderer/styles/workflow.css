@@ -1,0 +1,372 @@
+/* Promo Studio — Workflow Visualizer, Library Menu & Render Result styles.
+   Follows templates/workflow-visualizer-demo.html using tokens from ./tokens.css. */
+
+.wf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  box-shadow: var(--shadow-1);
+  transition: background var(--dur-base) var(--ease-out);
+}
+
+.wf-bar--waiting {
+  background: var(--c-warning-bg);
+  border-color: var(--wf-waiting);
+}
+
+.wf-bar__title {
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-md);
+}
+
+.wf-bar__sub {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+}
+
+.wf-stage-shell {
+  position: relative;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.wf-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+
+.wf-stage-viewport {
+  position: relative;
+  overflow: auto;
+  padding: var(--space-7) var(--space-5) var(--space-5);
+  min-height: 290px;
+  cursor: grab;
+}
+
+.wf-stage-viewport:active {
+  cursor: grabbing;
+}
+
+.wf-stage-canvas {
+  position: relative;
+  transform-origin: top left;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.wf-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  gap: 24px;
+  z-index: 2;
+}
+
+.wf-row + .wf-row {
+  margin-top: 84px;
+}
+
+.wf-stage-canvas--narrow .wf-row {
+  grid-template-columns: repeat(2, minmax(140px, 1fr));
+  gap: 24px 20px;
+}
+
+.wf-stage-canvas--narrow .wf-row + .wf-row {
+  margin-top: 48px;
+}
+
+.wf-edges {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+
+.wf-lane-label {
+  position: absolute;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  z-index: 3;
+}
+
+.wf-edge {
+  fill: none;
+  stroke: var(--wf-edge);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.wf-edge--done {
+  stroke: var(--wf-done);
+}
+
+.wf-edge--active {
+  stroke: var(--wf-edge-active);
+  stroke-dasharray: 7 7;
+  animation: wf-flow var(--dur-flow) linear infinite;
+}
+
+.wf-edge--loop {
+  stroke-dasharray: 4 6;
+  opacity: 0.25;
+}
+
+.wf-edge--loop-on {
+  opacity: 1;
+  stroke: var(--wf-waiting);
+  animation: wf-flow var(--dur-flow) linear infinite;
+}
+
+.wf-loop-badge {
+  position: absolute;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--c-warning-bg);
+  color: var(--c-warning);
+  border: 1px solid var(--wf-waiting);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  pointer-events: none;
+}
+
+@keyframes wf-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.wf-node {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  min-height: 84px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--wf-node-border);
+  background: var(--wf-node-bg);
+  box-shadow: var(--shadow-1);
+  color: var(--c-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out),
+    background var(--dur-base) var(--ease-out);
+}
+
+.wf-node:hover {
+  border-color: var(--c-primary);
+}
+
+.wf-node--selected {
+  box-shadow: var(--focus-ring);
+}
+
+.wf-node__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-tight);
+}
+
+.wf-node__icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: var(--fs-xs);
+  border: 2px solid var(--c-border);
+  color: var(--c-text-muted);
+}
+
+.wf-node__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+  min-height: 16px;
+}
+
+.wf-node__pg {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--c-surface-2);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.wf-node__pg-fill {
+  display: block;
+  height: 100%;
+  background: var(--wf-running);
+  transition: width var(--dur-fast) linear;
+}
+
+.wf-node--running {
+  border-color: var(--wf-running);
+  transform: translateY(-2px);
+}
+
+.wf-node--running .wf-node__pg {
+  opacity: 1;
+}
+
+.wf-node--running .wf-node__icon {
+  border-color: var(--wf-running);
+  border-top-color: transparent;
+  animation: ps-spin 1s linear infinite;
+}
+
+.wf-node--running::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 18px;
+  border: 2px solid var(--wf-running);
+  opacity: 0;
+  animation: wf-breathe 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.wf-node--waiting {
+  border-color: var(--wf-waiting);
+  background: var(--c-warning-bg);
+  transform: translateY(-3px);
+}
+
+.wf-node--waiting .wf-node__icon {
+  border-color: var(--wf-waiting);
+  color: var(--wf-waiting);
+}
+
+.wf-node--waiting::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 16px;
+  border: 3px solid var(--wf-waiting);
+  animation: wf-pulse 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+.wf-node--done {
+  border-color: var(--wf-done);
+}
+
+.wf-node--done .wf-node__icon {
+  background: var(--wf-done);
+  border-color: var(--wf-done);
+  color: var(--c-surface);
+}
+
+.wf-node--error {
+  border-color: var(--wf-error);
+  animation: wf-shake 0.4s 1;
+}
+
+.wf-node--error .wf-node__icon {
+  background: var(--wf-error);
+  border-color: var(--wf-error);
+  color: var(--c-surface);
+}
+
+.wf-node--skipped {
+  opacity: 0.6;
+  border-style: dashed;
+  border-color: var(--wf-skipped);
+}
+
+.wf-node--gate::before {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--wf-waiting);
+  transform: rotate(45deg);
+}
+
+@keyframes wf-breathe {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes wf-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wf-waiting) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+@keyframes wf-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.wf-stage-shell--paused *,
+.wf-stage-shell--paused *::before,
+.wf-stage-shell--paused *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-node--waiting,
+  .wf-node--running {
+    border-width: 3px;
+  }
+  .wf-edge--active,
+  .wf-edge--loop-on {
+    stroke-dasharray: none;
+  }
+}
+
+:root[data-reduced-motion="true"] .wf-node--waiting,
+:root[data-reduced-motion="true"] .wf-node--running {
+  border-width: 3px;
+}
+
+:root[data-reduced-motion="true"] .wf-edge--active,
+:root[data-reduced-motion="true"] .wf-edge--loop-on {
+  stroke-dasharray: none;
+}
+
+.wf-log-box {
+  max-height: 240px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wf-log-row--warn { color: var(--c-warning); }
+.wf-log-row--error { color: var(--c-danger); }

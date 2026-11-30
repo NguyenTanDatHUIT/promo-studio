@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { ProjectStatus, ProjectSummary } from '@shared/ipc-contract';
 import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { PROJECT_STATUS_KEYS } from '../../i18n/keys';
 import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
+
+type StatusFilter = 'all' | 'running' | 'waiting' | 'done' | 'error';
+type SortMode = 'recent' | 'name';
 
 export function LibraryView() {
   const { t, tError } = useT();
@@ -12,25 +16,82 @@ export function LibraryView() {
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const openFolder = useAppStore((s) => s.openFolder);
   const deleteProject = useAppStore((s) => s.deleteProject);
-  const openProjectReview = useAppStore((s) => s.openProjectReview);
+  const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const refreshProjects = useAppStore((s) => s.refreshProjects);
   const addToast = useAppStore((s) => s.addToast);
 
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<StatusFilter>('all');
+  const [sort, setSort] = useState<SortMode>('recent');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
 
-  const handleStartOrResume = async (projectId: string, isResume: boolean) => {
-    setStartingId(projectId);
-    const res = isResume ? await ipc.resumePipeline(projectId) : await ipc.startPipeline(projectId);
+  const filteredProjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = projects.filter((p) => {
+      if (q && !p.name.toLowerCase().includes(q)) return false;
+      if (filter !== 'all' && p.status !== filter) return false;
+      return true;
+    });
+    return [...list].sort((a, b) =>
+      sort === 'name' ? a.name.localeCompare(b.name) : b.updatedAt - a.updatedAt,
+    );
+  }, [filter, projects, search, sort]);
+
+  const handleStartOrResume = async (project: ProjectSummary) => {
+    setStartingId(project.id);
+    const isResume =
+      project.status === 'waiting' ||
+      project.status === 'error' ||
+      project.status === 'cancelled';
+    const res = isResume
+      ? await ipc.resumePipeline(project.id)
+      : await ipc.startPipeline(project.id);
     setStartingId(null);
     if (!res.ok) {
       const err = extractFailure(res);
       addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
       return;
     }
+    await openProjectWorkspace(project.id, 'workflow');
     await refreshProjects();
   };
+
+  const handleDuplicate = async (project: ProjectSummary) => {
+    setOpenMenuId(null);
+    const res = await ipc.duplicateProject(project.id);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    addToast({ tone: 'success', title: t('library.duplicatedToast', { name: res.data.project.name }) });
+    await refreshProjects();
+  };
+
+  const handleExport = async (project: ProjectSummary) => {
+    setOpenMenuId(null);
+    const res = await ipc.exportProject(project.id, { includeVideos: true });
+    if (!res.ok) {
+      const err = extractFailure(res);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    addToast({ tone: 'success', title: t('library.exportedToast', { path: res.data.zipPath }) });
+  };
+
+  const badgeTone = (status: ProjectStatus) =>
+    status === 'done'
+      ? 'success'
+      : status === 'error'
+        ? 'danger'
+        : status === 'waiting'
+          ? 'warning'
+          : status === 'running'
+            ? 'info'
+            : 'neutral';
 
   return (
     <div className="stack-lg">
@@ -46,6 +107,42 @@ export function LibraryView() {
           </Button>
         </div>
       </div>
+
+      {projects.length > 0 && (
+        <div className="row-wrap">
+          <input
+            aria-label={t('common.search')}
+            className="input"
+            style={{ flex: 2, minWidth: 220 }}
+            placeholder={t('library.searchPlaceholder')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <select
+            aria-label={t('library.filter.label')}
+            className="select"
+            style={{ flex: 1, minWidth: 160 }}
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as StatusFilter)}
+          >
+            <option value="all">{t('library.filter.all')}</option>
+            <option value="running">{t('library.filter.working')}</option>
+            <option value="waiting">{t('library.filter.waiting')}</option>
+            <option value="done">{t('library.filter.done')}</option>
+            <option value="error">{t('library.filter.error')}</option>
+          </select>
+          <select
+            aria-label={t('library.sort.label')}
+            className="select"
+            style={{ flex: 1, minWidth: 160 }}
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortMode)}
+          >
+            <option value="recent">{t('library.sort.recent')}</option>
+            <option value="name">{t('library.sort.name')}</option>
+          </select>
+        </div>
+      )}
 
       {projects.length === 0 ? (
         <Card>
@@ -67,119 +164,180 @@ export function LibraryView() {
             </div>
           </div>
         </Card>
+      ) : filteredProjects.length === 0 ? (
+        <ErrorBanner tone="info" message={t('library.noMatches')} />
       ) : (
         <div className="grid-2">
-          {projects.map((project) => (
-            <Card key={project.id} title={project.name} subtitle={project.folder}>
-              <div className="stack-md">
-                <div className="row-between">
-                  <StatusBadge
-                    tone={
-                      project.status === 'done'
-                        ? 'success'
-                        : project.status === 'error'
-                          ? 'danger'
-                          : project.status === 'waiting'
-                            ? 'warning'
-                            : project.status === 'running'
-                              ? 'info'
-                              : 'neutral'
-                    }
-                  >
-                    {t(PROJECT_STATUS_KEYS[project.status])}
-                  </StatusBadge>
-                  <span className="field__hint tabular-nums">
-                    {project.formats.join(' · ')} ·{' '}
-                    {t('wizard.duration.sec', { n: project.durationSec })}
-                  </span>
-                </div>
+          {filteredProjects.map((project) => {
+            const isResume =
+              project.status === 'waiting' ||
+              project.status === 'error' ||
+              project.status === 'cancelled';
 
-                {confirmDeleteId === project.id ? (
-                  <ErrorBanner
-                    tone="danger"
-                    message={t('library.delete.confirm', { name: project.name })}
-                    action={
-                      <div className="row">
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          loading={deletingId === project.id}
-                          onClick={() => {
-                            void (async () => {
-                              setDeletingId(project.id);
-                              await deleteProject(project.id);
-                              setDeletingId(null);
-                              setConfirmDeleteId(null);
-                            })();
-                          }}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setConfirmDeleteId(null)}
-                        >
-                          {t('common.cancel')}
-                        </Button>
-                      </div>
-                    }
-                  />
-                ) : (
-                  <div className="row-wrap">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      loading={startingId === project.id}
-                      onClick={() =>
-                        void handleStartOrResume(
-                          project.id,
-                          project.status === 'waiting' ||
-                            project.status === 'error' ||
-                            project.status === 'cancelled',
-                        )
-                      }
-                    >
-                      {project.status === 'waiting' ||
-                      project.status === 'error' ||
-                      project.status === 'cancelled'
-                        ? t('library.action.resumePipeline')
-                        : t('library.action.startPipeline')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openProjectReview(project.id, 'script_review')}
-                    >
-                      {t('library.action.reviewScript')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openProjectReview(project.id, 'storyboard_review')}
-                    >
-                      {t('library.action.reviewScenes')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => void openFolder(project.folder)}
-                    >
-                      <Icon name="folder" size={15} />
-                      <span>{t('library.menu.openFolder')}</span>
-                    </Button>
+            return (
+              <Card
+                key={project.id}
+                title={project.name}
+                subtitle={project.folder}
+                actions={
+                  <div className="menu-wrap">
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => setConfirmDeleteId(project.id)}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenuId === project.id}
+                      aria-label={t('library.menu.more', { name: project.name })}
+                      onClick={() =>
+                        setOpenMenuId((prev) => (prev === project.id ? null : project.id))
+                      }
                     >
-                      {t('common.delete')}
+                      ⋯
                     </Button>
+                    {openMenuId === project.id && (
+                      <div className="menu-popover" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void openProjectWorkspace(project.id, 'workflow');
+                          }}
+                        >
+                          {t('library.menu.openWorkflow')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void openProjectWorkspace(project.id, 'render');
+                          }}
+                        >
+                          {t('library.menu.viewResult')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => void handleDuplicate(project)}
+                        >
+                          {t('library.menu.duplicate')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void openFolder(project.folder);
+                          }}
+                        >
+                          {t('library.menu.openFolder')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => void handleExport(project)}
+                        >
+                          {t('library.menu.export')}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item menu-popover__item--danger"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            setConfirmDeleteId(project.id);
+                          }}
+                        >
+                          {t('common.delete')}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </Card>
-          ))}
+                }
+              >
+                <div className="stack-md">
+                  <div className="row-between">
+                    <StatusBadge tone={badgeTone(project.status)}>
+                      {t(PROJECT_STATUS_KEYS[project.status])}
+                    </StatusBadge>
+                    <span className="field__hint tabular-nums">
+                      {project.formats.join(' · ')} ·{' '}
+                      {t('wizard.duration.sec', { n: project.durationSec })}
+                    </span>
+                  </div>
+
+                  {confirmDeleteId === project.id ? (
+                    <ErrorBanner
+                      tone="danger"
+                      message={t('library.delete.confirm', { name: project.name })}
+                      action={
+                        <div className="row">
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            loading={deletingId === project.id}
+                            onClick={() => {
+                              void (async () => {
+                                setDeletingId(project.id);
+                                await deleteProject(project.id);
+                                setDeletingId(null);
+                                setConfirmDeleteId(null);
+                              })();
+                            }}
+                          >
+                            {t('common.delete')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            {t('common.cancel')}
+                          </Button>
+                        </div>
+                      }
+                    />
+                  ) : (
+                    <div className="row-wrap">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => void openProjectWorkspace(project.id, 'workflow')}
+                      >
+                        {t('library.menu.openWorkflow')}
+                      </Button>
+                      {project.status !== 'done' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={startingId === project.id}
+                          onClick={() => void handleStartOrResume(project)}
+                        >
+                          {isResume
+                            ? t('library.action.resumePipeline')
+                            : t('library.action.startPipeline')}
+                        </Button>
+                      )}
+                      {project.status === 'done' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void openProjectWorkspace(project.id, 'render')}
+                        >
+                          {t('library.menu.viewResult')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

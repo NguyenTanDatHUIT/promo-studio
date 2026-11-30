@@ -8,8 +8,10 @@ import type {
   CliTestInput,
   CliTestResult,
   EnvCheckReport,
+  ProjectOpenResult,
   ProjectSummary,
 } from '@shared/ipc-contract';
+import type { WorkflowEvent } from '@shared/workflow';
 import { setUiLanguage, translate, translateError, getUiLanguage } from '../i18n';
 import { extractFailure, ipc, type UiErrorInfo } from '../lib/ipc';
 import { applyReduceMotion, applyThemeMode } from '../lib/theme';
@@ -17,8 +19,10 @@ import { applyReduceMotion, applyThemeMode } from '../lib/theme';
 export type AppView =
   | 'library'
   | 'wizard'
+  | 'workflow'
   | 'script_review'
   | 'storyboard_review'
+  | 'render'
   | 'settings'
   | 'about';
 export type SettingsTabId = 'general' | 'ai' | 'voice' | 'pron' | 'video' | 'storage' | 'advanced';
@@ -48,6 +52,9 @@ interface AppState {
   checkingEnv: boolean;
   projects: ProjectSummary[];
   activeProjectId: string | null;
+  activeProjectSnapshot: ProjectOpenResult | null;
+  liveEvents: WorkflowEvent[];
+  streamConnected: boolean;
   activeView: AppView;
   settingsTab: SettingsTabId;
   onboardingOpen: boolean;
@@ -56,6 +63,12 @@ interface AppState {
 
   bootstrap: () => Promise<void>;
   refreshProjects: () => Promise<void>;
+  openProjectWorkspace: (
+    projectId: string,
+    targetView?: 'workflow' | 'script_review' | 'storyboard_review' | 'render',
+  ) => Promise<boolean>;
+  pushWorkflowEvent: (event: WorkflowEvent) => void;
+  setStreamConnected: (connected: boolean) => void;
   deleteProject: (projectId: string) => Promise<boolean>;
   openProjectReview: (projectId: string, view: 'script_review' | 'storyboard_review') => void;
   updateSettings: (patch: AppSettingsPatch, showSavedToast?: boolean) => Promise<boolean>;
@@ -87,6 +100,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   checkingEnv: false,
   projects: [],
   activeProjectId: null,
+  activeProjectSnapshot: null,
+  liveEvents: [],
+  streamConnected: true,
   activeView: 'library',
   settingsTab: 'general',
   onboardingOpen: false,
@@ -144,6 +160,43 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ projects: res.data.projects });
   },
 
+  openProjectWorkspace: async (projectId, targetView = 'workflow') => {
+    const res = await ipc.openProject(projectId);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      get().addToast({
+        tone: 'error',
+        title: translateError(getUiLanguage(), err.code, err.params),
+        description: err.code,
+      });
+      return false;
+    }
+    set({
+      activeProjectId: projectId,
+      activeProjectSnapshot: res.data,
+      liveEvents: [],
+      activeView: targetView,
+    });
+    return true;
+  },
+
+  pushWorkflowEvent: (event) => {
+    set((state) => {
+      if (event.projectId !== state.activeProjectId) {
+        return state;
+      }
+      return {
+        liveEvents: [...state.liveEvents, event],
+        streamConnected: true,
+      };
+    });
+    if (event.type === 'node' && (event.state === 'done' || event.state === 'waiting' || event.state === 'error')) {
+      void get().refreshProjects();
+    }
+  },
+
+  setStreamConnected: (connected) => set({ streamConnected: connected }),
+
   deleteProject: async (projectId) => {
     const res = await ipc.deleteProject(projectId, false);
     if (!res.ok) {
@@ -154,6 +207,9 @@ export const useAppStore = create<AppState>((set, get) => ({
         description: err.code,
       });
       return false;
+    }
+    if (get().activeProjectId === projectId) {
+      set({ activeProjectId: null, activeProjectSnapshot: null, liveEvents: [] });
     }
     await get().refreshProjects();
     return true;

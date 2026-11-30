@@ -20,6 +20,7 @@ export function ScriptReviewView() {
   const { t } = useT();
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const setActiveView = useAppStore((s) => s.setActiveView);
+  const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const refreshProjects = useAppStore((s) => s.refreshProjects);
   const addToast = useAppStore((s) => s.addToast);
 
@@ -357,6 +358,7 @@ export function ScriptReviewView() {
                             return;
                           }
                           await refreshProjects();
+                          await openProjectWorkspace(activeProjectId, 'workflow');
                         })();
                       }}
                     >

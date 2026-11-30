@@ -4,10 +4,12 @@ import { Button, Card, ErrorBanner, Icon, ToastRegion, type IconName } from './c
 import { AboutView } from './features/about/AboutView';
 import { LibraryView } from './features/library/LibraryView';
 import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
+import { RenderResultView } from './features/render/RenderResultView';
 import { ScriptReviewView } from './features/script-review/ScriptReviewView';
 import { SettingsView } from './features/settings/SettingsView';
 import { StoryboardReviewView } from './features/storyboard-review/StoryboardReviewView';
 import { ProjectWizard } from './features/wizard/ProjectWizard';
+import { WorkflowView } from './features/workflow/WorkflowView';
 import { useT } from './i18n';
 import { THEME_LABEL_KEYS } from './i18n/keys';
 import { initThemeController } from './lib/theme';
@@ -35,6 +37,7 @@ export function App() {
   const toasts = useAppStore((s) => s.toasts);
 
   const bootstrap = useAppStore((s) => s.bootstrap);
+  const pushWorkflowEvent = useAppStore((s) => s.pushWorkflowEvent);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const setActiveView = useAppStore((s) => s.setActiveView);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
@@ -42,9 +45,16 @@ export function App() {
 
   useEffect(() => {
     const cleanupTheme = initThemeController();
+    const unsubscribeWorkflow =
+      window.promoStudio?.onWorkflowEvent((ev) => {
+        pushWorkflowEvent(ev);
+      }) ?? (() => {});
     void bootstrap();
-    return cleanupTheme;
-  }, [bootstrap]);
+    return () => {
+      cleanupTheme();
+      unsubscribeWorkflow();
+    };
+  }, [bootstrap, pushWorkflowEvent]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -108,6 +118,11 @@ export function App() {
     ...(activeProjectId
       ? [
           {
+            id: 'workflow' as const,
+            icon: 'refresh' as const,
+            label: t('nav.workflow'),
+          },
+          {
             id: 'script_review' as const,
             icon: 'volume' as const,
             label: t('library.action.reviewScript'),
@@ -116,6 +131,11 @@ export function App() {
             id: 'storyboard_review' as const,
             icon: 'monitor' as const,
             label: t('library.action.reviewScenes'),
+          },
+          {
+            id: 'render' as const,
+            icon: 'sparkles' as const,
+            label: t('nav.result'),
           },
         ]
       : []),
@@ -218,8 +238,10 @@ export function App() {
               <div className="content-container">
                 {activeView === 'library' && <LibraryView />}
                 {activeView === 'wizard' && <ProjectWizard />}
+                {activeView === 'workflow' && <WorkflowView />}
                 {activeView === 'script_review' && <ScriptReviewView />}
                 {activeView === 'storyboard_review' && <StoryboardReviewView />}
+                {activeView === 'render' && <RenderResultView />}
                 {activeView === 'settings' && <SettingsView />}
                 {activeView === 'about' && <AboutView />}
               </div>
