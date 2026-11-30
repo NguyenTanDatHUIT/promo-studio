@@ -14,7 +14,21 @@ export default defineConfig({
       formats: ['cjs'],
     },
     rollupOptions: {
-      external: ['electron', 'node:sqlite', 'playwright-core', 'zod'],
+      external: [
+        'electron',
+        'node:sqlite',
+        'playwright-core',
+        'zod',
+        'sharp',
+        'node-vibrant/node',
+        'node-vibrant',
+        'cheerio',
+        'undici',
+        'mammoth',
+        'pdf-parse',
+        '@huggingface/transformers',
+        'onnxruntime-node',
+      ],
     },
   },
 });

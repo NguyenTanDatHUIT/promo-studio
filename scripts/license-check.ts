@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { init, type ModuleInfos } from 'license-checker-rseidelsohn';
 
-const ALLOWLIST_PATTERNS = [
+const SINGLE_ALLOWLIST_PATTERNS = [
   /^MIT$/i,
   /^ISC$/i,
   /^BSD-2-Clause$/i,
@@ -12,11 +12,10 @@ const ALLOWLIST_PATTERNS = [
   /^0BSD$/i,
   /^Unlicense$/i,
   /^CC0-1\.0$/i,
+  /^CC-BY-4\.0$/i,
+  /^Zlib$/i,
   /^BlueOak-1\.0\.0$/i,
   /^Python-2\.0$/i,
-  /^\(MIT OR .+\)$/i,
-  /^\(Apache-2\.0 OR .+\)$/i,
-  /^\(BSD-[23]-Clause OR MIT\)$/i,
   /^MIT\*$/i,
 ];
 
@@ -34,24 +33,68 @@ const DENYLIST_LICENSE_PATTERNS = [
   /\bSSPL\b/i,
   /\bBUSL\b/i,
   /non-?commercial/i,
-  /\bGPL(?:-[23]\.0)?(?:-only|-or-later)?\b/i, // Rejects GPL while permitting LGPL
+  /\bGPL(?:-[23]\.0)?(?:-only|-or-later)?\b/i,
 ];
 
-function isExplicitlyLgpl(license: string): boolean {
-  return /\bLGPL/i.test(license) && !/(?<!L)GPL/i.test(license);
+function loadJsonMap<T>(fileName: string): Record<string, T> {
+  const full = path.resolve(process.cwd(), fileName);
+  if (!existsSync(full)) return {};
+  return JSON.parse(readFileSync(full, 'utf8')) as Record<string, T>;
 }
 
-function isAllowedLicense(license: string): boolean {
-  if (isExplicitlyLgpl(license)) return false; // npm packages must not be LGPL without manual allow
+function isSingleAllowed(token: string): boolean {
+  const trimmed = token.trim().replace(/^\(+|\)+$/g, '').trim();
   for (const deny of DENYLIST_LICENSE_PATTERNS) {
-    if (deny.test(license)) return false;
+    if (deny.test(trimmed)) return false;
   }
-  return ALLOWLIST_PATTERNS.some((re) => re.test(license.trim()));
+  return SINGLE_ALLOWLIST_PATTERNS.some((re) => re.test(trimmed));
+}
+
+function isAllowedLicense(
+  pkgKey: string,
+  pkgName: string,
+  rawLicense: string,
+  allowLgpl: Record<string, { license: string; reason: string }>,
+  manualMap: Record<string, { license: string; reason: string }>,
+): { ok: boolean; effectiveLicense: string } {
+  const manual = manualMap[pkgKey] ?? manualMap[pkgName];
+  if (manual) {
+    return { ok: isSingleAllowed(manual.license), effectiveLicense: manual.license };
+  }
+
+  const lgplAllowed = allowLgpl[pkgKey] ?? allowLgpl[pkgName];
+  if (lgplAllowed && /\bLGPL/i.test(rawLicense)) {
+    // Reject if GPL/AGPL/SSPL is also required (except LGPL itself)
+    const withoutLgpl = rawLicense.replace(/\bLGPL[^\s)]*/gi, 'MIT');
+    if (isAllowedExpression(withoutLgpl)) {
+      return { ok: true, effectiveLicense: `${rawLicense} [allowed LGPL dynamic link]` };
+    }
+  }
+
+  return { ok: isAllowedExpression(rawLicense), effectiveLicense: rawLicense };
+}
+
+function isAllowedExpression(expr: string): boolean {
+  const clean = expr.trim().replace(/^\(+|\)+$/g, '').trim();
+  // Dual-licensed (OR): allowed if at least one branch is cleanly allowlisted
+  if (/\s+OR\s+/i.test(clean)) {
+    const branches = clean.split(/\s+OR\s+/i);
+    return branches.some((b) => isAllowedExpression(b));
+  }
+  // Conjunctive (AND): allowed only if EVERY branch is allowlisted
+  if (/\s+AND\s+/i.test(clean)) {
+    const parts = clean.split(/\s+AND\s+/i);
+    return parts.every((p) => isSingleAllowed(p));
+  }
+  return isSingleAllowed(clean);
 }
 
 async function auditNpmProductionDeps(): Promise<
   Array<{ name: string; license: string; repository?: string }>
 > {
+  const allowLgpl = loadJsonMap<{ license: string; reason: string }>('licenses.allow-lgpl.json');
+  const manualMap = loadJsonMap<{ license: string; reason: string }>('licenses.manual.json');
+
   const packages = await new Promise<ModuleInfos>((resolve, reject) => {
     init(
       {
@@ -71,7 +114,7 @@ async function auditNpmProductionDeps(): Promise<
 
   for (const [pkgKey, info] of Object.entries(packages)) {
     const pkgName = pkgKey.replace(/@[^@]+$/, '');
-    const license = Array.isArray(info.licenses)
+    const rawLicense = Array.isArray(info.licenses)
       ? info.licenses.join(' OR ')
       : String(info.licenses ?? 'UNKNOWN');
 
@@ -81,13 +124,14 @@ async function auditNpmProductionDeps(): Promise<
       }
     }
 
-    if (!isAllowedLicense(license)) {
-      violations.push(`Disallowed/unverified license for ${pkgKey}: ${license}`);
+    const check = isAllowedLicense(pkgKey, pkgName, rawLicense, allowLgpl, manualMap);
+    if (!check.ok) {
+      violations.push(`Disallowed/unverified license for ${pkgKey}: ${rawLicense}`);
     }
 
     entries.push({
       name: pkgKey,
-      license,
+      license: check.effectiveLicense,
       repository: info.repository,
     });
   }
@@ -128,7 +172,9 @@ function auditBundledFfmpeg(): { version: string; encoders: string[] } {
   const hasOpenH264 = /\blibopenh264\b/i.test(encOut);
   const hasAac = /\baac\b/i.test(encOut);
   if (!hasOpenH264 || !hasAac) {
-    throw new Error(`Bundled FFmpeg missing required LGPL/BSD encoders: libopenh264=${hasOpenH264}, aac=${hasAac}`);
+    throw new Error(
+      `Bundled FFmpeg missing required LGPL/BSD encoders: libopenh264=${hasOpenH264}, aac=${hasAac}`,
+    );
   }
 
   const firstLine = verOut.split(/\r?\n/)[0] ?? 'ffmpeg';
@@ -155,46 +201,23 @@ async function main(): Promise<void> {
   const ffmpegAudit = auditBundledFfmpeg();
   auditAttributionAndFonts();
 
-  const summary = {
-    generatedAt: new Date().toISOString(),
-    npmProductionPackages: npmDeps,
-    bundledAssetsAndBinaries: [
-      {
-        name: 'Be Vietnam Pro Font',
-        license: 'OFL-1.1',
-        path: 'assets/fonts/be-vietnam-pro/',
-      },
-      {
-        name: 'FFmpeg & FFprobe (Win64 LGPL Shared)',
-        license: 'LGPL-3.0 (external child process, shared DLLs, no GPL/nonfree)',
-        version: ffmpegAudit.version,
-        encoders: ffmpegAudit.encoders,
-      },
-      {
-        name: 'Chromium Headless Shell',
-        license: 'BSD-3-Clause (external child process)',
-        path: 'resources/bin/playwright-browsers/',
-      },
-    ],
-  };
-
   const outTxt = [
     'PROMO VIDEO STUDIO — THIRD PARTY LICENSES',
-    `Generated: ${summary.generatedAt}`,
+    `Generated: ${new Date().toISOString()}`,
     '',
     '== NPM Production Dependencies ==',
     ...npmDeps.map((d) => `- ${d.name}: ${d.license}${d.repository ? ` (${d.repository})` : ''}`),
     '',
-    '== Bundled Fonts & External Binaries ==',
+    '== Bundled Fonts, Models & External Binaries ==',
     '- Be Vietnam Pro: SIL Open Font License 1.1 (assets/fonts/be-vietnam-pro/OFL.txt)',
     `- FFmpeg / FFprobe (${ffmpegAudit.version}): LGPL v2.1+/v3 shared build, no GPL/x264 (resources/bin/ffmpeg/LICENSE.txt)`,
     '- Chromium Headless Shell: BSD-3-Clause (resources/bin/playwright-browsers/)',
+    '- Background Removal Model (onnx-community/BiRefNet-ONNX, downloaded on user consent): MIT',
     '',
   ].join('\n');
 
   writeFileSync(path.resolve(process.cwd(), 'THIRD_PARTY_LICENSES'), outTxt, 'utf8');
 
-  // Verify no unexpected global remotion refs in package.json
   const pkgJson = JSON.parse(readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;

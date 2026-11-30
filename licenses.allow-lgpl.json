@@ -1,0 +1,6 @@
+{
+  "@img/sharp-win32-x64": {
+    "license": "Apache-2.0 AND LGPL-3.0-or-later",
+    "reason": "Prebuilt sharp native N-API addon dynamically links libvips-42.dll / libvips-cpp-8.18.8.dll (LGPL dynamic linking permitted per 02-RULES.md A.2)."
+  }
+}

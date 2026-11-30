@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { AspectRatio, Lang, NodeId } from './schemas/common';
+import { AspectRatio, AssetRef, BrandKit, Lang, NodeId } from './schemas/common';
+import { ProjectInput } from './schemas/input-brief';
 import type { IpcResult } from './errors';
 import { IPC_CHANNELS } from './ipc-channels';
 import type { WorkflowEvent } from './workflow';
@@ -179,6 +180,126 @@ export const AppInfoSchema = z.object({
 });
 export type AppInfo = z.infer<typeof AppInfoSchema>;
 
+export const ExtractedFactSchema = z.object({
+  text: z.string().max(400),
+  source: z.enum(['brief', 'url', 'document']),
+  sourceRef: z.string().optional(),
+});
+export type ExtractedFact = z.infer<typeof ExtractedFactSchema>;
+
+export const PiiFindingSchema = z.object({
+  kind: z.enum(['email', 'phone', 'id_number', 'card']),
+  sample: z.string(),
+  sourceRef: z.string().optional(),
+});
+export type PiiFinding = z.infer<typeof PiiFindingSchema>;
+
+export const IngestedSourceSummarySchema = z.object({
+  inputId: z.string(),
+  kind: z.enum(['brief', 'url', 'document', 'image']),
+  ref: z.string().optional(),
+  title: z.string().optional(),
+  excerpt: z.string(),
+  facts: z.array(ExtractedFactSchema),
+  warnings: z.array(z.string()),
+  piiFindings: z.array(PiiFindingSchema),
+  assets: z.array(AssetRef),
+  detectedColors: z.array(z.string()).optional(),
+  detectedFonts: z.array(z.string()).optional(),
+});
+export type IngestedSourceSummary = z.infer<typeof IngestedSourceSummarySchema>;
+
+export const InputAddBriefSchema = z.object({
+  projectId: z.string().min(1),
+  text: z.string().max(8000),
+});
+export type InputAddBrief = z.infer<typeof InputAddBriefSchema>;
+
+export const InputAddImageSchema = z.object({
+  projectId: z.string().min(1),
+  filePath: z.string().min(1),
+  kind: z.enum(['logo', 'product_image', 'screenshot', 'other']).optional(),
+});
+export type InputAddImage = z.infer<typeof InputAddImageSchema>;
+
+export const InputAddUrlSchema = z.object({
+  projectId: z.string().min(1),
+  url: z.string().min(1),
+  captureScreenshots: z.boolean().optional(),
+});
+export type InputAddUrl = z.infer<typeof InputAddUrlSchema>;
+
+export const InputAddDocSchema = z.object({
+  projectId: z.string().min(1),
+  filePath: z.string().min(1),
+});
+export type InputAddDoc = z.infer<typeof InputAddDocSchema>;
+
+export const InputRemoveBgSchema = z.object({
+  projectId: z.string().min(1),
+  assetId: z.string().min(1),
+  confirmDownload: z.boolean().optional(),
+});
+export type InputRemoveBg = z.infer<typeof InputRemoveBgSchema>;
+
+export const InputRemoveBgResultSchema = z.object({
+  asset: AssetRef.optional(),
+  needsDownloadConfirm: z.boolean().optional(),
+  modelId: z.string().optional(),
+  approxSizeMb: z.number().optional(),
+  warning: z.string().optional(),
+});
+export type InputRemoveBgResult = z.infer<typeof InputRemoveBgResultSchema>;
+
+export const InputExtractBrandKitSchema = z.object({
+  projectId: z.string().min(1),
+  logoAssetId: z.string().optional(),
+  themeBackgroundHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  overrideColors: BrandKit.partial().optional(),
+});
+export type InputExtractBrandKit = z.infer<typeof InputExtractBrandKitSchema>;
+
+export const InputExtractBrandKitResultSchema = z.object({
+  brand: BrandKit,
+  warnings: z.array(z.string()),
+  adjusted: z.boolean(),
+});
+export type InputExtractBrandKitResult = z.infer<typeof InputExtractBrandKitResultSchema>;
+
+export const InputBuildProjectInputSchema = z.object({
+  projectId: z.string().min(1),
+  purpose: ProjectInput.shape.purpose,
+  audience: z.string().max(400).optional(),
+  tone: ProjectInput.shape.tone.optional(),
+  formats: z.array(AspectRatio).min(1).optional(),
+  targetDurationSec: ProjectInput.shape.targetDurationSec.optional(),
+  language: Lang.optional(),
+  brand: BrandKit.optional(),
+  offer: ProjectInput.shape.offer.optional(),
+  stripPii: z.boolean().optional(),
+});
+export type InputBuildProjectInput = z.infer<typeof InputBuildProjectInputSchema>;
+
+export const InputBuildProjectInputResultSchema = z.object({
+  projectInput: ProjectInput,
+  piiFindings: z.array(PiiFindingSchema),
+});
+export type InputBuildProjectInputResult = z.infer<typeof InputBuildProjectInputResultSchema>;
+
+export const PickFilesInputSchema = z.object({
+  title: z.string().optional(),
+  filters: z
+    .array(
+      z.object({
+        name: z.string(),
+        extensions: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  multi: z.boolean().optional(),
+});
+export type PickFilesInput = z.infer<typeof PickFilesInputSchema>;
+
 export interface PromoStudioBridge {
   getAppInfo: () => Promise<IpcResult<AppInfo>>;
   getSettings: () => Promise<IpcResult<AppSettings>>;
@@ -190,8 +311,16 @@ export interface PromoStudioBridge {
   createProject: (input: ProjectCreateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;
   openProject: (projectId: string) => Promise<IpcResult<{ project: ProjectSummary }>>;
   deleteProject: (projectId: string, hard?: boolean) => Promise<IpcResult<{ deleted: boolean }>>;
+  addBrief: (input: InputAddBrief) => Promise<IpcResult<IngestedSourceSummary>>;
+  addImage: (input: InputAddImage) => Promise<IpcResult<IngestedSourceSummary>>;
+  addUrl: (input: InputAddUrl) => Promise<IpcResult<IngestedSourceSummary>>;
+  addDoc: (input: InputAddDoc) => Promise<IpcResult<IngestedSourceSummary>>;
+  removeBg: (input: InputRemoveBg) => Promise<IpcResult<InputRemoveBgResult>>;
+  extractBrandKit: (input: InputExtractBrandKit) => Promise<IpcResult<InputExtractBrandKitResult>>;
+  buildProjectInput: (input: InputBuildProjectInput) => Promise<IpcResult<InputBuildProjectInputResult>>;
   listLicenses: () => Promise<IpcResult<{ text: string; attribution: string }>>;
   pickFolder: (defaultPath?: string) => Promise<IpcResult<{ path: string | null }>>;
+  pickFiles: (opts?: PickFilesInput) => Promise<IpcResult<{ filePaths: string[] }>>;
   openPath: (targetPath: string) => Promise<IpcResult<{ opened: boolean }>>;
   onSystemThemeChanged: (cb: (payload: { isDark: boolean; reducedMotion: boolean }) => void) => () => void;
   onWorkflowEvent: (cb: (event: WorkflowEvent) => void) => () => void;

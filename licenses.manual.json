@@ -1,0 +1,7 @@
+{
+  "duck@0.1.12": {
+    "license": "BSD-2-Clause",
+    "source": "node_modules/duck/LICENSE",
+    "reason": "license-checker reports BSD* (guessed); inspected LICENSE file confirms standard BSD 2-Clause license."
+  }
+}

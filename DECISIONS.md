@@ -38,3 +38,9 @@
 - **Context:** `better-sqlite3@13.2.0` native compilation (`npx electron-rebuild -f -w better-sqlite3`) failed because MSVC / Visual Studio C++ Build Tools are not installed on the build host, and `npx prebuild-install -r electron -t 45.5.0` returned HTTP 404 (no prebuilt binary for Electron ABI 150 / `win32-x64`).
 - **Decision:** Replace `better-sqlite3` with Node.js's built-in synchronous **`node:sqlite` (`DatabaseSync`)**, which is compiled natively into both host Node `24.20.0` (ABI 137) and Electron `45.5.0` embedded Node `24.22.3` (ABI 150) under the MIT / SQLite Public Domain licenses.
 - **Verification:** `PRAGMA journal_mode = WAL`, `PRAGMA busy_timeout = 5000`, `PRAGMA foreign_keys = ON`, `BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK` transactions, and `001_init.sql` migrations run identically in both Vitest and Electron 45.5.0 with zero native build toolchain required.
+
+## D-007: Phase 2 Background-Removal Model (`onnx-community/BiRefNet-ONNX`) & `sharp` Dynamic LGPL
+- **Date:** 2026-12-01 (Phase 2)
+- **Background Removal Model:** Selected `onnx-community/BiRefNet-ONNX` (MIT license, derived from `ZhengPeng7/BiRefNet`, MIT) executed via `@huggingface/transformers` (`Apache-2.0`) and `onnxruntime-node` (`MIT`). Avoids prohibited `imgly/background-removal*` and non-commercial BRIA RMBG models (`02-RULES.md` §A.2). Model weights are downloaded on demand with explicit user confirmation (displaying download size) and cached locally under `%APPDATA%\PromoStudio\models\`.
+- **`sharp` Dynamic LGPL (`licenses.allow-lgpl.json`):** `@img/sharp-win32-x64` (`Apache-2.0 AND LGPL-3.0-or-later`) ships `libvips-42.dll` and `libvips-cpp-8.18.8.dll` as dynamically linked DLLs unpacked outside `app.asar` (`asar.unpack: '**/*.{node,dll}'`), satisfying `02-RULES.md` §A.2 dynamic-linking rule.
+- **PDF Parser (`pdf-parse@2.4.5`):** Uses `pdf-parse` v2 (`PDFParse` class) for text + embedded image extraction (`14-INGESTION.md` §4).

@@ -19,10 +19,17 @@
     "license-check": "tsx scripts/license-check.ts"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "cheerio": "^1.2.0",
+    "mammoth": "^1.13.0",
+    "node-vibrant": "^4.0.4",
+    "pdf-parse": "^2.4.5",
     "pino": "^10.4.0",
     "playwright-core": "^1.65.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "undici": "^8.14.0",
     "zod": "^3.24.2",
     "zod-to-json-schema": "^3.25.2",
     "zustand": "^5.1.0"
