@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, openSync, readSync, closeSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, openSync, readSync, closeSync } from 'node:fs';
 import path from 'node:path';
 import { PlaywrightFfmpegEngine } from '../src/main/render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from '../src/main/render/spikeFixture';
@@ -212,8 +212,8 @@ async function main(): Promise<void> {
   const cancelOut = path.join(outRoot, 'cancelled.mp4');
   const cancelCtrl = new AbortController();
   let cancelStartedAt = 0;
-  let cancelDurationMs = 0;
-  let cancelError = '';
+  let cancelDurationMs: number;
+  let cancelError: string;
 
   setTimeout(() => {
     cancelStartedAt = Date.now();

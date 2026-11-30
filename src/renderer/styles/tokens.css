@@ -1,0 +1,158 @@
+/* Promo Studio — UI tokens. Copy sang src/renderer/styles/tokens.css.
+   Chế độ: [data-theme="light"] | [data-theme="dark"] | [data-theme="system"] (mặc định, theo hệ điều hành).
+   Mọi component CHỈ dùng biến ở đây; không viết cứng màu/khoảng cách. */
+
+:root {
+  /* ---- Không phụ thuộc theme ---- */
+  --font-sans: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 32px;
+  --lh-tight: 1.25; --lh-normal: 1.5;   /* tiếng Việt cần >= 1.25 để không cắt dấu */
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --radius-sm: 6px; --radius-md: 10px; --radius-lg: 16px; --radius-xl: 24px; --radius-pill: 999px;
+
+  --dur-fast: 120ms; --dur-base: 220ms; --dur-slow: 420ms; --dur-flow: 1600ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in-out: cubic-bezier(.4,0,.2,1);
+
+  --focus-ring: 0 0 0 3px var(--c-focus);
+  --z-drawer: 40; --z-modal: 60; --z-toast: 80;
+
+  --sidebar-w: 248px; --topbar-h: 56px;
+}
+
+/* ---- Sáng ---- */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #F6F7FB;
+  --c-surface: #FFFFFF;
+  --c-surface-2: #EEF0F7;
+  --c-border: #DDE1EC;
+  --c-text: #131A2A;
+  --c-text-muted: #556079;
+  --c-primary: #3B5BDB;
+  --c-primary-hover: #2F4AC0;
+  --c-on-primary: #FFFFFF;
+  --c-accent: #F59F00;
+  --c-success: #12805C;
+  --c-success-bg: #E3F6EE;
+  --c-warning: #B25E09;
+  --c-warning-bg: #FFF1DC;
+  --c-danger: #C92A2A;
+  --c-danger-bg: #FDE8E8;
+  --c-info: #1C7ED6;
+  --c-info-bg: #E4F1FC;
+  --c-focus: rgba(59, 91, 219, .45);
+  --c-scrim: rgba(19, 26, 42, .45);
+  --shadow-1: 0 1px 2px rgba(19,26,42,.06), 0 1px 3px rgba(19,26,42,.08);
+  --shadow-2: 0 8px 24px rgba(19,26,42,.12);
+
+  /* Sơ đồ workflow */
+  --wf-node-bg: var(--c-surface);
+  --wf-node-border: var(--c-border);
+  --wf-edge: #B9C0D4;
+  --wf-edge-active: var(--c-primary);
+  --wf-running: var(--c-primary);
+  --wf-waiting: var(--c-accent);
+  --wf-done: var(--c-success);
+  --wf-error: var(--c-danger);
+  --wf-skipped: #9AA3B8;
+}
+
+/* ---- Tối ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #0E1220;
+  --c-surface: #161B2E;
+  --c-surface-2: #1E2540;
+  --c-border: #2C3556;
+  --c-text: #E8ECF8;
+  --c-text-muted: #9AA5C4;
+  --c-primary: #7C93FF;
+  --c-primary-hover: #94A7FF;
+  --c-on-primary: #0E1220;
+  --c-accent: #FFB84D;
+  --c-success: #4FD1A1;
+  --c-success-bg: #12302A;
+  --c-warning: #FFB84D;
+  --c-warning-bg: #3A2B10;
+  --c-danger: #FF8A8A;
+  --c-danger-bg: #3B1C22;
+  --c-info: #6CB6FF;
+  --c-info-bg: #14283F;
+  --c-focus: rgba(124, 147, 255, .55);
+  --c-scrim: rgba(0, 0, 0, .6);
+  --shadow-1: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-2: 0 10px 28px rgba(0,0,0,.5);
+
+  --wf-edge: #3A4570;
+  --wf-skipped: #6B7699;
+}
+
+/* ---- Theo hệ thống ---- */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --c-bg: #0E1220; --c-surface: #161B2E; --c-surface-2: #1E2540; --c-border: #2C3556;
+    --c-text: #E8ECF8; --c-text-muted: #9AA5C4;
+    --c-primary: #7C93FF; --c-primary-hover: #94A7FF; --c-on-primary: #0E1220; --c-accent: #FFB84D;
+    --c-success: #4FD1A1; --c-success-bg: #12302A; --c-warning: #FFB84D; --c-warning-bg: #3A2B10;
+    --c-danger: #FF8A8A; --c-danger-bg: #3B1C22; --c-info: #6CB6FF; --c-info-bg: #14283F;
+    --c-focus: rgba(124,147,255,.55); --c-scrim: rgba(0,0,0,.6);
+    --shadow-1: 0 1px 2px rgba(0,0,0,.4); --shadow-2: 0 10px 28px rgba(0,0,0,.5);
+    --wf-edge: #3A4570; --wf-skipped: #6B7699;
+  }
+}
+
+/* ---- Giảm chuyển động ---- */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-flow: 0ms; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---- Base ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--c-bg); color: var(--c-text);
+  font-family: var(--font-sans); font-size: var(--fs-md); line-height: var(--lh-normal);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { line-height: var(--lh-tight); margin: 0 0 var(--space-3); font-weight: var(--fw-bold); }
+h1 { font-size: var(--fs-3xl); } h2 { font-size: var(--fs-2xl); } h3 { font-size: var(--fs-xl); }
+p { margin: 0 0 var(--space-3); }
+a { color: var(--c-primary); }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-sm); }
+.muted { color: var(--c-text-muted); }
+
+/* ---- Component nền ---- */
+.card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: var(--space-5); }
+.btn {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text);
+  font: inherit; font-weight: var(--fw-semibold); cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.btn:hover { background: var(--c-surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.btn--primary { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+.btn--primary:hover { background: var(--c-primary-hover); }
+.btn--danger { color: var(--c-danger); }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: var(--fw-semibold); background: var(--c-surface-2); color: var(--c-text-muted); }
+.badge--success { background: var(--c-success-bg); color: var(--c-success); }
+.badge--warning { background: var(--c-warning-bg); color: var(--c-warning); }
+.badge--danger  { background: var(--c-danger-bg);  color: var(--c-danger); }
+.badge--info    { background: var(--c-info-bg);    color: var(--c-info); }
+.input, .select, .textarea {
+  width: 100%; min-height: 40px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  border: 1px solid var(--c-border); background: var(--c-surface); color: var(--c-text); font: inherit;
+}
+.textarea { min-height: 96px; resize: vertical; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--c-primary); box-shadow: var(--focus-ring); }
+.input[aria-invalid="true"] { border-color: var(--c-danger); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

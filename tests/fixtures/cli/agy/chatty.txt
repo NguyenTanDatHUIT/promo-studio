@@ -1,0 +1,3 @@
+Here is the requested JSON object (note the {braces} in prose):
+{"ok":true,"title":"Smart Water Bottle","score":9}
+Hope this helps!
