@@ -116,4 +116,33 @@ export class EventsRepo {
       .get(projectId, node) as { cnt: number };
     return Number(row.cnt);
   }
+
+  listNodeRuns(projectId: string): NodeRunRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, project_id, node, attempt, state, started_at, ended_at, error_code
+         FROM node_runs WHERE project_id = ? ORDER BY rowid ASC`,
+      )
+      .all(projectId) as Array<{
+      id: string;
+      project_id: string;
+      node: NodeId;
+      attempt: number;
+      state: NodeState;
+      started_at: number | null;
+      ended_at: number | null;
+      error_code: string | null;
+    }>;
+
+    return rows.map((r) => ({
+      id: r.id,
+      projectId: r.project_id,
+      node: r.node,
+      attempt: r.attempt,
+      state: r.state,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      errorCode: r.error_code,
+    }));
+  }
 }

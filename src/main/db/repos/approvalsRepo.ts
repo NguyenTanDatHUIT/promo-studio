@@ -82,4 +82,11 @@ export class ApprovalsRepo {
       .get(projectId, gate, version) as unknown as ApprovalRow | undefined;
     return row ? rowToApproval(row) : null;
   }
+
+  listForProject(projectId: string): Approval[] {
+    const rows = this.db
+      .prepare('SELECT * FROM approvals WHERE project_id = ? ORDER BY at ASC, rowid ASC')
+      .all(projectId) as unknown as ApprovalRow[];
+    return rows.map(rowToApproval);
+  }
 }

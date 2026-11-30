@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, dialog, ipcMain, shell, systemPreferences, type BrowserWindow } from 'electron';
@@ -16,8 +17,10 @@ import type { SettingsRepo } from '../db/repos/settingsRepo';
 import { detectClis, LlmCliError, testCliConnection } from '../llm';
 import { runEnvironmentCheck } from '../util/envCheck';
 import type { AppLogLevel } from '../util/log';
+import { hydrateProjectOpen } from './phase5Handlers';
 
 export interface Phase1IpcDeps {
+  db?: DatabaseSync;
   settingsRepo: SettingsRepo;
   projectsRepo: ProjectsRepo;
   logger: Logger;
@@ -222,7 +225,17 @@ export function createPhase1Handlers(deps: Phase1IpcDeps): Record<string, (rawPa
         if (!project) {
           throw new AppError('INPUT_EMPTY', { projectId: input.projectId });
         }
-        return { project };
+        if (deps.db) {
+          return hydrateProjectOpen(deps.db, project);
+        }
+        return {
+          project,
+          events: [],
+          nodeRuns: [],
+          approvals: [],
+          renders: [],
+          artifacts: [],
+        };
       },
     ),
 

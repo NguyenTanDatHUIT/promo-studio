@@ -19,6 +19,14 @@ const bridge: PromoStudioBridge = {
   createProject: (input) => ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CREATE, input),
   openProject: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.PROJECT_OPEN, { projectId }),
   deleteProject: (projectId, hard) => ipcRenderer.invoke(IPC_CHANNELS.PROJECT_DELETE, { projectId, hard }),
+  duplicateProject: (projectId, newName) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_DUPLICATE, { projectId, newName }),
+  exportProject: (projectId, opts) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PROJECT_EXPORT, { projectId, ...opts }),
+  listRenders: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_LIST, { projectId }),
+  openRenderFolder: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_OPEN_FOLDER, { projectId }),
+  listArtifacts: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.ARTIFACTS_LIST, { projectId }),
+  simulateWorkflowE2e: (input) => ipcRenderer.invoke(IPC_CHANNELS.E2E_SIMULATE_WORKFLOW, input),
   addBrief: (input) => ipcRenderer.invoke(IPC_CHANNELS.INPUT_ADD_BRIEF, input),
   addImage: (input) => ipcRenderer.invoke(IPC_CHANNELS.INPUT_ADD_IMAGE, input),
   addUrl: (input) => ipcRenderer.invoke(IPC_CHANNELS.INPUT_ADD_URL, input),

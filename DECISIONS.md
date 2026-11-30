@@ -44,3 +44,8 @@
 - **Background Removal Model:** Selected `onnx-community/BiRefNet-ONNX` (MIT license, derived from `ZhengPeng7/BiRefNet`, MIT) executed via `@huggingface/transformers` (`Apache-2.0`) and `onnxruntime-node` (`MIT`). Avoids prohibited `imgly/background-removal*` and non-commercial BRIA RMBG models (`02-RULES.md` §A.2). Model weights are downloaded on demand with explicit user confirmation (displaying download size) and cached locally under `%APPDATA%\PromoStudio\models\`.
 - **`sharp` Dynamic LGPL (`licenses.allow-lgpl.json`):** `@img/sharp-win32-x64` (`Apache-2.0 AND LGPL-3.0-or-later`) ships `libvips-42.dll` and `libvips-cpp-8.18.8.dll` as dynamically linked DLLs unpacked outside `app.asar` (`asar.unpack: '**/*.{node,dll}'`), satisfying `02-RULES.md` §A.2 dynamic-linking rule.
 - **PDF Parser (`pdf-parse@2.4.5`):** Uses `pdf-parse` v2 (`PDFParse` class) for text + embedded image extraction (`14-INGESTION.md` §4).
+
+## D-008: Phase 5 E2E & Accessibility Tooling (`@playwright/test`, `axe-core`)
+- **Date:** 2026-12-01 (Phase 5)
+- **Decision:** Install `@playwright/test` (`Apache-2.0`) and `axe-core` / `@axe-core/playwright` (`MPL-2.0`) strictly in `devDependencies` for Electron E2E and WCAG automated accessibility verification (`18-TESTING.md` §7). Neither package is bundled or shipped in production `app.asar`.
+- **Workflow E2E Test Hook:** A dedicated `e2e:simulateWorkflow` IPC handler emits/persists deterministic `WorkflowEvent` sequences and `node_runs` state, strictly guarded by `process.env.PROMO_STUDIO_E2E === '1'` so production builds reject any simulation call.

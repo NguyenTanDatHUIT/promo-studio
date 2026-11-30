@@ -489,6 +489,96 @@ export interface PersistedWorkflowEvent {
   at: number;
 }
 
+// Phase 5: Workflow Hydration, Library Actions, Render Results & E2E Hook
+export const ProjectDuplicateInputSchema = z.object({
+  projectId: z.string().min(1),
+  newName: z.string().trim().min(1).max(120).optional(),
+});
+
+export const ProjectExportInputSchema = z.object({
+  projectId: z.string().min(1),
+  includeVideos: z.boolean().optional(),
+  outPath: z.string().optional(),
+});
+
+export const RenderListInputSchema = z.object({
+  projectId: z.string().min(1),
+});
+
+export const RenderOpenFolderInputSchema = z.object({
+  projectId: z.string().min(1),
+});
+
+export const ArtifactsListInputSchema = z.object({
+  projectId: z.string().min(1),
+});
+
+export const E2eSimulateWorkflowInputSchema = z.object({
+  projectId: z.string().min(1),
+  events: z.array(z.unknown()).default([]),
+  projectStatus: ProjectStatus.optional(),
+  currentNode: NodeId.nullable().optional(),
+  resetExisting: z.boolean().optional(),
+  nodeRuns: z
+    .array(
+      z.object({
+        node: NodeId,
+        attempt: z.number().int().min(1),
+        state: z.enum(['idle', 'running', 'waiting', 'done', 'error', 'skipped']),
+        errorCode: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
+export type E2eSimulateWorkflowInput = z.input<typeof E2eSimulateWorkflowInputSchema>;
+
+export interface NodeRunSummary {
+  id: string;
+  projectId: string;
+  node: NodeId;
+  attempt: number;
+  state: 'idle' | 'running' | 'waiting' | 'done' | 'error' | 'skipped';
+  startedAt: number | null;
+  endedAt: number | null;
+  errorCode: string | null;
+}
+
+export interface ArtifactSummary {
+  id: string;
+  projectId: string;
+  kind: 'project_input' | 'brief' | 'script' | 'storyboard' | 'review';
+  version: number;
+  status: string | null;
+  inputHash: string;
+  producedBy: string | null;
+  createdAt: number;
+  summary?: string;
+}
+
+export interface RenderRecordSummary {
+  id: string;
+  projectId: string;
+  format: AspectRatio;
+  scriptVersion: number;
+  storyboardVersion: number;
+  relPath: string;
+  filePath: string;
+  durationMs: number | null;
+  sizeBytes: number | null;
+  engine: string;
+  qaReportJson: string | null;
+  createdAt: number;
+}
+
+export interface ProjectOpenResult {
+  project: ProjectSummary;
+  events: PersistedWorkflowEvent[];
+  nodeRuns: NodeRunSummary[];
+  approvals: Approval[];
+  renders: RenderRecordSummary[];
+  artifacts: ArtifactSummary[];
+}
+
 export interface PromoStudioBridge {
   getAppInfo: () => Promise<IpcResult<AppInfo>>;
   getSettings: () => Promise<IpcResult<AppSettings>>;
@@ -501,8 +591,19 @@ export interface PromoStudioBridge {
   checkEnv: () => Promise<IpcResult<EnvCheckReport>>;
   listProjects: (opts?: { includeDeleted?: boolean }) => Promise<IpcResult<{ projects: ProjectSummary[] }>>;
   createProject: (input: ProjectCreateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;
-  openProject: (projectId: string) => Promise<IpcResult<{ project: ProjectSummary }>>;
+  openProject: (projectId: string) => Promise<IpcResult<ProjectOpenResult>>;
   deleteProject: (projectId: string, hard?: boolean) => Promise<IpcResult<{ deleted: boolean }>>;
+  duplicateProject: (projectId: string, newName?: string) => Promise<IpcResult<{ project: ProjectSummary }>>;
+  exportProject: (
+    projectId: string,
+    opts?: { includeVideos?: boolean; outPath?: string },
+  ) => Promise<IpcResult<{ zipPath: string; sizeBytes: number }>>;
+  listRenders: (projectId: string) => Promise<IpcResult<{ renders: RenderRecordSummary[] }>>;
+  openRenderFolder: (projectId: string) => Promise<IpcResult<{ opened: boolean; folder: string }>>;
+  listArtifacts: (projectId: string) => Promise<IpcResult<{ artifacts: ArtifactSummary[] }>>;
+  simulateWorkflowE2e: (
+    input: E2eSimulateWorkflowInput,
+  ) => Promise<IpcResult<{ emitted: number }>>;
   addBrief: (input: InputAddBrief) => Promise<IpcResult<IngestedSourceSummary>>;
   addImage: (input: InputAddImage) => Promise<IpcResult<IngestedSourceSummary>>;
   addUrl: (input: InputAddUrl) => Promise<IpcResult<IngestedSourceSummary>>;

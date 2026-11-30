@@ -175,4 +175,11 @@ export class ArtifactsRepo {
     }
     return null;
   }
+
+  listAllForProject(projectId: string): Array<StoredArtifact<unknown>> {
+    const rows = this.db
+      .prepare('SELECT * FROM artifacts WHERE project_id = ? ORDER BY created_at ASC, rowid ASC')
+      .all(projectId) as unknown as ArtifactRow[];
+    return rows.map((row) => rowToArtifact<unknown>(row));
+  }
 }

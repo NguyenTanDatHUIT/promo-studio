@@ -9,6 +9,7 @@ import { SettingsRepo } from './db/repos/settingsRepo';
 import { registerPhase1Ipc } from './ipc/phase1Handlers';
 import { registerPhase2Ipc } from './ipc/phase2Handlers';
 import { registerPhase4Ipc } from './ipc/phase4Handlers';
+import { registerPhase5Ipc } from './ipc/phase5Handlers';
 import { PipelineOrchestrator } from './pipeline/orchestrator';
 import { PlaywrightFfmpegEngine } from './render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from './render/spikeFixture';
@@ -164,6 +165,7 @@ void app.whenReady().then(async () => {
   const ingestRepo = new IngestRepo(db);
 
   registerPhase1Ipc({
+    db,
     settingsRepo,
     projectsRepo,
     logger,
@@ -192,6 +194,12 @@ void app.whenReady().then(async () => {
     db,
     orchestrator,
     secretStore,
+    logger,
+    getWindow: () => mainWindow,
+  });
+
+  registerPhase5Ipc({
+    db,
     logger,
     getWindow: () => mainWindow,
   });

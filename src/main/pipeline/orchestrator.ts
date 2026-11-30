@@ -24,6 +24,7 @@ import { ApprovalsRepo } from '../db/repos/approvalsRepo';
 import { ArtifactsRepo } from '../db/repos/artifactsRepo';
 import { EventsRepo } from '../db/repos/eventsRepo';
 import { ProjectsRepo } from '../db/repos/projectsRepo';
+import { RendersRepo } from '../db/repos/rendersRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
 import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
 import { mixAudioTracks, TtsService } from '../media';
@@ -873,9 +874,11 @@ export class PipelineOrchestrator {
 
     const rendersDir = path.join(projectFolder, 'renders');
     mkdirSync(rendersDir, { recursive: true });
+    const rendersRepo = new RendersRepo(this.db);
     for (const composed of composedList) {
       const fmtSlug = composed.format.replace(':', 'x');
-      const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v1.mp4`);
+      const renderIdx = rendersRepo.nextRenderIndex(projectId, composed.format);
+      const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v${renderIdx}.mp4`);
       const res = await engine.render(
         composed,
         {
@@ -895,6 +898,16 @@ export class PipelineOrchestrator {
         },
         signal,
       );
+      rendersRepo.save({
+        projectId,
+        format: composed.format,
+        scriptVersion: scriptArt.version,
+        storyboardVersion: sbArt.version,
+        relPath: path.relative(projectFolder, res.path),
+        durationMs: res.durationMs,
+        sizeBytes: res.sizeBytes,
+        engine: engine.id,
+      });
       this.emit(projectId, {
         type: 'artifact',
         projectId,

@@ -20,6 +20,7 @@
     "verify:render": "tsx scripts/verify-render.ts",
     "verify:gallery": "tsx scripts/verify-gallery.ts",
     "verify:agents": "tsx scripts/verify-agents.ts",
+    "e2e": "playwright test",
     "license-check": "tsx scripts/license-check.ts"
   },
   "dependencies": {
@@ -40,16 +41,19 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electron-forge/cli": "^8.0.1",
     "@electron-forge/maker-squirrel": "^8.0.1",
     "@electron-forge/maker-zip": "^8.0.1",
     "@electron-forge/plugin-vite": "^8.0.1",
     "@electron/rebuild": "^4.2.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.15.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
+    "axe-core": "^4.14.1",
     "electron": "^45.5.0",
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
