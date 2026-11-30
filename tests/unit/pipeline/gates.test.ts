@@ -1,7 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AppError } from '@shared/errors';
 import { SCHEMA_VERSION, type ProjectInput, type Script, type Storyboard } from '@shared/schemas';
 import { openAppDatabase } from '../../../src/main/db/client';
 import { ApprovalsRepo } from '../../../src/main/db/repos/approvalsRepo';
@@ -348,7 +347,10 @@ describe('Phase 4 Approval Gates (18-TESTING.md §4 — all 9 checks)', () => {
 
       const resApproveUnres = await h.handlers.scriptApprove({ projectId: h.project.id, version: 1 });
       expect(resApproveUnres.ok).toBe(false);
-      if (!resApproveUnres.ok) expect(resApproveUnres.code).toBe('PRON_UNRESOLVED');
+      if (!resApproveUnres.ok) {
+        expect(resApproveUnres.code).toBe('PRON_UNRESOLVED');
+        expect(String(resApproveUnres.params?.terms)).toContain('Aquafreshpro');
+      }
 
       // Voice preview is STILL allowed on unapproved draft!
       const preview = await h.handlers.voicePreview({
@@ -371,7 +373,70 @@ describe('Phase 4 Approval Gates (18-TESTING.md §4 — all 9 checks)', () => {
       });
       const resBlocker = await h.handlers.scriptApprove({ projectId: h.project.id, version: 2 });
       expect(resBlocker.ok).toBe(false);
-      expect(new AppError('FACT_NOT_IN_INPUT' as never).code).toBeDefined();
+      if (!resBlocker.ok) {
+        expect(resBlocker.code).toBe('FACT_NOT_IN_INPUT');
+      }
+
+      // Storyboard approve with blocker supplies params.scene cleanly for SLOT_OVERFLOW i18n
+      const validScript = h.makeValidScript(3, 'reviewed');
+      h.artifactsRepo.saveNext({
+        projectId: h.project.id,
+        kind: 'script',
+        data: validScript,
+        status: 'reviewed',
+        inputHash: 's-ok3',
+      });
+      const okApp = await h.handlers.scriptApprove({ projectId: h.project.id, version: 3 });
+      expect(okApp.ok).toBe(true);
+
+      const badSb = h.makeValidStoryboard(3);
+      // Force FACT_NOT_IN_INPUT blocker on StatCounter when facts empty -> let's use scene sc3 without offer
+      badSb.scenes[2] = {
+        id: 'sc3',
+        sceneType: 'PricingOffer',
+        lineIds: ['s3'],
+        props: { price: '3.990.000đ' },
+        assetIds: [],
+        transitionIn: 'zoom',
+      };
+      // Clear offer on project_input so PricingOffer triggers blocker on sceneId 'sc3'
+      new IngestRepo(h.db).saveProjectInputArtifact({
+        artifactId: 'pi-no-offer',
+        projectId: h.project.id,
+        projectInput: {
+          schemaVersion: SCHEMA_VERSION,
+          projectId: h.project.id,
+          title: 'Test',
+          language: 'vi',
+          formats: ['9:16'],
+          targetDurationSec: 15,
+          purpose: 'product_intro',
+          userBrief: 'Test',
+          facts: [],
+          offer: {},
+          tone: 'friendly',
+          brand: { primary: '#2563EB' },
+          assets: [],
+          warnings: [],
+        },
+        inputHash: 'pi-no',
+      });
+      h.artifactsRepo.saveNext({
+        projectId: h.project.id,
+        kind: 'storyboard',
+        data: badSb,
+        status: 'draft',
+        inputHash: 'sb-blk',
+      });
+      const sbBlockerRes = await h.handlers.storyboardApprove({
+        projectId: h.project.id,
+        version: 1,
+      });
+      expect(sbBlockerRes.ok).toBe(false);
+      if (!sbBlockerRes.ok) {
+        expect(sbBlockerRes.code).toBe('SLOT_OVERFLOW');
+        expect(sbBlockerRes.params?.scene).toBe('sc3');
+      }
     } finally {
       h.db.close();
       rmSync(h.root, { recursive: true, force: true });

@@ -555,8 +555,12 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
         if (inputArt) {
           const issues = evaluateStoryboardGuard(sbArt.data, script, inputArt.data);
-          if (issues.some((i) => i.severity === 'blocker')) {
-            throw new AppError('SLOT_OVERFLOW', { reason: issues[0]!.message });
+          const blocker = issues.find((i) => i.severity === 'blocker');
+          if (blocker) {
+            throw new AppError('SLOT_OVERFLOW', {
+              scene: blocker.sceneId ?? 'storyboard',
+              reason: blocker.message,
+            });
           }
         }
 

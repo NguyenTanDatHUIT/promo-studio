@@ -480,6 +480,7 @@
   "error.imageBgRemoveFailed": "Could not remove the image background. The original image will be used.",
   "error.modelDownloadFailed": "Could not download the required data. Check your internet connection and try again.",
   "error.pronUnresolved": "Some terms need pronunciation first: {terms}. Set them before approving.",
+  "error.factNotInInput": "The script contains facts or numbers not found in your project inputs. Please revise before approving.",
   "error.ttsProviderFailed": "Could not generate the voice-over. Try again or switch voice sources.",
   "error.ttsKeyInvalid": "The voice access key is invalid. Please update it in Settings.",
   "error.alignFailed": "Could not align words to the voice. Captions will use simpler timing.",

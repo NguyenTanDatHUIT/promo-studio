@@ -480,6 +480,7 @@
   "error.imageBgRemoveFailed": "Không tách được nền ảnh. Ảnh gốc sẽ được dùng.",
   "error.modelDownloadFailed": "Không tải được dữ liệu cần thiết. Hãy kiểm tra mạng và thử lại.",
   "error.pronUnresolved": "Còn từ chưa có cách đọc: {terms}. Hãy đặt cách đọc rồi duyệt.",
+  "error.factNotInInput": "Lời thoại chứa thông tin hoặc số liệu chưa có trong dữ kiện. Hãy sửa rồi duyệt.",
   "error.ttsProviderFailed": "Không tạo được giọng đọc. Hãy thử lại hoặc đổi nguồn giọng.",
   "error.ttsKeyInvalid": "Khóa giọng đọc không hợp lệ. Hãy nhập lại trong Cài đặt.",
   "error.alignFailed": "Không khớp được chữ với giọng. Phụ đề sẽ chạy theo cách đơn giản hơn.",

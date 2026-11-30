@@ -72,17 +72,16 @@ export function assertCanApproveScript(params: {
     params.review?.issues.some((i) => i.severity === 'blocker') ?? false;
 
   if (hasBlockerInGuard || hasBlockerInReview) {
-    throw new AppError('FACT_NOT_IN_INPUT' as never, {
+    throw new AppError('FACT_NOT_IN_INPUT', {
       reason: 'Script still has blocker issues and cannot be approved',
     });
   }
 
-  const unresolvedCount =
-    guard?.unresolvedTerms.length ?? params.review?.unresolvedTerms.length ?? 0;
-  if (unresolvedCount > 0) {
-    const firstTerm =
-      guard?.unresolvedTerms[0]?.term ?? params.review?.unresolvedTerms[0]?.term ?? '';
-    throw new AppError('PRON_UNRESOLVED', { term: firstTerm });
+  const unresolvedTermsList =
+    guard?.unresolvedTerms ?? params.review?.unresolvedTerms ?? [];
+  if (unresolvedTermsList.length > 0) {
+    const terms = Array.from(new Set(unresolvedTermsList.map((u) => u.term))).join(', ');
+    throw new AppError('PRON_UNRESOLVED', { terms });
   }
 
   return {
