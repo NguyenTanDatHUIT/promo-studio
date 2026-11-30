@@ -1,0 +1,81 @@
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+
+function isPackagedElectron(): boolean {
+  // Works in both Electron main process and ELECTRON_RUN_AS_NODE child processes.
+  return Boolean(
+    process.resourcesPath &&
+      !process.resourcesPath.includes(`${path.sep}node_modules${path.sep}electron${path.sep}`) &&
+      existsSync(path.join(process.resourcesPath, 'ffmpeg')),
+  );
+}
+
+export function getResourcesRoot(): string {
+  if (isPackagedElectron()) {
+    return process.resourcesPath;
+  }
+  return path.resolve(process.cwd(), 'resources', 'bin');
+}
+
+export function getFfmpegPath(): string {
+  const base = isPackagedElectron()
+    ? path.join(process.resourcesPath, 'ffmpeg')
+    : path.resolve(process.cwd(), 'resources', 'bin', 'ffmpeg');
+  return path.join(base, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+}
+
+export function getFfprobePath(): string {
+  const base = isPackagedElectron()
+    ? path.join(process.resourcesPath, 'ffmpeg')
+    : path.resolve(process.cwd(), 'resources', 'bin', 'ffmpeg');
+  return path.join(base, process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe');
+}
+
+export function getFontsDir(): string {
+  if (isPackagedElectron()) {
+    return path.join(process.resourcesPath, 'fonts');
+  }
+  return path.resolve(process.cwd(), 'assets', 'fonts');
+}
+
+export function getChromiumHeadlessPath(): string {
+  const browsersDir = isPackagedElectron()
+    ? path.join(process.resourcesPath, 'playwright-browsers')
+    : path.resolve(process.cwd(), 'resources', 'bin', 'playwright-browsers');
+
+  if (!existsSync(browsersDir)) {
+    throw new Error(`Bundled playwright-browsers directory not found at: ${browsersDir}`);
+  }
+
+  const entries = readdirSync(browsersDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith('chromium_headless_shell')) continue;
+    const candidateWin64 = path.join(
+      browsersDir,
+      entry.name,
+      'chrome-headless-shell-win64',
+      'chrome-headless-shell.exe',
+    );
+    if (existsSync(candidateWin64)) return candidateWin64;
+
+    const candidateLinux = path.join(
+      browsersDir,
+      entry.name,
+      'chrome-headless-shell-linux64',
+      'chrome-headless-shell',
+    );
+    if (existsSync(candidateLinux)) return candidateLinux;
+  }
+
+  throw new Error(`Bundled chrome-headless-shell executable not found in: ${browsersDir}`);
+}
+
+export function getRenderWorkerPath(currentDir: string): string {
+  const builtWorker = path.join(currentDir, 'render-worker.js');
+  if (existsSync(builtWorker)) return builtWorker;
+
+  const viteBuiltWorker = path.resolve(process.cwd(), '.vite', 'build', 'render-worker.js');
+  if (existsSync(viteBuiltWorker)) return viteBuiltWorker;
+
+  return path.resolve(process.cwd(), 'src', 'main', 'render', 'renderWorker.ts');
+}
