@@ -57,6 +57,7 @@ export function hydrateWorkflowState(
 ): HydratedWorkflow {
   const nodes = {} as Record<NodeId, NodeVisualState>;
   const nodeRunsByNode = {} as Record<NodeId, NodeRunSummary[]>;
+  const latestRunByNode: Partial<Record<NodeId, NodeRunSummary>> = {};
 
   for (const meta of WORKFLOW_NODES) {
     nodes[meta.id] = {
@@ -70,6 +71,10 @@ export function hydrateWorkflowState(
   if (snapshot) {
     for (const run of snapshot.nodeRuns) {
       nodeRunsByNode[run.node].push(run);
+      const prevLatest = latestRunByNode[run.node];
+      if (!prevLatest || run.attempt >= prevLatest.attempt) {
+        latestRunByNode[run.node] = run;
+      }
       const curr = nodes[run.node];
       if (run.attempt >= curr.attempts) {
         curr.state = run.state;
@@ -81,24 +86,22 @@ export function hydrateWorkflowState(
     }
   }
 
-  const allEvents: WorkflowEvent[] = [
-    ...(snapshot?.events.map((e) => e.event) ?? []),
-    ...liveEvents,
-  ];
-
   const logs: WorkflowLogEntry[] = [];
   const eventArtifacts: WorkflowArtifactEntry[] = [];
   const activeLoopMap = new Map<string, ActiveLoopEdge>();
   let waitingNode: 'script_approval' | 'storyboard_approval' | null = null;
   let startedAt: number | null = null;
 
-  for (const ev of allEvents) {
+  const applyEvent = (ev: WorkflowEvent) => {
     if (ev.type === 'node') {
       const curr = nodes[ev.node];
       if (ev.state === 'running' && curr.state !== 'running') {
         curr.attempts = Math.max(1, curr.attempts + (curr.attempts === 0 ? 1 : 0));
       }
       curr.state = ev.state;
+      if (ev.state !== 'error') {
+        curr.errorCode = null;
+      }
       if (ev.message !== undefined) curr.message = ev.message;
       if (ev.progress !== undefined) curr.progress = ev.progress;
       if (startedAt === null || ev.at < startedAt) startedAt = ev.at;
@@ -132,6 +135,31 @@ export function hydrateWorkflowState(
         }
       }
     }
+  };
+
+  for (const item of snapshot?.events ?? []) {
+    applyEvent(item.event);
+  }
+
+  // Reconcile crash recovery (recoverInterruptedRuns marks node_runs 'error'/'INTERRUPTED'
+  // without appending a new event row to the historical events table).
+  for (const meta of WORKFLOW_NODES) {
+    const latestRun = latestRunByNode[meta.id];
+    const curr = nodes[meta.id];
+    if (
+      latestRun &&
+      latestRun.state === 'error' &&
+      latestRun.errorCode === 'INTERRUPTED' &&
+      curr.state === 'running'
+    ) {
+      curr.state = 'error';
+      curr.errorCode = 'INTERRUPTED';
+      curr.endedAt = latestRun.endedAt;
+    }
+  }
+
+  for (const ev of liveEvents) {
+    applyEvent(ev);
   }
 
   if (!reviewStoryboard && nodes.storyboard_approval.state === 'idle') {
