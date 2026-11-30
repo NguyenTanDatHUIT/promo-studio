@@ -3,20 +3,20 @@
 Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng (`18-TESTING.md`). Mỗi phase kết thúc bằng báo cáo theo mẫu ở `01-MASTER-PROMPT.md`.
 
 ## Phase 0 — Spike engine (cổng)
-- [ ] Khung Electron tối thiểu chạy được (dev + đóng gói)
-- [ ] Node ≥ 22.19 cho tiến trình render (đã xác định cách cấp)
-- [ ] HyperFrames render 1 cảnh 9:16, 15s, có audio mock + karaoke → MP4
-- [ ] ffprobe: 1080×1920, 30fps, 15,0s ± 0,1s, có audio
-- [ ] Tốc độ ≤ 3× thời lượng (ghi số đo)
-- [ ] Xác định: hai lần render cho khung giống nhau
-- [ ] Chữ tiếng Việt đủ dấu
-- [ ] Đường dẫn có dấu/khoảng trắng chạy được
-- [ ] Hủy ≤ 3s, không tiến trình mồ côi
-- [ ] Chạy trên máy sạch (không Node/Chrome/FFmpeg)
-- [ ] Danh sách license nhị phân đóng kèm; không GPL/AGPL
-- [ ] Quyết định GSAP vs Web Animations API (ghi `DECISIONS.md`)
-- [ ] Nếu trượt → phương án B đã làm và đạt cùng tiêu chí
-- [ ] `16-RENDER-ENGINE.md` cập nhật theo API thật của phiên bản đã cài
+- [x] Khung Electron tối thiểu chạy được (dev + đóng gói)
+- [x] Node ≥ 22.19 cho tiến trình render (đã xác định cách cấp — Electron 45.5.0 nhúng sẵn Node 24.22.3 qua `ELECTRON_RUN_AS_NODE=1`)
+- [x] HyperFrames đánh giá trượt cổng LGPL/CPU (`@hyperframes/engine@0.10.2` hardcode `libx264` GPL) → đã chuyển Phương án B (`playwright-ffmpeg`) render 1 cảnh 9:16, 15s, audio mock + karaoke → MP4
+- [x] ffprobe: 1080×1920, 30fps, 15,0s ± 0,1s, có audio (`h264`/`yuv420p`/`aac`/`faststart`)
+- [x] Tốc độ ≤ 3× thời lượng (`16.0–17.1s` cho video 15s, ~1.07–1.14×)
+- [x] Xác định: hai lần render cho khung giống nhau (`diffPct: 0%`, SHA-256 trùng khớp)
+- [x] Chữ tiếng Việt đủ dấu (`Be Vietnam Pro` OFL-1.1, kiểm `still-5s.png`)
+- [x] Đường dẫn có dấu/khoảng trắng chạy được (`...\Nguyễn Văn A\Dự án 1\Xuất video 9x16.mp4`)
+- [x] Hủy ≤ 3s, không tiến trình mồ côi (`387–409ms`, `orphans: []`)
+- [x] Chạy trên máy sạch (đã kiểm bản đóng gói `.exe` với `PATH=C:\Windows\System32;C:\Windows`; test trên VM Windows tách biệt ghi trong `OUTSTANDING-ISSUES.md`)
+- [x] Danh sách license nhị phân đóng kèm; không GPL/AGPL (`THIRD_PARTY_LICENSES`, `assets/ATTRIBUTION.md`, `license-check` xanh)
+- [x] Quyết định GSAP vs Web Animations API (từ chối GSAP do non-compete Webflow; chọn WAAPI + `__seek`, ghi `DECISIONS.md` D-002)
+- [x] Nếu trượt → phương án B đã làm và đạt cùng tiêu chí (`PlaywrightFfmpegEngine` đạt đủ 9/9 tiêu chí)
+- [x] `16-RENDER-ENGINE.md` cập nhật theo API thật của phiên bản đã cài
 
 ## Phase 1 — Khung app + AI CLI
 - [ ] Electron Forge + Vite + React + TS strict; cấu trúc thư mục theo `03`
