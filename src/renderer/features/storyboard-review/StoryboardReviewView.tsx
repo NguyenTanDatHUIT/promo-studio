@@ -316,15 +316,34 @@ export function StoryboardReviewView() {
                   </Button>
                 </div>
 
-                <Button
-                  variant="primary"
-                  disabled={!canApprove}
-                  loading={busyAction === 'approve'}
-                  onClick={() => void handleApprove()}
-                >
-                  <Icon name="check" size={16} />
-                  <span>{t('review.scenes.approve')}</span>
-                </Button>
+                <div className="row-wrap">
+                  {approval?.decision === 'approved' && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        void (async () => {
+                          const res = await ipc.resumePipeline(activeProjectId);
+                          if (!res.ok) {
+                            setError(extractFailure(res));
+                            return;
+                          }
+                          await refreshProjects();
+                        })();
+                      }}
+                    >
+                      {t('library.action.resumePipeline')}
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    disabled={!canApprove}
+                    loading={busyAction === 'approve'}
+                    onClick={() => void handleApprove()}
+                  >
+                    <Icon name="check" size={16} />
+                    <span>{t('review.scenes.approve')}</span>
+                  </Button>
+                </div>
               </div>
             </div>
           </Card>

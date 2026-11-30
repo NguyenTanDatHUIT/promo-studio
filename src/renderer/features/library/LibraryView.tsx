@@ -134,11 +134,15 @@ export function LibraryView() {
                       onClick={() =>
                         void handleStartOrResume(
                           project.id,
-                          project.status === 'error' || project.status === 'cancelled',
+                          project.status === 'waiting' ||
+                            project.status === 'error' ||
+                            project.status === 'cancelled',
                         )
                       }
                     >
-                      {project.status === 'error' || project.status === 'cancelled'
+                      {project.status === 'waiting' ||
+                      project.status === 'error' ||
+                      project.status === 'cancelled'
                         ? t('library.action.resumePipeline')
                         : t('library.action.startPipeline')}
                     </Button>
