@@ -1,36 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import {
-  IPC_CHANNELS,
-  type AppInfo,
-  type AppSettings,
-  type AppSettingsPatch,
-  type CliDetectEntry,
-  type CliTestInput,
-  type CliTestResult,
-  type EnvCheckReport,
-  type ProjectCreateInput,
-  type ProjectSummary,
-} from '../shared/ipc-contract';
-import type { IpcResult } from '../shared/errors';
+import { IPC_CHANNELS, type PromoStudioBridge } from '../shared/ipc-contract';
 import type { WorkflowEvent } from '../shared/workflow';
 
-export interface PromoStudioBridge {
-  getAppInfo: () => Promise<IpcResult<AppInfo>>;
-  getSettings: () => Promise<IpcResult<AppSettings>>;
-  setSettings: (patch: AppSettingsPatch) => Promise<IpcResult<AppSettings>>;
-  detectClis: (opts?: { refresh?: boolean }) => Promise<IpcResult<{ clis: CliDetectEntry[] }>>;
-  testCli: (input: CliTestInput) => Promise<IpcResult<CliTestResult>>;
-  checkEnv: () => Promise<IpcResult<EnvCheckReport>>;
-  listProjects: (opts?: { includeDeleted?: boolean }) => Promise<IpcResult<{ projects: ProjectSummary[] }>>;
-  createProject: (input: ProjectCreateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;
-  openProject: (projectId: string) => Promise<IpcResult<{ project: ProjectSummary }>>;
-  deleteProject: (projectId: string, hard?: boolean) => Promise<IpcResult<{ deleted: boolean }>>;
-  listLicenses: () => Promise<IpcResult<{ text: string; attribution: string }>>;
-  pickFolder: (defaultPath?: string) => Promise<IpcResult<{ path: string | null }>>;
-  openPath: (targetPath: string) => Promise<IpcResult<{ opened: boolean }>>;
-  onSystemThemeChanged: (cb: (payload: { isDark: boolean; reducedMotion: boolean }) => void) => () => void;
-  onWorkflowEvent: (cb: (event: WorkflowEvent) => void) => () => void;
-}
+export type { PromoStudioBridge };
 
 const bridge: PromoStudioBridge = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_INFO, {}),

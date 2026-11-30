@@ -14,7 +14,7 @@ export default defineConfig({
       formats: ['cjs'],
     },
     rollupOptions: {
-      external: ['electron', 'playwright-core', 'zod'],
+      external: ['electron', 'node:sqlite', 'playwright-core', 'zod'],
     },
   },
 });

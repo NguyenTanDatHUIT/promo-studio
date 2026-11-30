@@ -1,95 +1,25 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
-import { z } from 'zod';
+import { app, BrowserWindow } from 'electron';
+import { openAppDatabase, recoverInterruptedRuns } from './db/client';
+import { ProjectsRepo } from './db/repos/projectsRepo';
+import { SettingsRepo } from './db/repos/settingsRepo';
+import { registerPhase1Ipc } from './ipc/phase1Handlers';
 import { PlaywrightFfmpegEngine } from './render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from './render/spikeFixture';
+import { createAppLogger } from './util/log';
+import { createMainWindow } from './window';
 
-declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string | undefined;
-declare const MAIN_WINDOW_VITE_NAME: string;
-
-const RenderRequestSchema = z.object({
-  outPath: z.string().min(1).optional(),
-});
-
-const engine = new PlaywrightFfmpegEngine();
-let activeController: AbortController | null = null;
-let mainWindow: BrowserWindow | null = null;
-
-function createWindow(): void {
-  mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    show: true,
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      preload: path.join(__dirname, 'preload.js'),
-    },
-  });
-
-  if (typeof MAIN_WINDOW_VITE_DEV_SERVER_URL !== 'undefined' && MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    void mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    void mainWindow.loadFile(
-      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
-    );
+function getFlagValue(flag: string): string | undefined {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && idx + 1 < process.argv.length) {
+    return process.argv[idx + 1];
   }
+  return undefined;
 }
 
-function registerIpc(): void {
-  ipcMain.handle('phase0:render', async (_event, rawOpts: unknown) => {
-    const parsed = RenderRequestSchema.safeParse(rawOpts ?? {});
-    if (!parsed.success) {
-      return { ok: false, error: 'INVALID_PARAMS' };
-    }
-
-    activeController?.abort();
-    const controller = new AbortController();
-    activeController = controller;
-
-    try {
-      const workDir = path.join(app.getPath('userData'), 'phase0-spike');
-      mkdirSync(workDir, { recursive: true });
-      const outPath = parsed.data.outPath ?? path.join(workDir, 'hook-title-9x16.mp4');
-
-      await engine.prepare();
-      const composed = await engine.compose(buildPhase0SpikeRequest(workDir));
-      const result = await engine.render(
-        composed,
-        {
-          format: '9:16',
-          fps: 30,
-          out: outPath,
-          onProgress: (p) => {
-            mainWindow?.webContents.send('phase0:progress', p);
-          },
-        },
-        controller.signal,
-      );
-      return { ok: true, ...result };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    } finally {
-      if (activeController === controller) {
-        activeController = null;
-      }
-    }
-  });
-
-  ipcMain.handle('phase0:cancel', async () => {
-    if (!activeController) return false;
-    activeController.abort();
-    activeController = null;
-    return true;
-  });
-}
-
-async function runHeadlessSelfTest(outDir: string): Promise<void> {
+async function runPhase0HeadlessSelfTest(outDir: string): Promise<void> {
+  const engine = new PlaywrightFfmpegEngine();
   mkdirSync(outDir, { recursive: true });
   const status = await engine.prepare();
   const composed = await engine.compose(buildPhase0SpikeRequest(outDir));
@@ -110,31 +40,89 @@ async function runHeadlessSelfTest(outDir: string): Promise<void> {
     controller.signal,
   );
 
-  const report = {
-    ok: true,
-    engineId: engine.id,
-    electronVersion: process.versions.electron,
-    nodeVersion: process.versions.node,
-    status,
-    stillPath,
-    result,
-  };
-  writeFileSync(path.join(outDir, 'packaged-render-report.json'), JSON.stringify(report, null, 2));
+  writeFileSync(
+    path.join(outDir, 'packaged-render-report.json'),
+    JSON.stringify(
+      {
+        ok: true,
+        engineId: engine.id,
+        electronVersion: process.versions.electron,
+        nodeVersion: process.versions.node,
+        status,
+        stillPath,
+        result,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
-function getFlagValue(flag: string): string | undefined {
-  const idx = process.argv.indexOf(flag);
-  if (idx !== -1 && idx + 1 < process.argv.length) {
-    return process.argv[idx + 1];
+async function runPhase1SmokeTest(outDir: string): Promise<void> {
+  mkdirSync(outDir, { recursive: true });
+  const { logger } = createAppLogger(path.join(outDir, 'logs'), 'info');
+  const db = openAppDatabase(path.join(outDir, 'app.db'));
+  try {
+    const recovered = recoverInterruptedRuns(db);
+    const settingsRepo = new SettingsRepo(db, app.getLocale());
+    const settings = settingsRepo.set({ projectsDir: path.join(outDir, 'Projects') });
+    const projectsRepo = new ProjectsRepo(db);
+    const proj = projectsRepo.create(
+      {
+        name: 'Kiểm thử đóng gói Phase 1',
+        language: 'vi',
+        formats: ['9:16'],
+        durationSec: 15,
+        tone: 'friendly',
+        themeId: 'midnight-indigo',
+      },
+      settings.projectsDir,
+    );
+    logger.info({ scope: 'main', projectId: proj.id, msg: 'Phase 1 packaged smoke test OK' });
+    writeFileSync(
+      path.join(outDir, 'phase1-smoke-report.json'),
+      JSON.stringify(
+        {
+          ok: true,
+          electronVersion: process.versions.electron,
+          nodeVersion: process.versions.node,
+          recovered,
+          projectId: proj.id,
+          projectSlug: proj.slug,
+        },
+        null,
+        2,
+      ),
+    );
+  } finally {
+    db.close();
   }
-  return undefined;
 }
+
+let mainWindow: BrowserWindow | null = null;
 
 void app.whenReady().then(async () => {
+  const phase1OutDir = getFlagValue('--phase1-smoke-test');
+  if (phase1OutDir) {
+    try {
+      await runPhase1SmokeTest(phase1OutDir);
+      app.exit(0);
+    } catch (err) {
+      const message = err instanceof Error ? err.stack ?? err.message : String(err);
+      mkdirSync(phase1OutDir, { recursive: true });
+      writeFileSync(
+        path.join(phase1OutDir, 'phase1-smoke-report.json'),
+        JSON.stringify({ ok: false, error: message }, null, 2),
+      );
+      app.exit(1);
+    }
+    return;
+  }
+
   const testOutDir = getFlagValue('--phase0-render-test');
   if (testOutDir) {
     try {
-      await runHeadlessSelfTest(testOutDir);
+      await runPhase0HeadlessSelfTest(testOutDir);
       app.exit(0);
     } catch (err) {
       const message = err instanceof Error ? err.stack ?? err.message : String(err);
@@ -148,8 +136,38 @@ void app.whenReady().then(async () => {
     return;
   }
 
-  registerIpc();
-  createWindow();
+  const appDataRoot = path.join(app.getPath('appData'), 'PromoStudio');
+  mkdirSync(appDataRoot, { recursive: true });
+
+  const { logger, setLevel } = createAppLogger(path.join(appDataRoot, 'logs'), 'info');
+  const db = openAppDatabase(path.join(appDataRoot, 'app.db'));
+  const recovered = recoverInterruptedRuns(db);
+  if (recovered.interruptedRuns > 0 || recovered.interruptedProjects > 0) {
+    logger.warn({
+      scope: 'main',
+      ...recovered,
+      msg: 'Recovered interrupted runs from previous session',
+    });
+  }
+
+  const settingsRepo = new SettingsRepo(db, app.getLocale());
+  const currentSettings = settingsRepo.get();
+  setLevel(currentSettings.logLevel);
+  const projectsRepo = new ProjectsRepo(db);
+
+  registerPhase1Ipc({
+    settingsRepo,
+    projectsRepo,
+    logger,
+    setLogLevel: setLevel,
+    getWindow: () => mainWindow,
+  });
+
+  mainWindow = createMainWindow();
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  logger.info({ scope: 'main', msg: 'Promo Studio started' });
 });
 
 app.on('window-all-closed', () => {

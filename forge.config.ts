@@ -12,6 +12,8 @@ const config: ForgeConfig = {
       'resources/bin/ffmpeg',
       'resources/bin/playwright-browsers',
       'assets/fonts',
+      'THIRD_PARTY_LICENSES',
+      'assets/ATTRIBUTION.md',
     ],
     ignore: (filePath: string) => {
       if (!filePath) return false;

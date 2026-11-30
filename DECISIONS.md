@@ -32,3 +32,9 @@
 - **Date:** 2026-11-30 (Phase 0)
 - **Decision:** Electron (`45.5.0`) embeds Node.js `v24.x` (`>= 22.19.0`). Heavy render work runs in a dedicated `child_process.fork()` worker (`render-worker.js`) spawned from Electron's main process using Electron's embedded `ELECTRON_RUN_AS_NODE=1` runtime—no separate `node.exe` binary is needed.
 - **Cancellation:** `AbortSignal` sends a cancel IPC message to the worker and kills the full process tree (`taskkill /T /F /PID` on Windows) within <= 3s, deleting temporary `.part.mp4` files before atomic rename.
+
+## D-006: SQLite Engine — Node.js Built-in `node:sqlite` (`DatabaseSync`) vs `better-sqlite3`
+- **Date:** 2026-12-01 (Phase 1, approved by `@coordinator` #14)
+- **Context:** `better-sqlite3@13.2.0` native compilation (`npx electron-rebuild -f -w better-sqlite3`) failed because MSVC / Visual Studio C++ Build Tools are not installed on the build host, and `npx prebuild-install -r electron -t 45.5.0` returned HTTP 404 (no prebuilt binary for Electron ABI 150 / `win32-x64`).
+- **Decision:** Replace `better-sqlite3` with Node.js's built-in synchronous **`node:sqlite` (`DatabaseSync`)**, which is compiled natively into both host Node `24.20.0` (ABI 137) and Electron `45.5.0` embedded Node `24.22.3` (ABI 150) under the MIT / SQLite Public Domain licenses.
+- **Verification:** `PRAGMA journal_mode = WAL`, `PRAGMA busy_timeout = 5000`, `PRAGMA foreign_keys = ON`, `BEGIN IMMEDIATE`/`COMMIT`/`ROLLBACK` transactions, and `001_init.sql` migrations run identically in both Vitest and Electron 45.5.0 with zero native build toolchain required.

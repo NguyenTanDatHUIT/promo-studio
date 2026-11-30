@@ -33,12 +33,22 @@ export type ReduceMotionMode = z.infer<typeof ReduceMotionMode>;
 export const VoiceEngineId = z.enum(['vieneu', 'edge', 'elevenlabs', 'mock']);
 export type VoiceEngineId = z.infer<typeof VoiceEngineId>;
 
+export const AgentAssignmentsSchema = z.object({
+  strategist: AgentAssignmentSchema,
+  scriptwriter: AgentAssignmentSchema,
+  script_review: AgentAssignmentSchema,
+  storyboarder: AgentAssignmentSchema,
+  storyboard_review: AgentAssignmentSchema,
+  visual_qa: AgentAssignmentSchema,
+});
+export type AgentAssignments = z.infer<typeof AgentAssignmentsSchema>;
+
 export const AppSettingsSchema = z.object({
   uiLanguage: Lang,
   theme: ThemeMode,
   projectsDir: z.string().min(1),
   defaultCli: CliId.nullable(),
-  agentAssignments: z.record(AgentRoleId, AgentAssignmentSchema),
+  agentAssignments: AgentAssignmentsSchema,
   cliCustomPaths: z.object({
     agy: z.string().optional(),
     claude: z.string().optional(),
@@ -56,7 +66,7 @@ export const AppSettingsSchema = z.object({
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
 export const AppSettingsPatchSchema = AppSettingsSchema.partial().extend({
-  agentAssignments: z.record(AgentRoleId, AgentAssignmentSchema).optional(),
+  agentAssignments: AgentAssignmentsSchema.partial().optional(),
   cliCustomPaths: z
     .object({
       agy: z.string().optional(),
@@ -118,7 +128,8 @@ export const ProjectCreateInputSchema = z.object({
   tone: z.enum(['friendly', 'professional', 'energetic', 'luxury', 'playful']).default('friendly'),
   themeId: z.string().default('midnight-indigo'),
 });
-export type ProjectCreateInput = z.infer<typeof ProjectCreateInputSchema>;
+export type ProjectCreateInput = z.input<typeof ProjectCreateInputSchema>;
+export type ProjectCreateParsed = z.infer<typeof ProjectCreateInputSchema>;
 
 export const ProjectSummarySchema = z.object({
   id: z.string(),
@@ -146,6 +157,27 @@ export const AppInfoSchema = z.object({
   systemReducedMotion: z.boolean(),
 });
 export type AppInfo = z.infer<typeof AppInfoSchema>;
+
+import type { IpcResult } from './errors';
+import type { WorkflowEvent } from './workflow';
+
+export interface PromoStudioBridge {
+  getAppInfo: () => Promise<IpcResult<AppInfo>>;
+  getSettings: () => Promise<IpcResult<AppSettings>>;
+  setSettings: (patch: AppSettingsPatch) => Promise<IpcResult<AppSettings>>;
+  detectClis: (opts?: { refresh?: boolean }) => Promise<IpcResult<{ clis: CliDetectEntry[] }>>;
+  testCli: (input: CliTestInput) => Promise<IpcResult<CliTestResult>>;
+  checkEnv: () => Promise<IpcResult<EnvCheckReport>>;
+  listProjects: (opts?: { includeDeleted?: boolean }) => Promise<IpcResult<{ projects: ProjectSummary[] }>>;
+  createProject: (input: ProjectCreateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;
+  openProject: (projectId: string) => Promise<IpcResult<{ project: ProjectSummary }>>;
+  deleteProject: (projectId: string, hard?: boolean) => Promise<IpcResult<{ deleted: boolean }>>;
+  listLicenses: () => Promise<IpcResult<{ text: string; attribution: string }>>;
+  pickFolder: (defaultPath?: string) => Promise<IpcResult<{ path: string | null }>>;
+  openPath: (targetPath: string) => Promise<IpcResult<{ opened: boolean }>>;
+  onSystemThemeChanged: (cb: (payload: { isDark: boolean; reducedMotion: boolean }) => void) => () => void;
+  onWorkflowEvent: (cb: (event: WorkflowEvent) => void) => () => void;
+}
 
 export const IPC_CHANNELS = {
   APP_INFO: 'app:info',
