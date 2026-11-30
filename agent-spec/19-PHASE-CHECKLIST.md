@@ -72,15 +72,15 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] `verify:agents` chạy trên mọi CLI có mặt
 
 ## Phase 5 — Giao diện đầy đủ + sơ đồ workflow
-- [ ] Thư viện dự án; Workflow; Duyệt; Kết quả; Cài đặt; Giới thiệu
-- [ ] Sơ đồ workflow vẽ từ sự kiện thật; 6 trạng thái; cạnh chảy; node chờ có xung nhịp
-- [ ] Cạnh quay vòng + nhãn lần thử; `storyboard_approval` tắt → `skipped`
-- [ ] Ngăn kéo chi tiết + "Chạy lại bước này"
-- [ ] Reduced-motion: bản tĩnh có biểu tượng + chữ
-- [ ] Danh sách bước dạng chữ cho trình đọc màn hình
-- [ ] Mở lại dự án dở: dựng lại sơ đồ từ DB
-- [ ] Phím tắt + truy cập (axe không lỗi nghiêm trọng, sáng + tối)
-- [ ] E2E của `18` mục 7 xanh
+- [x] Thư viện dự án; Workflow; Duyệt; Kết quả; Cài đặt; Giới thiệu
+- [x] Sơ đồ workflow vẽ từ sự kiện thật; 6 trạng thái; cạnh chảy; node chờ có xung nhịp
+- [x] Cạnh quay vòng + nhãn lần thử; `storyboard_approval` tắt → `skipped`
+- [x] Ngăn kéo chi tiết + "Chạy lại bước này"
+- [x] Reduced-motion: bản tĩnh có biểu tượng + chữ
+- [x] Danh sách bước dạng chữ cho trình đọc màn hình
+- [x] Mở lại dự án dở: dựng lại sơ đồ từ DB
+- [x] Phím tắt + truy cập (axe không lỗi nghiêm trọng, sáng + tối)
+- [x] E2E của `18` mục 7 xanh
 
 ## Phase 6 — Hoàn thiện
 - [ ] Visual QA (khi CLI đọc được ảnh) + một vòng tự sửa

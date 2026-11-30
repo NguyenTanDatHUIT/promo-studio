@@ -31,3 +31,7 @@
    - `npm run verify:agents` (`detect-only`) verified all 3 installed CLIs (`claude 2.1.332`, `codex 0.166.0`, `agy 1.5.20`). Under `REAL_CLI=1` (`testCliConnection` + live `runStrategist` `CreativeBrief` JSON schema check), `claude` and `agy` passed (`ok: true`), while `codex` failed on the host because `~/.codex/config.toml` specifies `'gpt-6.1-sol'` which ChatGPT accounts reject; live full 5-agent end-to-end runs (`REAL_CLI=full`) remain subject to user CLI account/model configuration and Phase 6 manual QA.
 2. **File Length Soft Target (`02-RULES.md` §H.34)**
    - `src/main/media/normalizeVi.ts`, `src/main/pipeline/orchestrator.ts`, and `src/main/ipc/phase4Handlers.ts` exceed the 400-line soft target and can be decomposed into focused sub-modules in a cleanup pass.
+
+## Phase 5
+1. **Localized Pronunciation Unresolved-Reason Labels (`ScriptLineRow.tsx:170`)**
+   - Automated E2E (`8/8` passing in both dev Electron and `PROMO_STUDIO_E2E_PACKAGED=1` packaged `.exe`, with 0 `axe-core` serious/critical violations) passed cleanly; `@verifier` noted `ScriptLineRow.tsx` renders `item.reason` enum (`guessed_acronym` / `unknown_word`) raw instead of a localized label, scheduled for Phase 6 UI polish.
