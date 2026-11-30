@@ -2,9 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow } from 'electron';
 import { openAppDatabase, recoverInterruptedRuns } from './db/client';
+import { IngestRepo } from './db/repos/ingestRepo';
 import { ProjectsRepo } from './db/repos/projectsRepo';
 import { SettingsRepo } from './db/repos/settingsRepo';
 import { registerPhase1Ipc } from './ipc/phase1Handlers';
+import { registerPhase2Ipc } from './ipc/phase2Handlers';
 import { PlaywrightFfmpegEngine } from './render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from './render/spikeFixture';
 import { createAppLogger } from './util/log';
@@ -155,12 +157,21 @@ void app.whenReady().then(async () => {
   const currentSettings = settingsRepo.get();
   setLevel(currentSettings.logLevel);
   const projectsRepo = new ProjectsRepo(db);
+  const ingestRepo = new IngestRepo(db);
 
   registerPhase1Ipc({
     settingsRepo,
     projectsRepo,
     logger,
     setLogLevel: setLevel,
+    getWindow: () => mainWindow,
+  });
+
+  registerPhase2Ipc({
+    projectsRepo,
+    ingestRepo,
+    modelsDir: path.join(appDataRoot, 'models'),
+    logger,
     getWindow: () => mainWindow,
   });
 
