@@ -56,20 +56,20 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] `assets/ATTRIBUTION.md` đầy đủ cho font/icon/SFX
 
 ## Phase 4 — Agent + cổng duyệt + giọng đọc
-- [ ] 4 agent + read-aloud reviewer chạy qua `generateJson`; prompt có `promptVersion`
-- [ ] Guard thuần code cho script và storyboard
-- [ ] Máy trạng thái script `draft → reviewed → approved`; sửa → về `draft`, version +1
-- [ ] **`assertApproved` ở main; toàn bộ test mục 4 của `18` xanh**
-- [ ] Màn Duyệt lời thoại (hai cột, nghe thử, đặt cách đọc, khóa nút khi còn lỗi)
-- [ ] Màn Duyệt các cảnh (đếm ký tự, không sửa lời đọc)
-- [ ] `normalizeVi` + từ điển (có sẵn/người dùng/dự án) + bộ 64 test xanh
-- [ ] Provider giọng: vieneu, edge, elevenlabs (tùy key), mock
-- [ ] Ánh xạ thẻ pause/emphasis/rate → SSML/dấu câu
-- [ ] Cache theo câu; nghe thử không cần duyệt
-- [ ] Căn thời gian chữ (WordBoundary hoặc whisper; dự phòng chia đều)
-- [ ] Trộn âm: giọng −16 LUFS, ducking nhạc, tổng −14…−16
-- [ ] Fallback khi mọi CLI lỗi: tự viết lời thoại, vẫn qua guard + cổng
-- [ ] `verify:agents` chạy trên mọi CLI có mặt
+- [x] 4 agent + read-aloud reviewer chạy qua `generateJson`; prompt có `promptVersion`
+- [x] Guard thuần code cho script và storyboard
+- [x] Máy trạng thái script `draft → reviewed → approved`; sửa → về `draft`, version +1
+- [x] **`assertApproved` ở main; toàn bộ test mục 4 của `18` xanh**
+- [x] Màn Duyệt lời thoại (hai cột, nghe thử, đặt cách đọc, khóa nút khi còn lỗi)
+- [x] Màn Duyệt các cảnh (đếm ký tự, không sửa lời đọc)
+- [x] `normalizeVi` + từ điển (có sẵn/người dùng/dự án) + bộ 64 test xanh
+- [x] Provider giọng: vieneu, edge, elevenlabs (tùy key), mock
+- [x] Ánh xạ thẻ pause/emphasis/rate → SSML/dấu câu
+- [x] Cache theo câu; nghe thử không cần duyệt
+- [x] Căn thời gian chữ (WordBoundary hoặc whisper; dự phòng chia đều)
+- [x] Trộn âm: giọng −16 LUFS, ducking nhạc, tổng −14…−16
+- [x] Fallback khi mọi CLI lỗi: tự viết lời thoại, vẫn qua guard + cổng
+- [x] `verify:agents` chạy trên mọi CLI có mặt
 
 ## Phase 5 — Giao diện đầy đủ + sơ đồ workflow
 - [ ] Thư viện dự án; Workflow; Duyệt; Kết quả; Cài đặt; Giới thiệu

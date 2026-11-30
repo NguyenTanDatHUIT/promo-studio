@@ -25,3 +25,9 @@
 1. **Gallery Subjective Visual Review & Theme Primary Contrast Adjustment**
    - `npm run verify:gallery` rendered and verified all `432` combinations (`12 scenes × 2 formats × 6 themes × {vi, en, stressVi}`) with automated DOM layout/font/safe-area/contrast checks (`0` failures), and `@verifier` visually inspected 6 representative PNGs across all 6 themes and `stressVi`. Full human visual inspection across all 432 stills (`18-TESTING.md` §9) remains part of release QA.
    - Primary/accent hex values in `themes/{clean-blue,fresh-mint,warm-coral,vivid-pop}.json` were darkened/lightened from the nominal palette notes in `08-VIDEO-THEMES.md` §2 (`#047857`, `#C83226`, `#A78BFA`, `#B45309`) so text rendered in `--c-primary`/`--c-accent` on `--c-bg` and `--c-surface` achieves `>= 4.5:1` WCAG AA contrast everywhere (`>= 4.86:1` measured across all 6 themes).
+
+## Phase 4
+1. **Live CLI Verification Scope (`REAL_CLI=1 npm run verify:agents`)**
+   - `npm run verify:agents` (`detect-only`) verified all 3 installed CLIs (`claude 2.1.332`, `codex 0.166.0`, `agy 1.5.20`). Under `REAL_CLI=1` (`testCliConnection` + live `runStrategist` `CreativeBrief` JSON schema check), `claude` and `agy` passed (`ok: true`), while `codex` failed on the host because `~/.codex/config.toml` specifies `'gpt-6.1-sol'` which ChatGPT accounts reject; live full 5-agent end-to-end runs (`REAL_CLI=full`) remain subject to user CLI account/model configuration and Phase 6 manual QA.
+2. **File Length Soft Target (`02-RULES.md` §H.34)**
+   - `src/main/media/normalizeVi.ts`, `src/main/pipeline/orchestrator.ts`, and `src/main/ipc/phase4Handlers.ts` exceed the 400-line soft target and can be decomposed into focused sub-modules in a cleanup pass.
