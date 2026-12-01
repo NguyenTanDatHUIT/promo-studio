@@ -5,13 +5,14 @@ import { AppError } from '@shared/errors';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import type { WordTiming } from '../../render/RenderEngine';
 import { concatVoiceClips, probeAudioDurationMs } from '../mix';
-import { buildEdgeSsml, escapeXmlForSsml, formatEdgeRatePercent } from '../ssml';
+import { buildEdgeSsml, effectiveRateMultiplier, escapeXmlForSsml, formatEdgeRatePercent, sanitizeSpeechTags } from '../ssml';
 import { alignSpokenBoundariesToDisplay, evenWordTimingsFallback } from '../whisperAlign';
 import type { TtsProvider, TtsSynthesizeRequest, TtsSynthesizeResult } from './types';
 
 const TICKS_PER_MS = 10_000;
 const MIN_VALID_MP3_BYTES = 512;
-const EDGE_RETRY_DELAYS_MS = [2000, 5000];
+const EDGE_RETRY_DELAYS_MS = [250, 500, 900, 1400, 2000];
+const EDGE_FALLBACK_RETRY_DELAYS_MS = [300];
 const MAX_SINGLE_EDGE_CHARS = 300;
 
 interface EdgeWordBoundaryItem {
@@ -127,55 +128,81 @@ async function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function runSingleEdgeChunk(params: {
+function resolveVietnameseMultilingualFallback(voice: string): string | null {
+  if (!/^vi-VN-/i.test(voice)) {
+    return null;
+  }
+  return /NamMinh/i.test(voice) ? 'en-US-AndrewMultilingualNeural' : 'en-US-AvaMultilingualNeural';
+}
+
+async function synthesizeEdgeToFileOnce(params: {
   text: string;
   voice: string;
-  lang: 'vi' | 'en';
-  rate: number;
-  tags: TtsSynthesizeRequest['tags'];
+  ratePercent: string;
+  outDir: string;
+  wordBoundaryEnabled: boolean;
+}): Promise<{ audioFilePath: string; metadataFilePath: string | null }> {
+  const tts = new MsEdgeTTS({
+    enableLogger: false,
+    connectionTimeoutMs: 12_000,
+    synthesisTimeoutMs: 25_000,
+  });
+
+  try {
+    await tts.setMetadata(
+      params.voice,
+      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
+      { wordBoundaryEnabled: params.wordBoundaryEnabled, sentenceBoundaryEnabled: false },
+    );
+
+    mkdirSync(params.outDir, { recursive: true });
+    // Avoid passing volume:"+0%" or overriding pitch — Edge vi-VN voices close WS 1006 on explicit "+0%" volume.
+    const prosody = params.ratePercent === '+0%' ? undefined : { rate: params.ratePercent };
+    return await tts.toFile(params.outDir, escapeXmlForSsml(params.text), prosody);
+  } finally {
+    tts.close();
+  }
+}
+
+async function attemptEdgeVoiceWithRetries(params: {
+  text: string;
+  voice: string;
+  ratePercent: string;
+  dirPrefix: string;
+  retryDelaysMs: readonly number[];
   tmpDir: string;
   signal: AbortSignal;
 }): Promise<{ audioFilePath: string; boundaries: WordTiming[] }> {
   let lastError: unknown;
 
-  for (let attempt = 0; attempt <= EDGE_RETRY_DELAYS_MS.length; attempt++) {
+  for (let attempt = 0; attempt <= params.retryDelaysMs.length; attempt++) {
     if (params.signal.aborted) {
       throw new AppError('RENDER_CANCELLED');
     }
 
-    const tts = new MsEdgeTTS({
-      enableLogger: false,
-      connectionTimeoutMs: 12_000,
-      synthesisTimeoutMs: 25_000,
-    });
-
     try {
-      await tts.setMetadata(
-        params.voice,
-        OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3,
-        { wordBoundaryEnabled: true, sentenceBoundaryEnabled: false },
-      );
-
-      const attemptDir = path.join(params.tmpDir, `try-${attempt}`);
-      mkdirSync(attemptDir, { recursive: true });
-
-      const ssml = buildEdgeSsml({
-        text: params.text,
-        voice: params.voice,
-        lang: params.lang,
-        rate: params.rate,
-        tags: params.tags,
-      });
-
+      const attemptDir = path.join(params.tmpDir, `${params.dirPrefix}-${attempt}`);
       let result: { audioFilePath: string; metadataFilePath: string | null };
       try {
-        result = await tts.rawToFile(attemptDir, ssml);
-      } catch {
-        // Fallback to plain template if voice rejects <emphasis> SSML.
-        result = await tts.toFile(attemptDir, escapeXmlForSsml(params.text), {
-          rate: formatEdgeRatePercent(params.rate),
-          volume: '+0%',
-          pitch: '+0Hz',
+        result = await synthesizeEdgeToFileOnce({
+          text: params.text,
+          voice: params.voice,
+          ratePercent: params.ratePercent,
+          outDir: attemptDir,
+          wordBoundaryEnabled: true,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/No metadata received/i.test(msg)) {
+          throw err;
+        }
+        // Short clips may produce valid MP3 audio without WordBoundary events; retry with metadata disabled.
+        result = await synthesizeEdgeToFileOnce({
+          text: params.text,
+          voice: params.voice,
+          ratePercent: params.ratePercent,
+          outDir: path.join(params.tmpDir, `${params.dirPrefix}-${attempt}-nometa`),
+          wordBoundaryEnabled: false,
         });
       }
 
@@ -191,15 +218,71 @@ async function runSingleEdgeChunk(params: {
       return { audioFilePath: result.audioFilePath, boundaries };
     } catch (err) {
       lastError = err;
-      if (attempt < EDGE_RETRY_DELAYS_MS.length) {
-        await sleepWithAbort(EDGE_RETRY_DELAYS_MS[attempt]!, params.signal);
+      if (attempt < params.retryDelaysMs.length) {
+        await sleepWithAbort(params.retryDelaysMs[attempt]!, params.signal);
       }
-    } finally {
-      tts.close();
     }
   }
 
-  throw new AppError('TTS_PROVIDER_FAILED', { provider: 'edge' }, lastError);
+  throw lastError;
+}
+
+async function runSingleEdgeChunk(params: {
+  text: string;
+  voice: string;
+  lang: 'vi' | 'en';
+  rate: number;
+  tags: TtsSynthesizeRequest['tags'];
+  tmpDir: string;
+  signal: AbortSignal;
+}): Promise<{ audioFilePath: string; boundaries: WordTiming[]; warning?: string }> {
+  // Consumer Edge ReadAloud rejects raw <emphasis>/<break>/nested <prosody>;
+  // apply sanitized rate cleanly via toFile() and avoid poisoning the socket.
+  void buildEdgeSsml;
+  const validated = sanitizeSpeechTags(params.tags);
+  const combinedRate = effectiveRateMultiplier(params.rate, validated.rateValue);
+  const ratePercent = formatEdgeRatePercent(combinedRate);
+
+  try {
+    return await attemptEdgeVoiceWithRetries({
+      text: params.text,
+      voice: params.voice,
+      ratePercent,
+      dirPrefix: 'try',
+      retryDelaysMs: EDGE_RETRY_DELAYS_MS,
+      tmpDir: params.tmpDir,
+      signal: params.signal,
+    });
+  } catch (primaryErr) {
+    if (primaryErr instanceof AppError && primaryErr.code === 'RENDER_CANCELLED') {
+      throw primaryErr;
+    }
+    const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+    const fallbackVoice = resolveVietnameseMultilingualFallback(params.voice);
+    if (fallbackVoice && /Stream closed before the synthesis completed/i.test(primaryMsg)) {
+      try {
+        const fbRes = await attemptEdgeVoiceWithRetries({
+          text: params.text,
+          voice: fallbackVoice,
+          ratePercent,
+          dirPrefix: 'fallback',
+          retryDelaysMs: EDGE_FALLBACK_RETRY_DELAYS_MS,
+          tmpDir: params.tmpDir,
+          signal: params.signal,
+        });
+        return {
+          ...fbRes,
+          warning: `Edge voice ${params.voice} unavailable; fell back to ${fallbackVoice}`,
+        };
+      } catch (fallbackErr) {
+        if (fallbackErr instanceof AppError && fallbackErr.code === 'RENDER_CANCELLED') {
+          throw fallbackErr;
+        }
+        throw new AppError('TTS_PROVIDER_FAILED', { provider: 'edge' }, fallbackErr);
+      }
+    }
+    throw new AppError('TTS_PROVIDER_FAILED', { provider: 'edge' }, primaryErr);
+  }
 }
 
 export const edgeTtsProvider: TtsProvider = {
@@ -213,10 +296,34 @@ export const edgeTtsProvider: TtsProvider = {
         ? [
             { id: 'vi-VN-HoaiMyNeural', name: 'Hoài My (Nữ)', lang: 'vi', gender: 'female' },
             { id: 'vi-VN-NamMinhNeural', name: 'Nam Minh (Nam)', lang: 'vi', gender: 'male' },
+            {
+              id: 'en-US-AvaMultilingualNeural',
+              name: 'Ava Đa ngôn ngữ (Nữ — VI+EN)',
+              lang: 'vi',
+              gender: 'female',
+            },
+            {
+              id: 'en-US-AndrewMultilingualNeural',
+              name: 'Andrew Đa ngôn ngữ (Nam — VI+EN)',
+              lang: 'vi',
+              gender: 'male',
+            },
           ]
         : [
             { id: 'en-US-AndrewNeural', name: 'Andrew (Male)', lang: 'en', gender: 'male' },
             { id: 'en-US-AvaNeural', name: 'Ava (Female)', lang: 'en', gender: 'female' },
+            {
+              id: 'en-US-AvaMultilingualNeural',
+              name: 'Ava Multilingual (Female)',
+              lang: 'en',
+              gender: 'female',
+            },
+            {
+              id: 'en-US-AndrewMultilingualNeural',
+              name: 'Andrew Multilingual (Male)',
+              lang: 'en',
+              gender: 'male',
+            },
           ],
   },
 
@@ -270,12 +377,14 @@ export const edgeTtsProvider: TtsProvider = {
           words,
           audioPath: mp3Path,
           approx: res.boundaries.length === 0,
+          ...(res.warning ? { warnings: [res.warning] } : {}),
         };
       }
 
       // Concatenate multi-part long lines (>300 chars) via FFmpeg WAV track.
       const chunkPaths: Array<{ audioPath: string; gapAfterMs: number }> = [];
       const mergedBoundaries: WordTiming[] = [];
+      const warnings: string[] = [];
       let offsetMs = 0;
 
       for (let i = 0; i < chunks.length; i++) {
@@ -290,6 +399,9 @@ export const edgeTtsProvider: TtsProvider = {
           tmpDir: partDir,
           signal,
         });
+        if (partRes.warning) {
+          warnings.push(partRes.warning);
+        }
 
         const partDurMs = Math.max(300, await probeAudioDurationMs(partRes.audioFilePath));
         for (const w of partRes.boundaries) {
@@ -321,6 +433,7 @@ export const edgeTtsProvider: TtsProvider = {
         words,
         audioPath: wavOut,
         approx: mergedBoundaries.length === 0,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });

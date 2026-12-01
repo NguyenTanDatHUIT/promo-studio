@@ -94,7 +94,7 @@ export function sanitizeSpeechTags(rawTags: readonly unknown[] = []): ValidatedS
   return { pausesMs, emphases, rateValue, droppedWarnings };
 }
 
-function effectiveRateMultiplier(baseRate: number, rateTag: 'slow' | 'normal' | 'fast'): number {
+export function effectiveRateMultiplier(baseRate: number, rateTag: 'slow' | 'normal' | 'fast'): number {
   const tagDelta = rateTag === 'slow' ? 0.85 : rateTag === 'fast' ? 1.12 : 1.0;
   // Keep total rate within 0.85..1.15 relative to baseRate (and within 0.72..1.35 absolute).
   return clampRateFactor(baseRate * clampRateFactor(tagDelta, 0.85, 1.15), 0.72, 1.35);

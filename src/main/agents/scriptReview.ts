@@ -101,6 +101,7 @@ export async function runScriptReview(
   const readAloudPrompt = renderPrompt('read-aloud-reviewer', {
     language: script.language,
     ui_language: ctx.settings.uiLanguage,
+    english_mode: normCtx.englishMode ?? 'auto_english',
     version: String(script.version),
     script_json: JSON.stringify(script),
     normalized_lines_json: JSON.stringify(
@@ -108,6 +109,7 @@ export async function runScriptReview(
         lineId: l.lineId,
         text: l.displayText,
         spoken: l.spokenText,
+        autoEnglishTerms: l.autoEnglishTerms ?? [],
         unresolved: l.unresolved,
       })),
     ),

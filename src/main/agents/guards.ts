@@ -180,6 +180,31 @@ function collectFactsCorpusFolded(input: ProjectInput): string {
   );
 }
 
+const VI_DIACRITIC_RE =
+  /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/iu;
+const PHONETIC_SYLLABLE_RE =
+  /(?:^|-)(?:pờ|bờ|cờ|tờ|đờ|gờ|sờ|phờ|rô|rơ|tơ|nét|sần|sừn|mần|oai|ây|âu)(?:-|$)/iu;
+
+function detectPhoneticTranscriptionTokens(lineText: string, rawInputCorpusLower: string): string[] {
+  const matches = lineText.match(/\p{L}+(?:-\p{L}+)+/gu) ?? [];
+  const flagged: string[] = [];
+
+  for (const token of matches) {
+    if (rawInputCorpusLower.includes(token.toLowerCase())) {
+      continue;
+    }
+    if (!VI_DIACRITIC_RE.test(token)) {
+      continue;
+    }
+    const hyphenCount = (token.match(/-/g) ?? []).length;
+    if (hyphenCount >= 2 || (hyphenCount === 1 && PHONETIC_SYLLABLE_RE.test(token))) {
+      flagged.push(token);
+    }
+  }
+
+  return flagged;
+}
+
 export interface ScriptGuardResult {
   issues: ReviewIssue[];
   unresolvedTerms: Array<{ term: string; lineId: string }>;
@@ -240,6 +265,19 @@ export function evaluateScriptGuard(
 
   const { block, claim } = loadBannedPhrases();
   const factsFolded = collectFactsCorpusFolded(input);
+  const rawInputCorpusLower = [
+    input.title,
+    input.userBrief,
+    ...input.facts.map((f) => f.text),
+    input.offer.price ?? '',
+    input.offer.discount ?? '',
+    input.offer.validUntil ?? '',
+    input.offer.cta ?? '',
+    input.offer.contact ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
   const allowedNumbers = collectAllowedNumericSignatures(input);
 
   const baseWps = script.language === 'en' ? 2.6 : 3.2;
@@ -383,6 +421,20 @@ export function evaluateScriptGuard(
           severity: 'blocker',
           lineId: line.id,
           message: `Number or price "${rawNum}" in line ${line.id} does not match project facts/offer.`,
+        });
+      }
+    }
+
+    if (script.language === 'vi') {
+      const phoneticTokens = detectPhoneticTranscriptionTokens(line.text, rawInputCorpusLower);
+      if (phoneticTokens.length > 0) {
+        issues.push({
+          code: 'PHONETIC_SPELLING_IN_SCRIPT',
+          severity: 'major',
+          lineId: line.id,
+          message: `Line ${line.id} contains Vietnamese phonetic spelling (${phoneticTokens.join(', ')}) instead of the original product/brand name.`,
+          suggestion:
+            'Restore the original brand/product spelling verbatim from project input; TTS handles English pronunciation automatically.',
         });
       }
     }

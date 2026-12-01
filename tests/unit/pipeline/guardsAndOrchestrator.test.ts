@@ -102,6 +102,51 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
     expect(codes.has('CTA_MISSING')).toBe(true);
   });
 
+  it('flags hyphenated Vietnamese phonetic brand spelling while allowing original English and input hyphenated terms', () => {
+    const input = makeInput();
+    input.title = 'AeroBrew Pro';
+    input.userBrief = 'Máy pha cà phê cầm tay AeroBrew Pro hỗ trợ USB-C và Wi-Fi.';
+    input.facts = [
+      { text: 'AeroBrew Pro pha espresso nhanh', source: 'brief' },
+      { text: 'Sạc USB-C và kết nối Wi-Fi tiện lợi', source: 'brief' },
+    ];
+    input.offer = { price: '1.490.000đ', cta: 'Đặt hàng hôm nay' };
+
+    const phoneticScript: Script = {
+      schemaVersion: SCHEMA_VERSION,
+      projectId: input.projectId,
+      language: 'vi',
+      version: 1,
+      status: 'draft',
+      estimatedSec: 15,
+      lines: [
+        { id: 's1', beat: 'hook', text: 'Buồn ngủ lúc 2 giờ chiều?', tags: [] },
+        { id: 's2', beat: 'solution', text: 'Đây là máy pha cà phê cầm tay E-rô-bờ-ru Pờ-rô.', tags: [] },
+        { id: 's3', beat: 'features', text: 'Sạc USB-C tiện lợi.', tags: [] },
+        { id: 's4', beat: 'cta', text: 'Đặt hàng hôm nay.', tags: [] },
+      ],
+    };
+
+    const flagged = evaluateScriptGuard(phoneticScript, input, {});
+    const phoneticIssue = flagged.issues.find((i) => i.code === 'PHONETIC_SPELLING_IN_SCRIPT');
+    expect(phoneticIssue).toBeDefined();
+    expect(phoneticIssue?.severity).toBe('major');
+    expect(phoneticIssue?.lineId).toBe('s2');
+
+    const cleanScript: Script = {
+      ...phoneticScript,
+      lines: [
+        { id: 's1', beat: 'hook', text: 'Buồn ngủ lúc 2 giờ chiều?', tags: [] },
+        { id: 's2', beat: 'solution', text: 'Đây là máy pha cà phê cầm tay AeroBrew Pro.', tags: [] },
+        { id: 's3', beat: 'features', text: 'Sạc USB-C và Wi-Fi tiện lợi.', tags: [] },
+        { id: 's4', beat: 'cta', text: 'Đặt hàng hôm nay.', tags: [] },
+      ],
+    };
+
+    const clean = evaluateScriptGuard(cleanScript, input, {});
+    expect(clean.issues.some((i) => i.code === 'PHONETIC_SPELLING_IN_SCRIPT')).toBe(false);
+  });
+
   it('catches storyboard guard rules (props overflow, missing asset, hook/cta, repetition)', () => {
     const input = makeInput();
     const script: Script = {

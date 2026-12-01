@@ -86,7 +86,13 @@ function wrapHandler<TOut, TRes>(
     } catch (err) {
       const appErr =
         err instanceof AppError ? err : new AppError('INTERNAL', undefined, err);
-      logger.error({ scope: 'ipc', channel, code: appErr.code, msg: appErr.message });
+      const cause =
+        appErr.cause instanceof Error
+          ? appErr.cause.message
+          : appErr.cause
+            ? String(appErr.cause)
+            : undefined;
+      logger.error({ scope: 'ipc', channel, code: appErr.code, msg: appErr.message, cause });
       return toIpcFailure(appErr);
     }
   };

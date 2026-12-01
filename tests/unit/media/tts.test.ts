@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Script } from '@shared/schemas';
-import { parseEdgeWordBoundaryJson } from '../../../src/main/media/tts/edge';
+import { effectiveRateMultiplier } from '../../../src/main/media/ssml';
+import { edgeTtsProvider, parseEdgeWordBoundaryJson } from '../../../src/main/media/tts/edge';
 import { aggregateCharactersToWords } from '../../../src/main/media/tts/elevenlabs';
 import {
   calculateSceneTimingFrames,
@@ -142,5 +143,18 @@ describe('TtsService caching, preview, and provider helpers', () => {
       getEndpointUrl: () => 'https://remote.evil.example',
     });
     await expect(vieneu.prepare()).rejects.toMatchObject({ code: 'URL_BLOCKED' });
+
+    const viVoiceIds = edgeTtsProvider.capabilities.voices('vi').map((v) => v.id);
+    expect(viVoiceIds).toEqual(
+      expect.arrayContaining([
+        'vi-VN-HoaiMyNeural',
+        'vi-VN-NamMinhNeural',
+        'en-US-AvaMultilingualNeural',
+        'en-US-AndrewMultilingualNeural',
+      ]),
+    );
+    expect(effectiveRateMultiplier(1.0, 'slow')).toBeCloseTo(0.85, 2);
+    expect(effectiveRateMultiplier(1.0, 'normal')).toBeCloseTo(1.0, 2);
+    expect(effectiveRateMultiplier(1.0, 'fast')).toBeCloseTo(1.12, 2);
   });
 });
