@@ -21,7 +21,7 @@ const CLI_DISPLAY_NAME: Record<CliId, string> = {
 };
 
 const THEME_OPTIONS: readonly ThemeMode[] = ['light', 'dark', 'system'] as const;
-const VOICE_OPTIONS: readonly VoiceEngineId[] = ['vieneu', 'edge', 'elevenlabs', 'mock'] as const;
+const VOICE_OPTIONS: readonly VoiceEngineId[] = ['edge', 'vieneu', 'elevenlabs', 'mock'] as const;
 
 export function OnboardingWizard() {
   const { t, lang } = useT();

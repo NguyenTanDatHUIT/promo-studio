@@ -32,6 +32,7 @@ export function WorkflowView() {
   const liveEvents = useAppStore((s) => s.liveEvents);
   const streamConnected = useAppStore((s) => s.streamConnected);
   const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
   const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const openProjectReview = useAppStore((s) => s.openProjectReview);
   const setActiveView = useAppStore((s) => s.setActiveView);
@@ -280,6 +281,22 @@ export function WorkflowView() {
               onClick={() => void handleResume()}
             >
               {t('error.continue')}
+            </Button>
+          }
+        />
+      )}
+
+      {settings?.voiceEngine === 'mock' && (
+        <ErrorBanner
+          tone="warning"
+          message={t('workflow.mockVoiceWarning')}
+          action={
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void updateSettings({ voiceEngine: 'edge' }, true)}
+            >
+              {t('settings.voice.switchToEdge')}
             </Button>
           }
         />

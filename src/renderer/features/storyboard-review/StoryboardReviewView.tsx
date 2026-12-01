@@ -17,7 +17,11 @@ import {
   supportsProductPlacementSelector,
 } from './productHelpers';
 import { ScenePropsEditor } from './ScenePropsEditor';
-import { hasSceneOverflow } from './slotLimits';
+import {
+  formatStoryboardOverflowDetails,
+  getStoryboardOverflows,
+  hasSceneOverflow,
+} from './slotLimits';
 
 const TRANSITIONS: readonly StoryboardScene['transitionIn'][] = [
   'cut',
@@ -84,12 +88,13 @@ export function StoryboardReviewView() {
     ? supportsProductPlacementSelector(selectedScene, selectedSceneProductIds)
     : false;
 
-  const anyOverflow = Boolean(editedBoard?.scenes.some((scene) => hasSceneOverflow(scene)));
-  const hasBlockingIssues = Boolean(
-    review &&
-      (!review.passed ||
-        review.issues.some((i) => i.severity === 'blocker' || i.severity === 'major')),
-  );
+  const overflows = editedBoard ? getStoryboardOverflows(editedBoard) : [];
+  const anyOverflow = overflows.length > 0;
+  const blockingIssuesCount = review
+    ? review.issues.filter((i) => i.severity === 'blocker' || i.severity === 'major').length
+    : 0;
+  const hasBlockingIssues = Boolean(review && (!review.passed || blockingIssuesCount > 0));
+  const savePreferred = dirty && !anyOverflow && !hasBlockingIssues;
   const canApprove = Boolean(
     editedBoard && version !== null && !dirty && !anyOverflow && !hasBlockingIssues,
   );
@@ -236,6 +241,7 @@ export function StoryboardReviewView() {
                     />
                   )}
                   <span>{t('review.scenes.sceneItem', { index: idx + 1, type: scene.sceneType })}</span>
+                  {hasSceneOverflow(scene) && <StatusBadge tone="warning">!</StatusBadge>}
                 </button>
               );
             })}
@@ -390,7 +396,22 @@ export function StoryboardReviewView() {
           )}
 
           {!canApprove && (
-            <ErrorBanner tone="warning" message={t('review.scenes.approveBlocked')} />
+            <ErrorBanner
+              tone={anyOverflow || hasBlockingIssues ? 'warning' : dirty ? 'info' : 'warning'}
+              message={
+                anyOverflow
+                  ? t('review.scenes.overflowSummary', {
+                      details: formatStoryboardOverflowDetails(overflows),
+                    })
+                  : hasBlockingIssues
+                    ? t('review.scenes.blockingIssuesSummary', {
+                        n: Math.max(1, blockingIssuesCount),
+                      })
+                    : dirty
+                      ? t('review.scenes.saveBeforeApprove')
+                      : t('review.scenes.approveBlocked')
+              }
+            />
           )}
 
           <Card>
@@ -417,7 +438,7 @@ export function StoryboardReviewView() {
                     {t('review.scenes.requestRewrite')}
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant={savePreferred ? 'primary' : 'secondary'}
                     disabled={!dirty}
                     loading={busyAction === 'save'}
                     onClick={() => void handleSaveEdits()}

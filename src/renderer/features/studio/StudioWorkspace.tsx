@@ -173,7 +173,11 @@ export function StudioWorkspace() {
                 totalScenes={board.editedBoard.scenes.length}
                 script={board.script}
                 assets={board.assets}
+                projectAssets={board.projectAssets}
                 review={board.review}
+                overflows={board.overflows}
+                hasBlockingIssues={board.hasBlockingIssues}
+                blockingIssuesCount={board.blockingIssuesCount}
                 dirty={board.dirty}
                 canApprove={board.canApprove}
                 note={board.note}

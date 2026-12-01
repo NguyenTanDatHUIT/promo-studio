@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Script } from '@shared/schemas';
 import { effectiveRateMultiplier } from '../../../src/main/media/ssml';
 import { edgeTtsProvider, parseEdgeWordBoundaryJson } from '../../../src/main/media/tts/edge';
 import { aggregateCharactersToWords } from '../../../src/main/media/tts/elevenlabs';
+import { mockTtsProvider } from '../../../src/main/media/tts/mock';
 import {
   calculateSceneTimingFrames,
   findLinesAffectedByTerm,
@@ -156,5 +157,58 @@ describe('TtsService caching, preview, and provider helpers', () => {
     expect(effectiveRateMultiplier(1.0, 'slow')).toBeCloseTo(0.85, 2);
     expect(effectiveRateMultiplier(1.0, 'normal')).toBeCloseTo(1.0, 2);
     expect(effectiveRateMultiplier(1.0, 'fast')).toBeCloseTo(1.12, 2);
+  });
+
+  it('reports actualProvider, actualVoice, and fallbackUsed cleanly without reusing failed provider metadata', async () => {
+    const service = new TtsService();
+    const ac = new AbortController();
+    const script: Script = {
+      schemaVersion: 1,
+      projectId: 'p-fallback',
+      language: 'vi',
+      version: 1,
+      status: 'approved',
+      approvedVersion: 1,
+      estimatedSec: 5,
+      lines: [{ id: 'l1', beat: 'hook', text: 'Xin chào mọi người', tags: [] }],
+    };
+
+    const mockRun = await service.synthesizeScriptLines({
+      script,
+      audioRootDir: path.join(workDir, 'normal-mock'),
+      providerId: 'mock',
+      voice: 'mock-vi-default',
+      rate: 1.0,
+      signal: ac.signal,
+    });
+    expect(mockRun.actualProvider).toBe('mock');
+    expect(mockRun.actualVoice).toBe('mock-vi-default');
+    expect(mockRun.fallbackUsed).toBe(false);
+
+    try {
+      vi.spyOn(edgeTtsProvider, 'prepare').mockResolvedValue(undefined);
+      const edgeSynthSpy = vi
+        .spyOn(edgeTtsProvider, 'synthesize')
+        .mockImplementation((req, signal) => mockTtsProvider.synthesize(req, signal));
+
+      const fallbackRun = await service.synthesizeScriptLines({
+        script,
+        audioRootDir: path.join(workDir, 'fallback-edge'),
+        providerId: 'vieneu',
+        voice: 'vieneu-vi-north-female',
+        rate: 1.0,
+        autoFallback: true,
+        signal: ac.signal,
+      });
+
+      expect(fallbackRun.actualProvider).toBe('edge');
+      expect(fallbackRun.actualVoice).toBe('vi-VN-HoaiMyNeural');
+      expect(fallbackRun.fallbackUsed).toBe(true);
+      expect(fallbackRun.clips).toHaveLength(1);
+      expect(edgeSynthSpy).toHaveBeenCalledTimes(1);
+      expect(edgeSynthSpy.mock.calls[0]?.[0].outPath.endsWith('.mp3')).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { VoiceEngineId, VoiceEnglishMode } from '@shared/ipc-contract';
-import { Button, Card, StatusBadge } from '../../components';
+import { Button, Card, ErrorBanner, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { VOICE_LABEL_KEYS } from '../../i18n/keys';
 import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
 
-const VOICE_ENGINES: readonly VoiceEngineId[] = ['vieneu', 'edge', 'elevenlabs', 'mock'] as const;
+const VOICE_ENGINES: readonly VoiceEngineId[] = ['edge', 'vieneu', 'elevenlabs', 'mock'] as const;
 const VOICE_ENGLISH_MODES: readonly VoiceEnglishMode[] = [
   'auto_english',
   'vietnamese_phonetic',
@@ -116,6 +116,22 @@ export function VoiceSettingsTab() {
             </select>
           </div>
 
+          {settings.voiceEngine === 'mock' && (
+            <ErrorBanner
+              tone="warning"
+              message={t('settings.voice.mockWarning')}
+              action={
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => void updateSettings({ voiceEngine: 'edge' }, true)}
+                >
+                  {t('settings.voice.switchToEdge')}
+                </Button>
+              }
+            />
+          )}
+
           <div className="field">
             <label htmlFor="settings-voice-id" className="field__label">
               {t('settings.voice.voiceId')}
@@ -142,7 +158,7 @@ export function VoiceSettingsTab() {
                     aria-pressed={settings.voiceId === preset.id}
                     onClick={() => {
                       setVoiceIdDraft(preset.id);
-                      void updateSettings({ voiceId: preset.id }, true);
+                      void updateSettings({ voiceEngine: 'edge', voiceId: preset.id }, true);
                     }}
                   >
                     {t(preset.labelKey)}

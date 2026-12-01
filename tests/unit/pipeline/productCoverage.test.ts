@@ -21,6 +21,12 @@ import { PipelineOrchestrator } from '../../../src/main/pipeline/orchestrator';
 import type { RenderEngine } from '../../../src/main/render/RenderEngine';
 import { createAppLogger } from '../../../src/main/util/log';
 import { SecretStore, type SecretBackend } from '../../../src/main/util/safeStorage';
+import {
+  formatStoryboardOverflowDetails,
+  getSceneOverflowFields,
+  getStoryboardOverflows,
+  hasSceneOverflow,
+} from '../../../src/renderer/features/storyboard-review/slotLimits';
 
 const TMP_ROOT = path.resolve(process.cwd(), 'tmp', 'vitest-product-coverage');
 
@@ -523,5 +529,81 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
     expect(capturedPrompt).toContain('PRODUCT_NOT_VISIBLE');
     expect(capturedPrompt).toContain('PRODUCT_LOW_QUALITY');
     expect(capturedPrompt).toContain('<dom_inspection>');
+  });
+
+  it('reports exact overflowing scenes and slot fields without false positives on valid boards', () => {
+    const cleanBoard: Storyboard = {
+      schemaVersion: SCHEMA_VERSION,
+      projectId: 'p-slot',
+      scriptVersion: 1,
+      themeId: 'clean-blue',
+      formats: ['9:16'],
+      scenes: [
+        {
+          id: 'sc1',
+          sceneType: 'HookTitle',
+          lineIds: ['s1'],
+          props: { headline: '2 giờ chiều vẫn uể oải?', kicker: 'Giờ chiều công sở' },
+          assetIds: [],
+          transitionIn: 'cut',
+        },
+        {
+          id: 'sc2',
+          sceneType: 'ProductHero',
+          lineIds: ['s2'],
+          props: { productName: 'AeroBrew Pro', tagline: 'Máy pha cà phê cầm tay nhỏ gọn' },
+          assetIds: [],
+          transitionIn: 'fade',
+        },
+        {
+          id: 'sc3',
+          sceneType: 'CtaEndcard',
+          lineIds: ['s3'],
+          props: { cta: 'Đặt ngay hôm nay' },
+          assetIds: [],
+          transitionIn: 'zoom',
+        },
+      ],
+    };
+
+    expect(getStoryboardOverflows(cleanBoard)).toEqual([]);
+    expect(cleanBoard.scenes.some((s) => hasSceneOverflow(s))).toBe(false);
+
+    const overflowBoard: Storyboard = {
+      ...cleanBoard,
+      scenes: [
+        cleanBoard.scenes[0]!,
+        {
+          id: 'sc2',
+          sceneType: 'FeatureTriplet',
+          lineIds: ['s2'],
+          props: {
+            title: 'Điểm nổi bật',
+            items: [
+              { label: 'Cà phê nóng', detail: 'Pha nhanh tại bàn' },
+              {
+                label: 'Tên quá dài vượt mức cho phép của label',
+                detail: 'Mô tả này cũng quá dài vượt giới hạn bốn mươi ký tự của slot detail',
+              },
+            ],
+          },
+          assetIds: [],
+          transitionIn: 'fade',
+        },
+        cleanBoard.scenes[2]!,
+      ],
+    };
+
+    const scene2Fields = getSceneOverflowFields(overflowBoard.scenes[1]!);
+    expect(scene2Fields).toEqual([
+      { field: 'label #2', used: 39, max: 24 },
+      { field: 'detail #2', used: 67, max: 40 },
+    ]);
+    const overflows = getStoryboardOverflows(overflowBoard);
+    expect(overflows).toHaveLength(1);
+    expect(overflows[0]?.sceneIndex).toBe(1);
+    expect(formatStoryboardOverflowDetails(overflows)).toBe(
+      '#2 (FeatureTriplet): label #2 (39/24), detail #2 (67/40)',
+    );
   });
 });

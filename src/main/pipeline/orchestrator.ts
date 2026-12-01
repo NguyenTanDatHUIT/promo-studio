@@ -880,6 +880,15 @@ export class PipelineOrchestrator {
       settings.voiceId ||
       (scriptArt.data.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural');
 
+    if (providerId === 'mock') {
+      this.emitLog(
+        projectId,
+        'voice',
+        'warn',
+        'Voice engine is set to mock (synthetic test tones, no real speech). Switch to Edge TTS in Settings for real voice-over.',
+      );
+    }
+
     const ttsOut = await ttsService.synthesizeScriptLines({
       script: scriptArt.data,
       audioRootDir: path.join(projectFolder, 'audio'),
@@ -905,13 +914,22 @@ export class PipelineOrchestrator {
       signal,
     });
 
+    if (ttsOut.fallbackUsed) {
+      this.emitLog(
+        projectId,
+        'voice',
+        'warn',
+        `Voice engine ${providerId} failed; fell back to ${ttsOut.actualProvider} (${ttsOut.actualVoice}).`,
+      );
+    }
+
     for (const clip of ttsOut.clips) {
       clipsRepo.upsertClip({
         projectId,
         scriptVersion: scriptArt.version,
         lineId: clip.lineId,
-        provider: providerId,
-        voice: defaultVoice,
+        provider: ttsOut.actualProvider,
+        voice: ttsOut.actualVoice,
         spokenText: clip.spokenText,
         textHash: clip.hash,
         relPath: path.relative(projectFolder, clip.audioPath),

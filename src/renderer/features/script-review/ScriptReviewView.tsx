@@ -304,7 +304,14 @@ export function ScriptReviewView() {
           {review && <ScriptIssuesPanel review={review} />}
 
           {!canApprove && (
-            <ErrorBanner tone="warning" message={t('review.script.approveBlocked')} />
+            <ErrorBanner
+              tone={!hasBlockingIssues && unresolvedCount === 0 ? 'info' : 'warning'}
+              message={
+                !hasBlockingIssues && unresolvedCount === 0 && (hasEdits || script.status === 'draft')
+                  ? t('review.script.saveBeforeApprove')
+                  : t('review.script.approveBlocked')
+              }
+            />
           )}
 
           <Card>
@@ -331,7 +338,11 @@ export function ScriptReviewView() {
                     {t('review.script.requestRewrite')}
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant={
+                      hasEdits && !hasBlockingIssues && unresolvedCount === 0
+                        ? 'primary'
+                        : 'secondary'
+                    }
                     disabled={!hasEdits}
                     loading={busyAction === 'save'}
                     onClick={() => void handleSaveEdits()}

@@ -373,6 +373,9 @@ export class TtsService {
     perLine: Record<string, LineVoiceTiming>;
     voiceTrackPath: string;
     totalDurationMs: number;
+    actualProvider: TtsProviderId;
+    actualVoice: string;
+    fallbackUsed: boolean;
   }> {
     const versionDir = path.join(params.audioRootDir, `v${params.script.version}`);
     mkdirSync(versionDir, { recursive: true });
@@ -382,11 +385,13 @@ export class TtsService {
     const primaryProvider = this.getProvider(params.providerId);
     let activeProvider = primaryProvider;
     let activeVoice = params.voice;
+    let fallbackUsed = false;
 
     try {
       await activeProvider.prepare();
     } catch (err) {
       if (params.autoFallback && params.providerId !== 'edge') {
+        fallbackUsed = true;
         activeProvider = this.getProvider('edge');
         activeVoice =
           params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
@@ -457,6 +462,7 @@ export class TtsService {
           : 'wav';
       const targetOut = path.join(versionDir, `${line.id}-${hash}.${ext}`);
       const partOut = path.join(versionDir, `${line.id}-${hash}.part.${ext}`);
+      let clipHash = hash;
 
       let synthRes: Awaited<ReturnType<TtsService['synthesizePreparedLine']>>;
       try {
@@ -478,9 +484,29 @@ export class TtsService {
           throw err;
         }
         if (params.autoFallback && activeProvider.id !== 'edge') {
+          fallbackUsed = true;
           activeProvider = this.getProvider('edge');
           activeVoice =
             params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
+          await activeProvider.prepare();
+          clipHash = computeLineTtsHash({
+            spokenText: norm.spokenText,
+            tags: line.tags,
+            voice: activeVoice,
+            rate: params.rate,
+            providerId: activeProvider.id,
+            modelVersion,
+            englishMode,
+          });
+          const fallbackCodeSwitch = shouldSegmentCodeSwitch({
+            lang: params.script.language,
+            englishMode,
+            segments: norm.segments,
+            providerId: activeProvider.id,
+            voice: activeVoice,
+          });
+          const fallbackExt = !fallbackCodeSwitch ? 'mp3' : 'wav';
+          const fallbackTargetOut = path.join(versionDir, `${line.id}-${clipHash}.${fallbackExt}`);
           synthRes = await this.synthesizePreparedLine({
             provider: activeProvider,
             voice: activeVoice,
@@ -490,7 +516,7 @@ export class TtsService {
             tags: line.tags,
             displayText: line.text,
             norm,
-            outPath: targetOut,
+            outPath: fallbackTargetOut,
             signal: params.signal,
           });
         } else {
@@ -532,7 +558,7 @@ export class TtsService {
 
       clips.push({
         lineId: line.id,
-        hash,
+        hash: clipHash,
         audioPath: synthRes.audioPath,
         durationMs,
         spokenText: norm.spokenText,
@@ -577,6 +603,9 @@ export class TtsService {
       perLine,
       voiceTrackPath: concatted.outputPath,
       totalDurationMs: Math.max(cursorMs, concatted.durationMs),
+      actualProvider: activeProvider.id,
+      actualVoice: activeVoice,
+      fallbackUsed,
     };
   }
 }

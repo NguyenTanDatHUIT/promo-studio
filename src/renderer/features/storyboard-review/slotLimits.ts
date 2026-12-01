@@ -1,6 +1,19 @@
-import type { SceneTypeId, StoryboardScene } from '@shared/schemas/script-storyboard';
+import type { SceneTypeId, Storyboard, StoryboardScene } from '@shared/schemas/script-storyboard';
 
 const segmenter = new Intl.Segmenter('vi', { granularity: 'grapheme' });
+
+export interface SceneOverflowField {
+  field: string;
+  used: number;
+  max: number;
+}
+
+export interface StoryboardOverflowEntry {
+  sceneIndex: number;
+  sceneId: string;
+  sceneType: SceneTypeId;
+  fields: SceneOverflowField[];
+}
 
 export function countGraphemes(text: string): number {
   let count = 0;
@@ -48,32 +61,68 @@ export function getSlotLimit(sceneType: SceneTypeId, key: string): number | null
   return SCENE_SLOT_LIMITS[sceneType][key] ?? null;
 }
 
-export function hasSceneOverflow(scene: StoryboardScene): boolean {
+export function getSceneOverflowFields(scene: StoryboardScene): SceneOverflowField[] {
+  const fields: SceneOverflowField[] = [];
   for (const [key, val] of Object.entries(scene.props)) {
     if (isAssetPropKey(key)) continue;
     const limit = getSlotLimit(scene.sceneType, key);
-    if (typeof val === 'string' && limit !== null && countGraphemes(val.trim()) > limit) {
-      return true;
+    if (typeof val === 'string' && limit !== null) {
+      const used = countGraphemes(val.trim());
+      if (used > limit) {
+        fields.push({ field: key, used, max: limit });
+      }
     }
     if (Array.isArray(val)) {
-      for (const item of val) {
-        if (typeof item === 'string' && limit !== null && countGraphemes(item.trim()) > limit) {
-          return true;
-        }
-        if (item && typeof item === 'object') {
+      val.forEach((item, itemIdx) => {
+        if (typeof item === 'string' && limit !== null) {
+          const used = countGraphemes(item.trim());
+          if (used > limit) {
+            fields.push({ field: `${key} #${itemIdx + 1}`, used, max: limit });
+          }
+        } else if (item && typeof item === 'object') {
           for (const [subKey, subVal] of Object.entries(item as Record<string, unknown>)) {
             const subLimit = getSlotLimit(scene.sceneType, subKey);
-            if (
-              typeof subVal === 'string' &&
-              subLimit !== null &&
-              countGraphemes(subVal.trim()) > subLimit
-            ) {
-              return true;
+            if (typeof subVal === 'string' && subLimit !== null) {
+              const used = countGraphemes(subVal.trim());
+              if (used > subLimit) {
+                fields.push({ field: `${subKey} #${itemIdx + 1}`, used, max: subLimit });
+              }
             }
           }
         }
-      }
+      });
     }
   }
-  return false;
+  return fields;
+}
+
+export function hasSceneOverflow(scene: StoryboardScene): boolean {
+  return getSceneOverflowFields(scene).length > 0;
+}
+
+export function getStoryboardOverflows(board: Storyboard): StoryboardOverflowEntry[] {
+  const entries: StoryboardOverflowEntry[] = [];
+  board.scenes.forEach((scene, sceneIndex) => {
+    const fields = getSceneOverflowFields(scene);
+    if (fields.length > 0) {
+      entries.push({
+        sceneIndex,
+        sceneId: scene.id,
+        sceneType: scene.sceneType,
+        fields,
+      });
+    }
+  });
+  return entries;
+}
+
+export function formatStoryboardOverflowDetails(overflows: readonly StoryboardOverflowEntry[]): string {
+  return overflows
+    .map(
+      (entry) =>
+        `#${entry.sceneIndex + 1} (${entry.sceneType}): ${entry.fields
+          .map((f) => `${f.field} (${f.used}/${f.max})`)
+          .join(', ')}`,
+    )
+    .join('; ');
 }

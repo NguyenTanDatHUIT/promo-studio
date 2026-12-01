@@ -9,7 +9,7 @@ import type { SceneTypeId, Storyboard, StoryboardScene } from '@shared/schemas/s
 import { useT } from '../../i18n';
 import { extractFailure, ipc, type UiErrorInfo } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
-import { hasSceneOverflow } from '../storyboard-review/slotLimits';
+import { hasSceneOverflow as _hasSceneOverflow, getStoryboardOverflows } from '../storyboard-review/slotLimits';
 import { buildDefaultScene, getCatalogEntry } from './sceneCatalogData';
 
 export function useStudioBoard(activeProjectId: string | null) {
@@ -75,14 +75,16 @@ export function useStudioBoard(activeProjectId: string | null) {
   const version = data?.version ?? null;
   const review = data?.review ?? null;
   const approval = data?.approval ?? null;
+  const projectAssets = data?.assets ?? [];
   const selectedScene = editedBoard?.scenes[selectedIdx] ?? null;
 
-  const anyOverflow = Boolean(editedBoard?.scenes.some((scene) => hasSceneOverflow(scene)));
-  const hasBlockingIssues = Boolean(
-    review &&
-      (!review.passed ||
-        review.issues.some((i) => i.severity === 'blocker' || i.severity === 'major')),
-  );
+  void _hasSceneOverflow;
+  const overflows = editedBoard ? getStoryboardOverflows(editedBoard) : [];
+  const anyOverflow = overflows.length > 0;
+  const blockingIssuesCount = review
+    ? review.issues.filter((i) => i.severity === 'blocker' || i.severity === 'major').length
+    : 0;
+  const hasBlockingIssues = Boolean(review && (!review.passed || blockingIssuesCount > 0));
   const canApprove = Boolean(
     editedBoard && version !== null && !dirty && !anyOverflow && !hasBlockingIssues,
   );
@@ -245,6 +247,11 @@ export function useStudioBoard(activeProjectId: string | null) {
     busyAction,
     review,
     approval,
+    projectAssets,
+    overflows,
+    anyOverflow,
+    hasBlockingIssues,
+    blockingIssuesCount,
     canApprove,
     loadWorkspace,
     updateSelectedScene,
