@@ -232,7 +232,9 @@ describe('P0 Regression: Project-Relative Assets, Post-Load Image Check & Theme 
             naturalWidth: img.naturalWidth,
           })),
       );
-      expect(widths.length).toBe(2);
+      expect(widths.length).toBeGreaterThanOrEqual(2);
+      expect(widths.some((item) => item.src?.includes('0_prod-a.jpg'))).toBe(true);
+      expect(widths.some((item) => item.src?.includes('1_logo-1.png'))).toBe(true);
       for (const item of widths) {
         expect(item.naturalWidth).toBeGreaterThan(0);
       }
