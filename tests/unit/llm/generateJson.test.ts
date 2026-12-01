@@ -2,6 +2,7 @@ import { AppError, toIpcFailure } from '@shared/errors';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  formatZodValidationSummary,
   generateJson,
   PROMPT_INJECTION_SYSTEM_GUARD,
   wrapUserContent,
@@ -94,7 +95,42 @@ describe('generateJson & prompt-injection guard', () => {
 
     expect(caught).toBeInstanceOf(AppError);
     expect(toIpcFailure(caught)).toMatchObject({ ok: false, code: 'LLM_BAD_JSON' });
+    expect((caught as Error).message).toContain('title');
+    expect((caught as AppError).params).toMatchObject({
+      agent: 'scriptwriter',
+      cli: 'claude',
+      reason: expect.stringContaining('title'),
+    });
     expect(calls).toHaveLength(3);
+  });
+
+  it('expands z.union validation errors and passes anyOf schemas in prompt', async () => {
+    const UnionSchema = z.union([
+      z.object({ scenes: z.array(z.string()).min(3) }),
+      z.object({ needsScriptChange: z.string().min(1) }),
+    ]);
+
+    const parsed = UnionSchema.safeParse({ scenes: ['a'] });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      const summary = formatZodValidationSummary(parsed.error);
+      expect(summary).not.toBe('root: Invalid input');
+      expect(summary).toMatch(/scenes|needsScriptChange/);
+    }
+
+    const { adapter, calls } = createMockAdapter(async (_req, _sig, idx) =>
+      idx === 0 ? '{"scenes":["only-one"]}' : '{"needsScriptChange":"Missing pricing info"}',
+    );
+    const out = await generateJson({
+      agent: 'storyboarder',
+      adapter,
+      prompt: 'Plan scenes',
+      schema: UnionSchema,
+      maxRetries: 1,
+    });
+    expect(out).toEqual({ needsScriptChange: 'Missing pricing info' });
+    expect(calls[0]?.prompt).toContain('<schema>');
+    expect(calls[1]?.prompt).toContain('scenes');
   });
 
   it('retries once on transient CLI_TIMEOUT / LLM_UNAVAILABLE and never retries CLI_QUOTA', async () => {

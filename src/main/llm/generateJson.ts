@@ -47,10 +47,26 @@ export function buildPromptWithSchemaInstruction(
   ].join('\n');
 }
 
+function formatZodIssues(issues: readonly ZodError['issues'][number][], depth = 0): string[] {
+  const parts: string[] = [];
+  for (const issue of issues) {
+    if (issue.code === 'invalid_union' && issue.unionErrors.length > 0 && depth < 3) {
+      let bestBranch = issue.unionErrors[0]!;
+      for (const branch of issue.unionErrors) {
+        if (branch.issues.length < bestBranch.issues.length) {
+          bestBranch = branch;
+        }
+      }
+      parts.push(...formatZodIssues(bestBranch.issues, depth + 1));
+    } else {
+      parts.push(`${issue.path.join('.') || 'root'}: ${issue.message}`);
+    }
+  }
+  return parts;
+}
+
 export function formatZodValidationSummary(error: ZodError): string {
-  const joined = error.issues
-    .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
-    .join('; ');
+  const joined = formatZodIssues(error.issues).join('; ');
   if (joined.length <= MAX_REPAIR_SUMMARY_CHARS) {
     return joined;
   }
@@ -108,7 +124,11 @@ function resolveJsonSchema<T>(
     const generated = zodToJsonSchema(
       schema as unknown as Parameters<typeof zodToJsonSchema>[0],
     ) as Record<string, unknown>;
-    return generated.type === 'object' ? generated : undefined;
+    return generated.type === 'object' ||
+      Array.isArray(generated.anyOf) ||
+      Array.isArray(generated.oneOf)
+      ? generated
+      : undefined;
   } catch {
     return undefined;
   }
@@ -139,6 +159,7 @@ export async function generateJson<T>(
   const basePrompt = buildPromptWithSchemaInstruction(params.prompt, resolvedJsonSchema);
 
   let repairSuffix = '';
+  let lastValidationSummary = '';
   let transientRetried = false;
 
   try {
@@ -190,6 +211,7 @@ export async function generateJson<T>(
         extracted = extractJson(result.text);
       } catch (extractErr) {
         const msg = extractErr instanceof Error ? extractErr.message : 'Invalid JSON syntax';
+        lastValidationSummary = msg;
         repairSuffix = buildRepairNote(msg);
         continue;
       }
@@ -199,13 +221,19 @@ export async function generateJson<T>(
         return parsed.data;
       }
 
-      repairSuffix = buildRepairNote(formatZodValidationSummary(parsed.error));
+      lastValidationSummary = formatZodValidationSummary(parsed.error);
+      repairSuffix = buildRepairNote(lastValidationSummary);
     }
 
-    throw new LlmCliError('LLM_BAD_JSON', `Agent ${params.agent} failed JSON schema validation after retries`, {
-      agent: params.agent,
-      cli: params.adapter.id,
-    });
+    throw new LlmCliError(
+      'LLM_BAD_JSON',
+      `Agent ${params.agent} failed JSON schema validation after retries${lastValidationSummary ? ` (${lastValidationSummary})` : ''}`,
+      {
+        agent: params.agent,
+        cli: params.adapter.id,
+        ...(lastValidationSummary ? { reason: lastValidationSummary } : {}),
+      },
+    );
   } finally {
     params.signal?.removeEventListener('abort', forwardAbort);
     if (ownTempDir) {

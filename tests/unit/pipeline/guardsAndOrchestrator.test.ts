@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { zodToJsonSchema } from 'zod-to-json-schema';
 import { AppError } from '@shared/errors';
 import {
   SCHEMA_VERSION,
@@ -10,6 +11,8 @@ import {
   type Storyboard,
 } from '@shared/schemas';
 import { evaluateScriptGuard, evaluateStoryboardGuard } from '../../../src/main/agents/guards';
+import { runStoryboarder, StoryboarderResponseSchema } from '../../../src/main/agents/storyboarder';
+import { buildDefaultSettings } from '../../../src/main/db/repos/settingsRepo';
 import { openAppDatabase } from '../../../src/main/db/client';
 import { EventsRepo } from '../../../src/main/db/repos/eventsRepo';
 import { IngestRepo } from '../../../src/main/db/repos/ingestRepo';
@@ -504,6 +507,119 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
     } finally {
       db.close();
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('exposes top-level object JSON schema for storyboarder and hydrates omitted/nullable fields', async () => {
+    const jsonSchema = zodToJsonSchema(StoryboarderResponseSchema) as Record<string, unknown>;
+    expect(jsonSchema.type).toBe('object');
+
+    const input = makeInput('p-sb-hydrate');
+    const script: Script = {
+      schemaVersion: SCHEMA_VERSION,
+      projectId: input.projectId,
+      language: 'vi',
+      version: 7,
+      status: 'approved',
+      approvedVersion: 7,
+      estimatedSec: 15,
+      lines: [
+        { id: 's1', beat: 'hook', text: 'Nước bạn uống sạch chưa?', tags: [] },
+        { id: 's2', beat: 'solution', text: 'Máy lọc nước lắp tại vòi.', tags: [] },
+        { id: 's3', beat: 'cta', text: 'Đặt hàng hôm nay.', tags: [] },
+      ],
+    };
+
+    const settings = buildDefaultSettings('vi');
+    let capturedJsonSchema: Record<string, unknown> | undefined;
+    const sbOut = await runStoryboarder(
+      { script, input, themeId: 'clean-blue' },
+      {
+        settings,
+        signal: new AbortController().signal,
+        resolveAdapterImpl: async () => ({
+          id: 'agy',
+          supportsImages: false,
+          async detect() {
+            return { id: 'agy', found: true, supportsImages: false };
+          },
+          async run(req) {
+            capturedJsonSchema = req.jsonSchema;
+            // LLM omits top-level metadata and uses null on optional fields
+            return {
+              text: JSON.stringify({
+                needsScriptChange: null,
+                scenes: [
+                  {
+                    id: 'sc1',
+                    sceneType: 'HookTitle',
+                    lineIds: ['s1'],
+                    props: { headline: 'Nước sạch chưa?' },
+                    assetIds: null,
+                    transitionIn: null,
+                    minSec: null,
+                  },
+                  {
+                    id: 'sc2',
+                    sceneType: 'ProductHero',
+                    lineIds: ['s2'],
+                    props: { productName: 'Máy lọc' },
+                    assetIds: ['img-1'],
+                    transitionIn: 'fade',
+                  },
+                  {
+                    id: 'sc3',
+                    sceneType: 'CtaEndcard',
+                    lineIds: ['s3'],
+                    props: { headline: 'Đặt hàng hôm nay' },
+                    assetIds: [],
+                    transitionIn: 'zoom',
+                  },
+                ],
+              }),
+              raw: '',
+              durationMs: 10,
+            };
+          },
+        }),
+      },
+    );
+
+    expect(capturedJsonSchema?.type).toBe('object');
+    expect('storyboard' in sbOut).toBe(true);
+    if ('storyboard' in sbOut) {
+      expect(sbOut.storyboard.projectId).toBe('p-sb-hydrate');
+      expect(sbOut.storyboard.scriptVersion).toBe(7);
+      expect(sbOut.storyboard.formats).toEqual(['9:16']);
+      expect(sbOut.storyboard.scenes[0]?.assetIds).toEqual([]);
+      expect(sbOut.storyboard.scenes[0]?.transitionIn).toBe('fade');
+      expect('minSec' in (sbOut.storyboard.scenes[0] ?? {})).toBe(false);
+    }
+
+    const changeOut = await runStoryboarder(
+      { script, input, themeId: 'clean-blue' },
+      {
+        settings,
+        signal: new AbortController().signal,
+        resolveAdapterImpl: async () => ({
+          id: 'agy',
+          supportsImages: false,
+          async detect() {
+            return { id: 'agy', found: true, supportsImages: false };
+          },
+          async run() {
+            return {
+              text: JSON.stringify({ needsScriptChange: 'Thiếu dữ liệu giá', scenes: null }),
+              raw: '',
+              durationMs: 10,
+            };
+          },
+        }),
+      },
+    );
+    expect('needsScriptChange' in changeOut).toBe(true);
+    if ('needsScriptChange' in changeOut) {
+      expect(changeOut.needsScriptChange).toBe('Thiếu dữ liệu giá');
     }
   });
 });

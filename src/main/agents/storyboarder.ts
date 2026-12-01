@@ -1,15 +1,45 @@
 import { z } from 'zod';
-import { ProjectInput, Script, Storyboard } from '@shared/schemas';
+import {
+  AspectRatio,
+  ProjectInput,
+  SCHEMA_VERSION,
+  SceneTypeId,
+  Script,
+  Storyboard,
+} from '@shared/schemas';
 import { wrapUserContent } from '../llm';
 import { runRoleJson, type AgentRunContext } from './cliRunner';
 import { loadKnowledge, renderPrompt } from './promptLoader';
 
-const StoryboardOrChangeSchema = z.union([
-  Storyboard,
-  z.object({
-    needsScriptChange: z.string().min(1),
-  }),
-]);
+export const StoryboarderSceneResponseSchema = z.object({
+  id: z.string().min(1),
+  sceneType: SceneTypeId,
+  lineIds: z.array(z.string()).min(1),
+  props: z.record(z.unknown()).default({}),
+  assetIds: z.array(z.string()).nullable().optional(),
+  transitionIn: z.enum(['cut', 'fade', 'slide', 'zoom', 'wipe']).nullable().optional(),
+  minSec: z.number().positive().nullable().optional(),
+});
+
+export const StoryboarderResponseSchema = z
+  .object({
+    schemaVersion: z.literal(SCHEMA_VERSION).optional(),
+    projectId: z.string().optional(),
+    scriptVersion: z.number().int().optional(),
+    themeId: z.string().optional(),
+    formats: z.array(AspectRatio).min(1).optional(),
+    scenes: z.array(StoryboarderSceneResponseSchema).nullable().optional(),
+    needsScriptChange: z.string().nullable().optional(),
+  })
+  .refine(
+    (v) => Boolean(v.needsScriptChange?.trim()) || (Array.isArray(v.scenes) && v.scenes.length >= 3),
+    {
+      message:
+        'Provide either scenes (at least 3 StoryboardScene items) or a non-empty needsScriptChange string.',
+    },
+  );
+
+export type StoryboarderResponse = z.infer<typeof StoryboarderResponseSchema>;
 
 export type StoryboarderOutput =
   | {
@@ -59,32 +89,45 @@ export async function runStoryboarder(
     ? `${text}\n\n<previous_storyboard_review>${JSON.stringify(params.previousReview)}</previous_storyboard_review>`
     : text;
 
-  const res = await runRoleJson<Storyboard | { needsScriptChange: string }>({
+  const res = await runRoleJson<StoryboarderResponse>({
     role: 'storyboarder',
-    schema: StoryboardOrChangeSchema,
+    schema: StoryboarderResponseSchema,
     prompt: promptText,
     promptVersion: version,
     timeoutSecOverride: Math.max(ctx.settings.cliTimeoutSec, 420),
     ctx,
   });
 
-  if ('needsScriptChange' in res.data) {
+  const changeReason = res.data.needsScriptChange?.trim();
+  if (changeReason) {
     return {
-      needsScriptChange: res.data.needsScriptChange,
+      needsScriptChange: changeReason,
       promptVersion: version,
       producedBy: res.producedBy,
     };
   }
 
-  const parsedSb = Storyboard.parse(res.data);
+  const normalizedScenes = (res.data.scenes ?? []).map((s) => ({
+    id: s.id,
+    sceneType: s.sceneType,
+    lineIds: s.lineIds,
+    props: s.props ?? {},
+    assetIds: s.assetIds ?? [],
+    transitionIn: s.transitionIn ?? ('fade' as const),
+    ...(s.minSec != null ? { minSec: s.minSec } : {}),
+  }));
+
+  const parsedSb = Storyboard.parse({
+    schemaVersion: SCHEMA_VERSION,
+    projectId: input.projectId,
+    scriptVersion: script.version,
+    themeId,
+    formats: input.formats,
+    scenes: normalizedScenes,
+  });
+
   return {
-    storyboard: {
-      ...parsedSb,
-      projectId: input.projectId,
-      scriptVersion: script.version,
-      themeId,
-      formats: input.formats,
-    },
+    storyboard: parsedSb,
     promptVersion: version,
     producedBy: res.producedBy,
   };
