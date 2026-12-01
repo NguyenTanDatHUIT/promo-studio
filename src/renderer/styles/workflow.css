@@ -251,6 +251,7 @@
 }
 
 .wf-node__icon {
+  position: relative;
   width: 24px;
   height: 24px;
   flex: none;
@@ -305,10 +306,21 @@
 }
 
 .wf-node--running .wf-node__icon {
-  border-color: var(--wf-running);
-  border-top-color: transparent;
+  position: relative;
+  border-color: transparent;
   color: var(--c-info);
+  animation: none;
+}
+
+.wf-node--running .wf-node__icon::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--wf-running);
+  border-top-color: transparent;
   animation: ps-spin 1s linear infinite;
+  pointer-events: none;
 }
 
 .wf-node--running::after {
@@ -425,10 +437,18 @@
   animation-play-state: paused !important;
 }
 
+.wf-stage-shell--paused .wf-node--running .wf-node__icon::before {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wf-node--waiting,
   .wf-node--running {
     border-width: 3px;
+  }
+  .wf-node--running .wf-node__icon::before {
+    animation: none;
+    border-top-color: var(--wf-running);
   }
   .wf-edge--active,
   .wf-edge--loop-on {
@@ -443,6 +463,11 @@
 :root[data-reduced-motion="true"] .wf-node--waiting,
 :root[data-reduced-motion="true"] .wf-node--running {
   border-width: 3px;
+}
+
+:root[data-reduced-motion="true"] .wf-node--running .wf-node__icon::before {
+  animation: none;
+  border-top-color: var(--wf-running);
 }
 
 :root[data-reduced-motion="true"] .wf-edge--active,

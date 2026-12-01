@@ -178,7 +178,7 @@ export async function navigateSidebar(page: Page, lang: Lang, key: Parameters<ty
 }
 
 const RAW_KEY_PATTERN =
-  /\b(?:app|nav|common|theme|lang|onboarding|library|wizard|workflow|review|result|settings|about|error)\.[a-z0-9_.]+/i;
+  /\b(?:app|nav|common|theme|lang|onboarding|library|wizard|workflow|review|result|settings|about|error|studio)\.[a-z0-9_.]+/i;
 const UNRESOLVED_PLACEHOLDER_PATTERN = /\{[a-zA-Z0-9_]+\}/;
 
 export async function assertNoHardcodedStrings(page: Page, screenName: string): Promise<void> {

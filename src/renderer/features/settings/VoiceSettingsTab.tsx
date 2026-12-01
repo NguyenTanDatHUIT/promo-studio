@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { VoiceEngineId } from '@shared/ipc-contract';
+import type { VoiceEngineId, VoiceEnglishMode } from '@shared/ipc-contract';
 import { Button, Card, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { VOICE_LABEL_KEYS } from '../../i18n/keys';
@@ -7,6 +7,17 @@ import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
 
 const VOICE_ENGINES: readonly VoiceEngineId[] = ['vieneu', 'edge', 'elevenlabs', 'mock'] as const;
+const VOICE_ENGLISH_MODES: readonly VoiceEnglishMode[] = [
+  'auto_english',
+  'vietnamese_phonetic',
+] as const;
+
+const EDGE_VOICE_PRESETS: ReadonlyArray<{ id: string; labelKey: 'settings.voice.preset.hoaiMy' | 'settings.voice.preset.namMinh' | 'settings.voice.preset.avaMultilingual' | 'settings.voice.preset.andrewMultilingual' }> = [
+  { id: 'vi-VN-HoaiMyNeural', labelKey: 'settings.voice.preset.hoaiMy' },
+  { id: 'vi-VN-NamMinhNeural', labelKey: 'settings.voice.preset.namMinh' },
+  { id: 'en-US-AvaMultilingualNeural', labelKey: 'settings.voice.preset.avaMultilingual' },
+  { id: 'en-US-AndrewMultilingualNeural', labelKey: 'settings.voice.preset.andrewMultilingual' },
+] as const;
 
 export function VoiceSettingsTab() {
   const { t, tError } = useT();
@@ -120,6 +131,51 @@ export function VoiceSettingsTab() {
                 if (event.key === 'Enter') event.currentTarget.blur();
               }}
             />
+            <div className="stack-xs" style={{ marginTop: 6 }}>
+              <span className="field__hint">{t('settings.voice.presetsLabel')}</span>
+              <div className="row-wrap" role="group" aria-label={t('settings.voice.presetsLabel')}>
+                {EDGE_VOICE_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    size="sm"
+                    variant={settings.voiceId === preset.id ? 'primary' : 'secondary'}
+                    aria-pressed={settings.voiceId === preset.id}
+                    onClick={() => {
+                      setVoiceIdDraft(preset.id);
+                      void updateSettings({ voiceId: preset.id }, true);
+                    }}
+                  >
+                    {t(preset.labelKey)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="settings-voice-english-mode" className="field__label">
+              {t('settings.voice.englishModeLabel')}
+            </label>
+            <select
+              id="settings-voice-english-mode"
+              className="select"
+              value={settings.voiceEnglishMode}
+              onChange={(event) => {
+                void updateSettings(
+                  { voiceEnglishMode: event.target.value as VoiceEnglishMode },
+                  true,
+                );
+              }}
+            >
+              {VOICE_ENGLISH_MODES.map((mode) => (
+                <option key={mode} value={mode}>
+                  {mode === 'auto_english'
+                    ? t('settings.voice.englishModeAuto')
+                    : t('settings.voice.englishModePhonetic')}
+                </option>
+              ))}
+            </select>
+            <span className="field__hint">{t('settings.voice.englishModeHint')}</span>
           </div>
 
           <div className="field">

@@ -4,6 +4,17 @@ Tổng hợp từ `OUTSTANDING-ISSUES.md`, `agent-spec/19-PHASE-CHECKLIST.md`, v
 
 ---
 
+## 0. Danh sách chờ sửa từ test thực tế (đã hoàn tất)
+
+1. ~~**Icon bên trong vòng loading của node đang chạy (`running`) bị xoay theo vòng tròn**~~ — **ĐÃ SỬA**
+   - **Giải pháp:** Tách vòng tròn xoay (`border-top-color: transparent` + `animation: ps-spin`) sang pseudo-element `.wf-node--running .wf-node__icon::before` trong `src/renderer/styles/workflow.css` và giữ `.wf-node__icon` đứng yên (`animation: none`), tắt xoay khi `.wf-stage-shell--paused` hoặc `prefers-reduced-motion` / `data-reduced-motion="true"`. Đã khóa hồi quy trong `tests/e2e/02-workflow-visualizer.spec.ts`.
+2. ~~**Auto-English code-switched TTS & Edge Multilingual presets**~~ — **ĐÃ HOÀN TẤT**
+   - Hỗ trợ `voiceEnglishMode` (`auto_english` mặc định / `vietnamese_phonetic`), đọc tự nhiên từ tiếng Anh trong lời thoại tiếng Việt (hiển thị badge `EN · <từ>` có tùy chọn ghi đè phát âm nhưng không chặn duyệt), cùng preset giọng Edge Multilingual (`en-US-AvaMultilingualNeural`, `en-US-AndrewMultilingualNeural`).
+3. ~~**Nâng cấp giao diện CapCut Desktop Studio UI (Level 1)**~~ — **ĐÃ HOÀN TẤT**
+   - Bảng màu studio Light/Dark mới trong `tokens.css`, Top Studio Bar 52px kèm pill dự án và nút **Xuất video**, màn Thư viện kiểu Studio (hero card + lưới card 16:9), và Studio 4-panel (`StudioResourcePanel`, `StudioPreview`, `StudioInspector`, `StudioTimeline`) với 3 track (Cảnh, Giọng đọc, Phụ đề).
+
+---
+
 ## 1. Mức P0 — Bắt buộc làm trước khi phát hành cho người dùng cuối
 
 1. **Cài đặt và chạy thử trên một máy ảo (VM) Windows 10/11 sạch tách biệt**

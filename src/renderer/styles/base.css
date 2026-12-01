@@ -91,6 +91,28 @@
   flex-wrap: wrap;
 }
 
+.topbar__project-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text);
+  max-width: 360px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar__project-pill-meta {
+  color: var(--c-text-muted);
+  font-weight: var(--fw-medium);
+}
+
 .app-body {
   display: flex;
   flex: 1;
@@ -180,10 +202,25 @@
   overflow-y: auto;
 }
 
+.main-content--studio {
+  padding: var(--space-3);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .content-container {
   max-width: 1280px;
   margin: 0 auto;
   width: 100%;
+}
+
+.content-container--studio {
+  max-width: none;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .prose-limit {

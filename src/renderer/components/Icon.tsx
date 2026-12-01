@@ -15,7 +15,20 @@ export type IconName =
   | 'monitor'
   | 'sidebar'
   | 'sparkles'
-  | 'volume';
+  | 'volume'
+  | 'plus'
+  | 'play'
+  | 'pause'
+  | 'film'
+  | 'layers'
+  | 'sliders'
+  | 'type'
+  | 'image'
+  | 'trash'
+  | 'upload'
+  | 'chevronUp'
+  | 'chevronDown'
+  | 'aspect';
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -131,6 +144,89 @@ export function Icon({ name, size = 20, label, ...rest }: IconProps) {
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
           <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </>
+      )}
+      {name === 'plus' && (
+        <>
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </>
+      )}
+      {name === 'play' && <polygon points="6 4 20 12 6 20 6 4" />}
+      {name === 'pause' && (
+        <>
+          <rect x="6" y="4" width="4" height="16" />
+          <rect x="14" y="4" width="4" height="16" />
+        </>
+      )}
+      {name === 'film' && (
+        <>
+          <rect x="2" y="4" width="20" height="16" rx="2" />
+          <path d="M7 4v16" />
+          <path d="M17 4v16" />
+          <path d="M2 12h20" />
+          <path d="M2 8h5" />
+          <path d="M2 16h5" />
+          <path d="M17 8h5" />
+          <path d="M17 16h5" />
+        </>
+      )}
+      {name === 'layers' && (
+        <>
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 12 12 17 22 12" />
+          <polyline points="2 17 12 22 22 17" />
+        </>
+      )}
+      {name === 'sliders' && (
+        <>
+          <line x1="4" y1="21" x2="4" y2="14" />
+          <line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" />
+          <line x1="20" y1="12" x2="20" y2="3" />
+          <line x1="1" y1="14" x2="7" y2="14" />
+          <line x1="9" y1="8" x2="15" y2="8" />
+          <line x1="17" y1="16" x2="23" y2="16" />
+        </>
+      )}
+      {name === 'type' && (
+        <>
+          <polyline points="4 7 4 4 20 4 20 7" />
+          <line x1="9" y1="20" x2="15" y2="20" />
+          <line x1="12" y1="4" x2="12" y2="20" />
+        </>
+      )}
+      {name === 'image' && (
+        <>
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </>
+      )}
+      {name === 'trash' && (
+        <>
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+          <path d="M10 11v6" />
+          <path d="M14 11v6" />
+          <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+        </>
+      )}
+      {name === 'upload' && (
+        <>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </>
+      )}
+      {name === 'chevronUp' && <polyline points="18 15 12 9 6 15" />}
+      {name === 'chevronDown' && <polyline points="6 9 12 15 18 9" />}
+      {name === 'aspect' && (
+        <>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M7 9h4v6H7z" />
         </>
       )}
     </svg>

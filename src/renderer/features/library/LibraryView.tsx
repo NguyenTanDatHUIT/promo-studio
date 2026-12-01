@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ProjectStatus, ProjectSummary } from '@shared/ipc-contract';
 import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
-import { PROJECT_STATUS_KEYS } from '../../i18n/keys';
+import { PROJECT_STATUS_KEYS, WIZARD_THEME_KEYS, type VideoThemeId } from '../../i18n/keys';
 import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
 
@@ -97,16 +97,26 @@ export function LibraryView() {
     <div className="stack-lg">
       <div className="row-between">
         <h1>{t('library.title')}</h1>
-        <div className="row-wrap">
-          <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
-            {t('library.runOnboarding')}
-          </Button>
-          <Button variant="primary" onClick={() => setActiveView('wizard')}>
-            <Icon name="sparkles" size={16} />
-            <span>{t('nav.newProject')}</span>
-          </Button>
-        </div>
+        <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
+          {t('library.runOnboarding')}
+        </Button>
       </div>
+
+      <section className="studio-hero" aria-label={t('library.heroTitle')}>
+        <div className="studio-hero__copy">
+          <div className="studio-hero__badge" aria-hidden="true">
+            <Icon name="plus" size={24} />
+          </div>
+          <div>
+            <h2 className="studio-hero__title">{t('library.heroTitle')}</h2>
+            <p className="studio-hero__sub">{t('library.heroSubtitle')}</p>
+          </div>
+        </div>
+        <Button variant="primary" onClick={() => setActiveView('wizard')}>
+          <Icon name="plus" size={16} />
+          <span>{t('library.heroCta')}</span>
+        </Button>
+      </section>
 
       {projects.length > 0 && (
         <div className="row-wrap">
@@ -167,18 +177,19 @@ export function LibraryView() {
       ) : filteredProjects.length === 0 ? (
         <ErrorBanner tone="info" message={t('library.noMatches')} />
       ) : (
-        <div className="grid-2">
+        <div className="studio-project-grid">
           {filteredProjects.map((project) => {
             const isResume =
               project.status === 'waiting' ||
               project.status === 'error' ||
               project.status === 'cancelled';
+            const themeKey = WIZARD_THEME_KEYS[project.themeId as VideoThemeId];
 
             return (
               <Card
                 key={project.id}
                 title={project.name}
-                subtitle={project.folder}
+                subtitle={themeKey ? t(themeKey) : project.themeId}
                 actions={
                   <div className="menu-wrap">
                     <Button
@@ -195,6 +206,17 @@ export function LibraryView() {
                     </Button>
                     {openMenuId === project.id && (
                       <div className="menu-popover" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="menu-popover__item"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            void openProjectWorkspace(project.id, 'studio');
+                          }}
+                        >
+                          {t('library.menu.openStudio')}
+                        </button>
                         <button
                           type="button"
                           role="menuitem"
@@ -260,15 +282,27 @@ export function LibraryView() {
                   </div>
                 }
               >
-                <div className="stack-md">
-                  <div className="row-between">
-                    <StatusBadge tone={badgeTone(project.status)}>
-                      {t(PROJECT_STATUS_KEYS[project.status])}
-                    </StatusBadge>
-                    <span className="field__hint tabular-nums">
-                      {project.formats.join(' · ')} ·{' '}
-                      {t('wizard.duration.sec', { n: project.durationSec })}
-                    </span>
+                <div className="studio-project-card">
+                  <div className="studio-thumb">
+                    <div className="studio-thumb__top">
+                      <StatusBadge tone={badgeTone(project.status)}>
+                        {t(PROJECT_STATUS_KEYS[project.status])}
+                      </StatusBadge>
+                      <span className="badge tabular-nums">
+                        {project.formats.join(' · ')}
+                      </span>
+                    </div>
+
+                    <div className="studio-thumb__center" aria-hidden="true">
+                      <Icon name="film" size={26} />
+                    </div>
+
+                    <div className="studio-thumb__meta">
+                      <span className="tabular-nums">
+                        {t('wizard.duration.sec', { n: project.durationSec })}
+                      </span>
+                      <span>{project.language.toUpperCase()}</span>
+                    </div>
                   </div>
 
                   {confirmDeleteId === project.id ? (
@@ -307,6 +341,13 @@ export function LibraryView() {
                       <Button
                         size="sm"
                         variant="primary"
+                        onClick={() => void openProjectWorkspace(project.id, 'studio')}
+                      >
+                        {t('library.menu.openStudio')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
                         onClick={() => void openProjectWorkspace(project.id, 'workflow')}
                       >
                         {t('library.menu.openWorkflow')}
@@ -314,7 +355,7 @@ export function LibraryView() {
                       {project.status !== 'done' && (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="ghost"
                           loading={startingId === project.id}
                           onClick={() => void handleStartOrResume(project)}
                         >
@@ -326,7 +367,7 @@ export function LibraryView() {
                       {project.status === 'done' && (
                         <Button
                           size="sm"
-                          variant="secondary"
+                          variant="ghost"
                           onClick={() => void openProjectWorkspace(project.id, 'render')}
                         >
                           {t('library.menu.viewResult')}

@@ -19,6 +19,7 @@ import { applyReduceMotion, applyThemeMode } from '../lib/theme';
 export type AppView =
   | 'library'
   | 'wizard'
+  | 'studio'
   | 'workflow'
   | 'script_review'
   | 'storyboard_review'
@@ -65,7 +66,7 @@ interface AppState {
   refreshProjects: () => Promise<void>;
   openProjectWorkspace: (
     projectId: string,
-    targetView?: 'workflow' | 'script_review' | 'storyboard_review' | 'render',
+    targetView?: 'studio' | 'workflow' | 'script_review' | 'storyboard_review' | 'render',
   ) => Promise<boolean>;
   pushWorkflowEvent: (event: WorkflowEvent) => void;
   setStreamConnected: (connected: boolean) => void;

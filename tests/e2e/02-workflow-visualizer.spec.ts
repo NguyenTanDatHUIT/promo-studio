@@ -81,6 +81,17 @@ test.describe('Dynamic Workflow Visualizer', () => {
       await expect(page.locator('[data-node-id="storyboard_approval"]')).toHaveAttribute('data-node-state', 'skipped');
       await expect(page.locator('[data-node-id="render"]')).toHaveAttribute('data-node-state', 'idle');
 
+      // Spinner fix: inner .wf-node__icon glyph stays stationary while ::before ring spins
+      const spinnerCheck = await page.evaluate(() => {
+        const icon = document.querySelector('[data-node-id="storyboard"] .wf-node__icon');
+        if (!icon) return null;
+        return {
+          iconAnim: getComputedStyle(icon).animationName,
+          ringAnim: getComputedStyle(icon, '::before').animationName,
+        };
+      });
+      expect(spinnerCheck).toEqual({ iconAnim: 'none', ringAnim: 'ps-spin' });
+
       // Waiting banner + Open review CTA + retry loop badge
       await expect(page.locator('.wf-bar--waiting')).toBeVisible();
       await expect(page.locator('.wf-bar--waiting').getByRole('button', { name: tE2e('en', 'workflow.openReview') })).toBeVisible();
@@ -166,14 +177,17 @@ test.describe('Dynamic Workflow Visualizer', () => {
       const reducedStyles = await page.evaluate(() => {
         const waitingNode = document.querySelector('[data-node-id="script_approval"]');
         const activeEdge = document.querySelector('.wf-edge--active');
+        const runningIcon = document.querySelector('[data-node-id="script"] .wf-node__icon');
         return {
           waitingBorderWidth: waitingNode ? getComputedStyle(waitingNode).borderTopWidth : null,
           waitingAnimDur: waitingNode ? getComputedStyle(waitingNode).animationDuration : null,
           edgeDashArray: activeEdge ? getComputedStyle(activeEdge).strokeDasharray : null,
+          ringAnim: runningIcon ? getComputedStyle(runningIcon, '::before').animationName : null,
         };
       });
       expect(Number.parseFloat(reducedStyles.waitingBorderWidth ?? '0')).toBeGreaterThan(2);
       expect(Number.parseFloat(reducedStyles.waitingAnimDur ?? '1')).toBeLessThan(0.001);
+      expect(reducedStyles.ringAnim).toBe('none');
 
       // Narrow layout (< 1100px): verify zero overlapping node bounding boxes
       await page.setViewportSize({ width: 980, height: 760 });

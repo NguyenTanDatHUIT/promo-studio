@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { SCHEMA_VERSION } from '@shared/schemas';
 import {
+  assertAxeClean,
   completeOnboardingIfOpen,
   launchPromoStudio,
   navigateSidebar,
@@ -51,7 +52,7 @@ test.describe('Review Gates, Library Management & Render Result', () => {
           projectId: id,
           lines: [
             { id: 's1', beat: 'hook', text: 'Nước uống gia đình bạn có thật sự sạch?', tags: [] },
-            { id: 's2', beat: 'problem', text: 'Nước máy mỗi ngày vẫn có thể còn cặn bẩn.', tags: [] },
+            { id: 's2', beat: 'problem', text: 'Nước máy mỗi ngày với quy trình Workflow cũ vẫn còn cặn bẩn.', tags: [] },
             { id: 's3', beat: 'solution', text: 'Máy lọc XYZQ chỉ 3.990.000đ, bảo hành hai năm.', tags: [] },
             { id: 's4', beat: 'cta', text: 'Đặt mua ngay hôm nay!', tags: [] },
           ],
@@ -67,7 +68,10 @@ test.describe('Review Gates, Library Management & Render Result', () => {
 
       await expect(page.getByRole('heading', { name: /Review script/i })).toBeVisible();
 
-      // Verify two-column displayText vs spokenText & inline unresolved term prompt for 'XYZQ'
+      // Verify two-column displayText vs spokenText, Auto-English badge for 'Workflow', & inline unresolved term prompt for 'XYZQ'
+      await expect(
+        page.getByText(tE2e('en', 'review.script.autoEnglishBadge', { term: 'Workflow' })),
+      ).toBeVisible();
       await expect(
         page.getByText(tE2e('en', 'review.script.unresolved', { term: 'XYZQ' })),
       ).toBeVisible();
@@ -220,8 +224,8 @@ test.describe('Review Gates, Library Management & Render Result', () => {
 
       // Test Library search, sort, and '...' menu (Duplicate & Export)
       await page.getByPlaceholder(tE2e('en', 'library.searchPlaceholder')).fill('Zebra');
-      await expect(page.getByText('Zebra Brand Story')).toBeVisible();
-      await expect(page.getByText('Alpha Aqua Promo')).toBeHidden();
+      await expect(page.locator('.studio-project-grid').getByText('Zebra Brand Story')).toBeVisible();
+      await expect(page.locator('.studio-project-grid').getByText('Alpha Aqua Promo')).toBeHidden();
       await page.getByPlaceholder(tE2e('en', 'library.searchPlaceholder')).fill('');
 
       await page
@@ -240,10 +244,23 @@ test.describe('Review Gates, Library Management & Render Result', () => {
         .click();
       await navigateSidebar(page, 'en', 'library.action.reviewScenes');
 
+      // Verify CapCut 4-panel Studio layout and timeline scene switching
+      await expect(page.locator('.studio-workbench')).toBeVisible();
+      await expect(page.locator('.studio-preview')).toBeVisible();
+      await expect(page.locator('.studio-timeline')).toBeVisible();
+      await page.locator('.studio-timeline .studio-clip--scene').nth(1).click();
+      await expect(page.locator('#scene-sc2-prop-productName')).toBeVisible();
+      await page.locator('.studio-timeline .studio-clip--scene').nth(0).click();
       await expect(page.locator('#scene-sc1-prop-headline')).toBeVisible();
       // Narration line text is visible read-only (no editable textarea/input contains spoken narration)
-      await expect(page.getByText('Nước sạch mỗi ngày.')).toBeVisible();
+      await expect(page.locator('.spoken-preview-box').getByText('Nước sạch mỗi ngày.')).toBeVisible();
       expect(await page.locator('textarea').count()).toBe(0);
+
+      // Verify axe-core passes on populated CapCut 4-panel Studio in both Light and Dark themes
+      await assertAxeClean(page, 'studio-4panel-light');
+      await page.locator('.topbar').getByRole('button', { name: tE2e('en', 'theme.dark') }).click();
+      await assertAxeClean(page, 'studio-4panel-dark');
+      await page.locator('.topbar').getByRole('button', { name: tE2e('en', 'theme.light') }).click();
 
       // Exceed 48-grapheme HookTitle headline limit -> red overflow border + disabled Approve
       await page.locator('#scene-sc1-prop-headline').fill('Chuỗi tiêu đề rất dài vượt quá bốn mươi tám ký tự quy định để kiểm tra tràn khung');

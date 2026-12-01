@@ -21,21 +21,21 @@
   --focus-ring: 0 0 0 3px var(--c-focus);
   --z-drawer: 40; --z-modal: 60; --z-toast: 80;
 
-  --sidebar-w: 248px; --topbar-h: 56px;
+  --sidebar-w: 232px; --topbar-h: 52px;
 }
 
 /* ---- Sáng ---- */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --c-bg: #F6F7FB;
+  --c-bg: #F5F6F8;
   --c-surface: #FFFFFF;
-  --c-surface-2: #EEF0F7;
-  --c-border: #DDE1EC;
+  --c-surface-2: #ECEFF4;
+  --c-border: #D9DFEA;
   --c-text: #131A2A;
-  --c-text-muted: #556079;
-  --c-primary: #3B5BDB;
-  --c-primary-hover: #2F4AC0;
+  --c-text-muted: #4E5971;
+  --c-primary: #0E7490;
+  --c-primary-hover: #0C5F77;
   --c-on-primary: #FFFFFF;
   --c-accent: #F59F00;
   --c-success: #0D6E4E;
@@ -46,7 +46,7 @@
   --c-danger-bg: #FDE8E8;
   --c-info: #135CA0;
   --c-info-bg: #E4F1FC;
-  --c-focus: rgba(59, 91, 219, .45);
+  --c-focus: rgba(14, 116, 144, .4);
   --c-scrim: rgba(19, 26, 42, .45);
   --shadow-1: 0 1px 2px rgba(19,26,42,.06), 0 1px 3px rgba(19,26,42,.08);
   --shadow-2: 0 8px 24px rgba(19,26,42,.12);
@@ -66,15 +66,15 @@
 /* ---- Tối ---- */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: #0E1220;
-  --c-surface: #161B2E;
-  --c-surface-2: #1E2540;
-  --c-border: #2C3556;
-  --c-text: #E8ECF8;
-  --c-text-muted: #9AA5C4;
-  --c-primary: #7C93FF;
-  --c-primary-hover: #94A7FF;
-  --c-on-primary: #0E1220;
+  --c-bg: #111216;
+  --c-surface: #181A20;
+  --c-surface-2: #22252E;
+  --c-border: #2C303D;
+  --c-text: #F1F5F9;
+  --c-text-muted: #9AA3B8;
+  --c-primary: #22D3EE;
+  --c-primary-hover: #06B6D4;
+  --c-on-primary: #090D12;
   --c-accent: #FFB84D;
   --c-success: #4FD1A1;
   --c-success-bg: #12302A;
@@ -84,27 +84,27 @@
   --c-danger-bg: #3B1C22;
   --c-info: #6CB6FF;
   --c-info-bg: #14283F;
-  --c-focus: rgba(124, 147, 255, .55);
-  --c-scrim: rgba(0, 0, 0, .6);
-  --shadow-1: 0 1px 2px rgba(0,0,0,.4);
-  --shadow-2: 0 10px 28px rgba(0,0,0,.5);
+  --c-focus: rgba(34, 211, 238, .45);
+  --c-scrim: rgba(0, 0, 0, .65);
+  --shadow-1: 0 1px 2px rgba(0,0,0,.45);
+  --shadow-2: 0 10px 28px rgba(0,0,0,.55);
 
-  --wf-edge: #3A4570;
-  --wf-skipped: #6B7699;
+  --wf-edge: #3A4256;
+  --wf-skipped: #7D87A1;
 }
 
 /* ---- Theo hệ thống ---- */
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --c-bg: #0E1220; --c-surface: #161B2E; --c-surface-2: #1E2540; --c-border: #2C3556;
-    --c-text: #E8ECF8; --c-text-muted: #9AA5C4;
-    --c-primary: #7C93FF; --c-primary-hover: #94A7FF; --c-on-primary: #0E1220; --c-accent: #FFB84D;
+    --c-bg: #111216; --c-surface: #181A20; --c-surface-2: #22252E; --c-border: #2C303D;
+    --c-text: #F1F5F9; --c-text-muted: #9AA3B8;
+    --c-primary: #22D3EE; --c-primary-hover: #06B6D4; --c-on-primary: #090D12; --c-accent: #FFB84D;
     --c-success: #4FD1A1; --c-success-bg: #12302A; --c-warning: #FFB84D; --c-warning-bg: #3A2B10;
     --c-danger: #FF8A8A; --c-danger-bg: #3B1C22; --c-info: #6CB6FF; --c-info-bg: #14283F;
-    --c-focus: rgba(124,147,255,.55); --c-scrim: rgba(0,0,0,.6);
-    --shadow-1: 0 1px 2px rgba(0,0,0,.4); --shadow-2: 0 10px 28px rgba(0,0,0,.5);
-    --wf-edge: #3A4570; --wf-skipped: #6B7699;
+    --c-focus: rgba(34, 211, 238, .45); --c-scrim: rgba(0,0,0,.65);
+    --shadow-1: 0 1px 2px rgba(0,0,0,.45); --shadow-2: 0 10px 28px rgba(0,0,0,.55);
+    --wf-edge: #3A4256; --wf-skipped: #7D87A1;
   }
 }
 

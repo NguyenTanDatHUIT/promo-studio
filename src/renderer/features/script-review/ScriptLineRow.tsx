@@ -65,11 +65,13 @@ export function ScriptLineRow({
 }: ScriptLineRowProps) {
   const { t } = useT();
   const [showTrace, setShowTrace] = useState(false);
+  const [editingAutoTerm, setEditingAutoTerm] = useState<string | null>(null);
   const [pronDrafts, setPronDrafts] = useState<Record<string, string>>({});
   const [pronScopes, setPronScopes] = useState<Record<string, 'project' | 'global'>>({});
 
   const spokenText = normalized?.spokenText ?? editedText;
   const unresolved = normalized?.unresolved ?? [];
+  const autoEnglishTerms = normalized?.autoEnglishTerms ?? [];
   const trace = normalized?.trace ?? [];
   const traceSummary = trace.map((item) => `${item.step}: ${item.before} → ${item.after}`).join('\n');
 
@@ -149,6 +151,92 @@ export function ScriptLineRow({
                     [{entry.step}] {entry.before} → {entry.after}
                   </div>
                 ))
+              )}
+            </div>
+          )}
+
+          {autoEnglishTerms.length > 0 && (
+            <div className="stack-xs" onClick={(event) => event.stopPropagation()}>
+              <div className="row-wrap">
+                {autoEnglishTerms.map((term) => {
+                  const isEditing = editingAutoTerm === term;
+                  return (
+                    <button
+                      key={term}
+                      type="button"
+                      className={`badge badge--info auto-en-badge ${isEditing ? 'auto-en-badge--active' : ''}`.trim()}
+                      aria-expanded={isEditing}
+                      title={t('review.script.autoEnglishHint')}
+                      onClick={() => setEditingAutoTerm((prev) => (prev === term ? null : term))}
+                    >
+                      <span>{t('review.script.autoEnglishBadge', { term })}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {editingAutoTerm && autoEnglishTerms.includes(editingAutoTerm) && (
+                <div className="banner banner--info">
+                  <div className="stack-sm" style={{ width: '100%' }}>
+                    <div className="row-between">
+                      <strong>{t('review.script.autoEnglishOverrideTitle', { term: editingAutoTerm })}</strong>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingAutoTerm(null)}
+                      >
+                        {t('common.close')}
+                      </Button>
+                    </div>
+                    <div className="row-wrap">
+                      <input
+                        aria-label={t('review.script.autoEnglishOverrideTitle', { term: editingAutoTerm })}
+                        className="input"
+                        style={{ flex: 2, minWidth: 180 }}
+                        placeholder={t('review.script.pronPlaceholder')}
+                        value={pronDrafts[editingAutoTerm] ?? ''}
+                        onChange={(event) =>
+                          setPronDrafts((prev) => ({
+                            ...prev,
+                            [editingAutoTerm]: event.target.value,
+                          }))
+                        }
+                      />
+                      <select
+                        aria-label={t('settings.pron.scope')}
+                        className="select"
+                        style={{ flex: 1, minWidth: 140 }}
+                        value={pronScopes[editingAutoTerm] ?? 'project'}
+                        onChange={(event) =>
+                          setPronScopes((prev) => ({
+                            ...prev,
+                            [editingAutoTerm]: event.target.value as 'project' | 'global',
+                          }))
+                        }
+                      >
+                        <option value="project">{t('review.script.pronScopeProject')}</option>
+                        <option value="global">{t('review.script.pronScopeGlobal')}</option>
+                      </select>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={savingPronTerm === editingAutoTerm}
+                        disabled={!(pronDrafts[editingAutoTerm] ?? '').trim()}
+                        onClick={() => {
+                          const targetTerm = editingAutoTerm;
+                          const spoken = (pronDrafts[targetTerm] ?? '').trim();
+                          const scope = pronScopes[targetTerm] ?? 'project';
+                          void (async () => {
+                            await onSavePronunciation(targetTerm, spoken, scope);
+                            setEditingAutoTerm(null);
+                          })();
+                        }}
+                      >
+                        {t('review.script.pronSave')}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           )}

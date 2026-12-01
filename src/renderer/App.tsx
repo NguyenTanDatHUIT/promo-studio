@@ -7,11 +7,12 @@ import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
 import { RenderResultView } from './features/render/RenderResultView';
 import { ScriptReviewView } from './features/script-review/ScriptReviewView';
 import { SettingsView } from './features/settings/SettingsView';
-import { StoryboardReviewView } from './features/storyboard-review/StoryboardReviewView';
+import { StudioWorkspace } from './features/studio/StudioWorkspace';
 import { ProjectWizard } from './features/wizard/ProjectWizard';
 import { WorkflowView } from './features/workflow/WorkflowView';
 import { useT } from './i18n';
 import { THEME_LABEL_KEYS } from './i18n/keys';
+import { extractFailure, ipc } from './lib/ipc';
 import { initThemeController } from './lib/theme';
 import { useAppStore, type AppView } from './store/appStore';
 
@@ -26,11 +27,13 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function App() {
-  const { t, lang } = useT();
+  const { t, tError, lang } = useT();
   const bootstrapping = useAppStore((s) => s.bootstrapping);
   const bootstrapError = useAppStore((s) => s.bootstrapError);
   const settings = useAppStore((s) => s.settings);
+  const projects = useAppStore((s) => s.projects);
   const activeProjectId = useAppStore((s) => s.activeProjectId);
+  const activeProjectSnapshot = useAppStore((s) => s.activeProjectSnapshot);
   const activeView = useAppStore((s) => s.activeView);
   const onboardingOpen = useAppStore((s) => s.onboardingOpen);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
@@ -40,7 +43,9 @@ export function App() {
   const pushWorkflowEvent = useAppStore((s) => s.pushWorkflowEvent);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const setActiveView = useAppStore((s) => s.setActiveView);
+  const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const addToast = useAppStore((s) => s.addToast);
   const dismissToast = useAppStore((s) => s.dismissToast);
 
   useEffect(() => {
@@ -112,11 +117,64 @@ export function App() {
     );
   }
 
+  const activeProject =
+    projects.find((p) => p.id === activeProjectId) ?? activeProjectSnapshot?.project ?? null;
+
+  const handleTopbarExport = async () => {
+    if (!activeProject) {
+      setActiveView('wizard');
+      return;
+    }
+    const openRes = await ipc.openProject(activeProject.id);
+    if (!openRes.ok) {
+      const err = extractFailure(openRes);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    const snap = openRes.data;
+    if (snap.project.status === 'done' || snap.renders.length > 0) {
+      await openProjectWorkspace(activeProject.id, 'render');
+      return;
+    }
+    const scriptApproved = snap.approvals.some(
+      (a) => a.gate === 'script_approval' && a.decision === 'approved',
+    );
+    if (!scriptApproved) {
+      addToast({ tone: 'warning', title: t('studio.exportNeedScript') });
+      await openProjectWorkspace(activeProject.id, 'script_review');
+      return;
+    }
+    const needStoryboard = settings?.reviewStoryboard ?? true;
+    const storyboardApproved = snap.approvals.some(
+      (a) => a.gate === 'storyboard_approval' && a.decision === 'approved',
+    );
+    if (needStoryboard && !storyboardApproved) {
+      addToast({ tone: 'warning', title: t('studio.exportNeedScenes') });
+      await openProjectWorkspace(activeProject.id, 'storyboard_review');
+      return;
+    }
+    const resumeRes =
+      snap.project.status === 'draft'
+        ? await ipc.startPipeline(activeProject.id)
+        : await ipc.resumePipeline(activeProject.id);
+    if (!resumeRes.ok) {
+      const err = extractFailure(resumeRes);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    await openProjectWorkspace(activeProject.id, 'render');
+  };
+
   const navItems: ReadonlyArray<{ id: AppView; icon: IconName; label: string }> = [
     { id: 'library', icon: 'library', label: t('nav.library') },
     { id: 'wizard', icon: 'sparkles', label: t('nav.newProject') },
     ...(activeProjectId
       ? [
+          {
+            id: 'studio' as const,
+            icon: 'film' as const,
+            label: t('nav.studio'),
+          },
           {
             id: 'workflow' as const,
             icon: 'refresh' as const,
@@ -143,6 +201,8 @@ export function App() {
     { id: 'about', icon: 'info', label: t('nav.about') },
   ];
 
+  const isStudioMode = activeView === 'studio' || activeView === 'storyboard_review';
+
   return (
     <>
       {onboardingOpen ? (
@@ -162,6 +222,15 @@ export function App() {
                 PS
               </span>
               <span className="topbar__title">{t('app.name')}</span>
+              {activeProject && (
+                <span className="topbar__project-pill" title={activeProject.name}>
+                  <span>{activeProject.name}</span>
+                  <span className="topbar__project-pill-meta">
+                    {activeProject.formats.join(' / ')} ·{' '}
+                    {t('wizard.duration.sec', { n: activeProject.durationSec })}
+                  </span>
+                </span>
+              )}
             </div>
 
             <div className="topbar__actions">
@@ -210,6 +279,17 @@ export function App() {
                   {t('lang.en')}
                 </button>
               </div>
+
+              {activeProject && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => void handleTopbarExport()}
+                >
+                  <Icon name="film" size={14} />
+                  <span>{t('studio.exportCta')}</span>
+                </Button>
+              )}
             </div>
           </header>
 
@@ -234,13 +314,14 @@ export function App() {
               </nav>
             </aside>
 
-            <main className="main-content">
-              <div className="content-container">
+            <main className={`main-content ${isStudioMode ? 'main-content--studio' : ''}`.trim()}>
+              <div className={`content-container ${isStudioMode ? 'content-container--studio' : ''}`.trim()}>
                 {activeView === 'library' && <LibraryView />}
                 {activeView === 'wizard' && <ProjectWizard />}
+                {activeView === 'studio' && <StudioWorkspace />}
                 {activeView === 'workflow' && <WorkflowView />}
                 {activeView === 'script_review' && <ScriptReviewView />}
-                {activeView === 'storyboard_review' && <StoryboardReviewView />}
+                {activeView === 'storyboard_review' && <StudioWorkspace />}
                 {activeView === 'render' && <RenderResultView />}
                 {activeView === 'settings' && <SettingsView />}
                 {activeView === 'about' && <AboutView />}
