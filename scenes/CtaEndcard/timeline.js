@@ -1,24 +1,39 @@
+import { mountProductStage } from '../_shared/product-stage.js';
 import {
   attachSceneTransition,
   clamp01,
   populateSceneSlots,
+  resolveSceneRoot,
 } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const root = ctx.rootEl || document;
-  const section = root.querySelector('[data-scene="CtaEndcard"]');
+  const section = resolveSceneRoot(ctx, 'CtaEndcard');
   if (!section) return;
 
   populateSceneSlots(section, ctx.props, ctx.assets);
   attachSceneTransition(tl, section, ctx.transitionIn);
 
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'side',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: section,
+  });
+
   const card = section.querySelector('.cta-card');
   const button = section.querySelector('.cta-button');
   const bottomRow = section.querySelector('.cta-bottom-row');
   const qrWrap = section.querySelector('[data-qr-wrap]');
+  const logoImg = section.querySelector('.cta-logo');
+  const qrImg = section.querySelector('.cta-qr');
 
+  if (logoImg && !ctx.props?.logoAssetId && typeof logoImg.remove === 'function') {
+    logoImg.remove();
+  }
   if (qrWrap && !ctx.props?.qrAssetId) {
     qrWrap.style.display = 'none';
+    if (qrImg && typeof qrImg.remove === 'function') {
+      qrImg.remove();
+    }
   }
 
   if (card) {

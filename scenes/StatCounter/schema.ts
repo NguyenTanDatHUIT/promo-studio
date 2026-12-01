@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { countGraphemes, graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  countGraphemes,
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'StatCounter' as const;
 
@@ -24,6 +29,7 @@ export const PropsSchema = z.object({
   suffix: graphemeString(SLOT_LIMITS.suffix, 0).optional(),
   label: graphemeString(SLOT_LIMITS.label),
   from: z.number().finite().optional(),
+  ...ProductStagePropsShape,
 });
 
 export type StatCounterProps = z.infer<typeof PropsSchema>;
@@ -37,4 +43,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: SLOT_LIMITS,
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit'],
+    placements: ['hero', 'side', 'inset', 'backdrop'],
+    defaultPlacement: 'side',
+    supportsMultiImage: true,
+    note: 'Hiển thị sản phẩm bên cạnh (16:9) hoặc phía trên/dưới thẻ số liệu (9:16).',
+  },
 };

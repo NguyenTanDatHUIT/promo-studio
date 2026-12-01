@@ -1,8 +1,9 @@
 import { renderIconSvg } from '../_shared/icons.js';
-import { attachSceneTransition, populateSceneSlots } from '../_shared/timeline.js';
+import { mountProductStage } from '../_shared/product-stage.js';
+import { attachSceneTransition, populateSceneSlots, resolveSceneRoot } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const sectionEl = ctx.rootEl || document.querySelector('[data-scene="ProblemPain"]');
+  const sectionEl = resolveSceneRoot(ctx, 'ProblemPain');
   if (!sectionEl) return;
 
   const props = ctx.props || {};
@@ -50,5 +51,11 @@ export function build(tl, ctx) {
         easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
       },
     );
+  });
+
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'inset',
+    allowedPlacements: ['inset', 'side', 'hero', 'backdrop'],
+    activeClassTarget: sectionEl,
   });
 }

@@ -3,18 +3,24 @@
     "value": 12500,
     "suffix": "+",
     "label": "Gia đình Việt tin dùng mỗi năm",
-    "from": 0
+    "from": 0,
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "en": {
     "value": 12500,
     "suffix": "+",
     "label": "Families trusting us every year",
-    "from": 0
+    "from": 0,
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "stressVi": {
     "value": 9850,
     "suffix": "%",
     "label": "Nguyễn Thị Thương, Phường Phước Hưng",
-    "from": 0
+    "from": 0,
+    "productAssetId": "product-bottle",
+    "productPlacement": "inset"
   }
 }

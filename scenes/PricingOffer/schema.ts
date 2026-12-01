@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'PricingOffer' as const;
 
@@ -22,6 +26,7 @@ export const PropsSchema = z.object({
   discountBadge: graphemeString(SLOT_LIMITS.discountBadge, 0).optional(),
   note: graphemeString(SLOT_LIMITS.note, 0).optional(),
   includes: z.array(graphemeString(SLOT_LIMITS.includeItem)).max(3).optional(),
+  ...ProductStagePropsShape,
 });
 
 export type PricingOfferProps = z.infer<typeof PropsSchema>;
@@ -35,4 +40,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: SLOT_LIMITS,
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit'],
+    placements: ['hero', 'side', 'inset', 'backdrop'],
+    defaultPlacement: 'side',
+    supportsMultiImage: true,
+    note: 'Hiển thị sản phẩm cạnh bảng giá (16:9) hoặc phía trên bảng giá (9:16).',
+  },
 };

@@ -1,19 +1,22 @@
 <section class="scene scene-ProblemPain" data-scene="ProblemPain">
-  <div class="problem-header">
-    <h2 class="problem-title" data-slot="title"></h2>
+  <div class="problem-main">
+    <div class="problem-header">
+      <h2 class="problem-title" data-slot="title"></h2>
+    </div>
+    <ul class="problem-list">
+      <li class="problem-item" data-index="0">
+        <span class="problem-icon" data-icon-name="x-circle" data-icon></span>
+        <span class="problem-text" data-slot="points.0"></span>
+      </li>
+      <li class="problem-item" data-index="1">
+        <span class="problem-icon" data-icon-name="alert-circle" data-icon></span>
+        <span class="problem-text" data-slot="points.1"></span>
+      </li>
+      <li class="problem-item" data-index="2">
+        <span class="problem-icon" data-icon-name="alert-triangle" data-icon></span>
+        <span class="problem-text" data-slot="points.2"></span>
+      </li>
+    </ul>
   </div>
-  <ul class="problem-list">
-    <li class="problem-item" data-index="0">
-      <span class="problem-icon" data-icon-name="x-circle" data-icon></span>
-      <span class="problem-text" data-slot="points.0"></span>
-    </li>
-    <li class="problem-item" data-index="1">
-      <span class="problem-icon" data-icon-name="alert-circle" data-icon></span>
-      <span class="problem-text" data-slot="points.1"></span>
-    </li>
-    <li class="problem-item" data-index="2">
-      <span class="problem-icon" data-icon-name="alert-triangle" data-icon></span>
-      <span class="problem-text" data-slot="points.2"></span>
-    </li>
-  </ul>
+  <div class="problem-product-stage" data-product-stage></div>
 </section>

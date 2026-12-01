@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'FeatureTriplet' as const;
 
@@ -22,6 +26,7 @@ export const FeatureItemSchema = z.object({
 export const PropsSchema = z.object({
   title: graphemeString(SLOT_LIMITS.title).optional(),
   items: z.array(FeatureItemSchema).min(SLOT_LIMITS.minItems).max(SLOT_LIMITS.maxItems),
+  ...ProductStagePropsShape,
 });
 
 export type FeatureTripletProps = z.infer<typeof PropsSchema>;
@@ -35,4 +40,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: { ...SLOT_LIMITS },
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit'],
+    placements: ['hero', 'side', 'inset', 'backdrop'],
+    defaultPlacement: 'side',
+    supportsMultiImage: true,
+    note: '9:16: ảnh sản phẩm phía trên, 2–3 thẻ tính năng bên dưới; 16:9: ảnh bên trái, thẻ tính năng bên phải.',
+  },
 };
