@@ -22,7 +22,12 @@ export type NodeState = z.infer<typeof NodeState>;
 export const AssetRef = z.object({
   id: z.string(),
   kind: z.enum(['logo', 'product_image', 'screenshot', 'stock', 'other']),
-  path: z.string(),                 // đường dẫn tương đối trong thư mục dự án
+  /**
+   * Luôn là đường dẫn TƯƠNG ĐỐI so với thư mục dự án (ví dụ `assets/<id>.jpg`).
+   * Tuyệt đối không lưu đường dẫn tuyệt đối; chỉ chuyển sang tuyệt đối qua
+   * `resolveProjectPath(projectFolder, rel)` trong `src/main/util/paths.ts` (chặn `..` thoát thư mục).
+   */
+  path: z.string(),
   width: z.number().int().optional(),
   height: z.number().int().optional(),
   hasAlpha: z.boolean().optional(),

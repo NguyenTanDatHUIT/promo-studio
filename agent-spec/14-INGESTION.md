@@ -38,7 +38,7 @@ mỗi nguồn → trích xuất → làm sạch → rút "facts" (ngắn, có ng
 - Không mở macro/tệp liên kết ngoài.
 
 ## 5. Ảnh
-1. Đọc kích thước bằng `sharp`; xoay theo EXIF; sao chép vào `assets/` (không sửa tệp gốc); băm SHA-256 để loại trùng.
+1. Đọc kích thước bằng `sharp`; xoay theo EXIF; sao chép vào `assets/` (không sửa tệp gốc); băm SHA-256 để loại trùng. Lưu `AssetRef.path` dạng tương đối với thư mục dự án (ví dụ `assets/<id>.png|jpg`), không lưu đường dẫn tuyệt đối; mọi bước đọc lại ảnh (tách nền, trích màu thương hiệu, compose, stills/Visual QA) phải dùng `resolveProjectPath(projectFolder, rel)`.
 2. Chuẩn hóa: cạnh dài tối đa 3000px; chuyển CMYK→sRGB; PNG cho ảnh có alpha/logo, JPEG chất lượng 90 cho ảnh chụp.
 3. **Phân loại gợi ý:** logo (nhỏ, nền trong suốt/đơn sắc, tỉ lệ ngang), ảnh sản phẩm, ảnh chụp trang. Người dùng sửa ở UI.
 4. **Tách nền** (nếu bật, chỉ cho `product_image`): `transformers.js` + model BiRefNet hoặc U²-Net chạy trong worker; mô hình tải lần đầu **sau khi hỏi người dùng** (hiện dung lượng), lưu cục bộ. Kiểm **license của đúng model đã chọn** là cho phép thương mại (cấm BRIA RMBG). Kết quả PNG có alpha; làm mượt viền (feather 1–2px); kiểm tỉ lệ pixel trong suốt 5–95%, ngoài ngưỡng → giữ ảnh gốc + `warnings`. Luôn giữ ảnh gốc.

@@ -2,6 +2,7 @@ import { fork, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { AspectRatio } from '@shared/schemas';
+import { AppError } from '../../shared/errors';
 import {
   getChromiumHeadlessPath,
   getFfmpegPath,
@@ -212,6 +213,10 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
         settled = true;
         cleanupCancel();
         if (msg.type === 'error') {
+          if (msg.code) {
+            reject(new AppError(msg.code, msg.params));
+            return;
+          }
           reject(new Error(msg.message));
           return;
         }

@@ -33,6 +33,7 @@ import {
 } from '../ingest/images';
 import type { PiiFinding as RawPiiFinding } from '../ingest/pii';
 import { ingestUrl } from '../ingest/url';
+import { resolveProjectPath } from '../util/paths';
 
 export interface Phase2IpcDeps {
   projectsRepo: ProjectsRepo;
@@ -212,7 +213,7 @@ export function createPhase2Handlers(
         });
 
         if (res.asset && res.asset.id !== asset.id) {
-          const abs = path.join(project.folder, res.asset.path);
+          const abs = resolveProjectPath(project.folder, res.asset.path);
           const sha256 = existsSync(abs)
             ? createHash('sha256').update(readFileSync(abs)).digest('hex')
             : asset.id;
@@ -400,7 +401,7 @@ export function createPhase2Handlers(
         }
 
         return extractBrandKit({
-          logoPath: logoAsset ? path.join(project.folder, logoAsset.path) : undefined,
+          logoPath: logoAsset ? resolveProjectPath(project.folder, logoAsset.path) : undefined,
           logoAssetId: logoAsset?.id,
           themeBackgroundHex: input.themeBackgroundHex,
           overrideColors: input.overrideColors,

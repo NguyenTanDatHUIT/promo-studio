@@ -563,6 +563,9 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           const issues = evaluateStoryboardGuard(sbArt.data, script, inputArt.data);
           const blocker = issues.find((i) => i.severity === 'blocker');
           if (blocker) {
+            if (blocker.code === 'THEME_UNKNOWN') {
+              throw new AppError('THEME_UNKNOWN', { themeId: sbArt.data.themeId });
+            }
             throw new AppError('SLOT_OVERFLOW', {
               scene: blocker.sceneId ?? 'storyboard',
               reason: blocker.message,

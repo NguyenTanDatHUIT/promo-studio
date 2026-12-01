@@ -22,6 +22,7 @@ describe('Phase 3 Compose, Themes, Brand Overrides & Stills', () => {
 
       const composed = await composeProjectHtml({
         workDir: tmpRoot,
+        includeSampleAssets: true,
         format: '16:9',
         storyboard: {
           schemaVersion: SCHEMA_VERSION,

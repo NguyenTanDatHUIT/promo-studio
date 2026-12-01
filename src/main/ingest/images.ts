@@ -4,6 +4,7 @@ import path from 'node:path';
 import sharp, { type Metadata } from 'sharp';
 import { AppError } from '../../shared/errors';
 import type { AssetRef } from '../../shared/schemas/common';
+import { resolveProjectPath } from '../util/paths';
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // 20 MB per 14-INGESTION.md §1
 const MAX_LONG_EDGE_PX = 3000;
@@ -264,7 +265,7 @@ export async function removeImageBackground(params: {
     };
   }
 
-  const srcAbsPath = path.join(params.projectDir, params.asset.path);
+  const srcAbsPath = resolveProjectPath(params.projectDir, params.asset.path);
   if (!existsSync(srcAbsPath)) {
     throw new AppError('INPUT_EMPTY', { assetId: params.asset.id });
   }
@@ -313,10 +314,13 @@ export async function removeImageBackground(params: {
 
     const parsedPath = path.parse(params.asset.path);
     const outRelPath = path.posix.join(parsedPath.dir, `${parsedPath.name}-nobg.png`);
-    const outAbsPath = path.join(params.projectDir, outRelPath);
+    const outAbsPath = resolveProjectPath(params.projectDir, outRelPath);
 
     // Preserve original file in assets/; write new cutout alongside it
-    const backupOriginal = path.join(params.projectDir, parsedPath.dir, `${parsedPath.name}-orig${parsedPath.ext}`);
+    const backupOriginal = resolveProjectPath(
+      params.projectDir,
+      path.posix.join(parsedPath.dir, `${parsedPath.name}-orig${parsedPath.ext}`),
+    );
     if (!existsSync(backupOriginal)) {
       copyFileSync(srcAbsPath, backupOriginal);
     }

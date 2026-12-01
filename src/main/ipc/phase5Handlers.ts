@@ -29,6 +29,7 @@ import { ProjectsRepo } from '../db/repos/projectsRepo';
 import { PronunciationRepo } from '../db/repos/pronunciationRepo';
 import { RendersRepo } from '../db/repos/rendersRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
+import { resolveProjectPath } from '../util/paths';
 import { createZipArchive, type ZipEntryInput } from '../util/zip';
 
 export interface Phase5IpcDeps {
@@ -211,15 +212,16 @@ export function createPhase5Handlers(deps: Phase5IpcDeps) {
         }
 
         for (const asset of ingestRepo.listAssets(src.id)) {
-          const migratedPath = asset.path.startsWith(src.folder)
-            ? path.join(copy.folder, path.relative(src.folder, asset.path))
+          const migratedRel = asset.path.startsWith(src.folder)
+            ? path.relative(src.folder, asset.path).replace(/\\/g, '/')
             : asset.path;
-          const sha = existsSync(migratedPath)
-            ? createHash('sha256').update(readFileSync(migratedPath)).digest('hex')
+          const absPath = resolveProjectPath(copy.folder, migratedRel);
+          const sha = existsSync(absPath)
+            ? createHash('sha256').update(readFileSync(absPath)).digest('hex')
             : createHash('sha256').update(asset.id).digest('hex');
           ingestRepo.saveAsset({
             projectId: copy.id,
-            asset: { ...asset, path: migratedPath },
+            asset: { ...asset, path: migratedRel },
             sha256: sha,
           });
         }

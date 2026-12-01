@@ -32,6 +32,9 @@ Chuỗi vi/en nằm ở i18n (`error.<code>`); bảng này là nguồn mã và h
 | `TTS_KEY_INVALID` | khóa API sai/hết hạn | Khóa giọng đọc không hợp lệ. Hãy nhập lại trong Cài đặt. | ✖ | change_setting |
 | `ALIGN_FAILED` | căn thời gian chữ lỗi | Không khớp được chữ với giọng. Phụ đề sẽ chạy theo cách đơn giản hơn. | — | (cảnh báo, tiếp tục) |
 | `SLOT_OVERFLOW` | chữ vượt giới hạn ô | Chữ ở cảnh {scene} dài quá. Hãy rút gọn. | ✖ | (mở màn duyệt cảnh) |
+| `ASSET_MISSING` | thiếu tệp ảnh tham chiếu khi compose | Không tìm thấy tệp ảnh “{id}” trên máy ({path}). Hãy thêm lại ảnh này rồi chạy lại. | ✖ | fix_input |
+| `ASSET_NOT_LOADED` | `<img data-asset>` rỗng `src` hoặc `naturalWidth === 0` sau nạp trang | Ảnh “{assetId}” ở cảnh {scene} không hiển thị được khi xuất video. Hãy kiểm tra lại tệp ảnh rồi thử lại. | ✔ | fix_input |
+| `THEME_UNKNOWN` | `storyboard.themeId` không có trong `themes/*.json` | Giao diện video “{themeId}” chưa hợp lệ. Hãy chọn một giao diện có sẵn rồi duyệt lại các cảnh. | ✖ | (mở màn duyệt cảnh) |
 | `ENGINE_NOT_READY` | thiếu Chrome/FFmpeg | Bộ xuất video chưa sẵn sàng. Bấm "Sửa" để cài lại. | ✔ | retry |
 | `RENDER_FAILED` | render lỗi | Không xuất được video. Hãy thử lại hoặc xuất gói chẩn đoán. | ✔ | retry |
 | `RENDER_CANCELLED` | người dùng hủy | Đã hủy xuất video. | — | — |

@@ -5,6 +5,7 @@ import type { ProjectInput, ReviewIssue, Script, Storyboard } from '@shared/sche
 import { segmentViWithEnglish } from '../media/englishSegments';
 import { normalizeVi, type NormalizeViContext } from '../media/normalizeVi';
 import { getKnowledgeDir } from '../util/paths';
+import { listAvailableThemeIds } from '../render/themeResolver';
 import { SCENE_REGISTRY } from './sceneSchemas';
 
 const VI_BLOCK_DEFAULT = [
@@ -470,8 +471,17 @@ export function evaluateStoryboardGuard(
   storyboard: Storyboard,
   script: Script,
   input: ProjectInput,
+  validThemeIds: readonly string[] = listAvailableThemeIds(),
 ): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
+
+  if (validThemeIds.length > 0 && !validThemeIds.includes(storyboard.themeId)) {
+    issues.push({
+      code: 'THEME_UNKNOWN',
+      severity: 'blocker',
+      message: `Unknown themeId "${storyboard.themeId}". Valid themes: ${validThemeIds.join(', ')}.`,
+    });
+  }
 
   if (storyboard.scriptVersion !== script.version) {
     issues.push({

@@ -162,6 +162,7 @@ async function main(): Promise<void> {
   const status = await engine.prepare();
   const composed = await engine.compose({
     workDir,
+    includeSampleAssets: true,
     storyboard,
     script,
     theme: {

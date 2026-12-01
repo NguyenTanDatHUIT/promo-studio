@@ -27,6 +27,10 @@ export interface Theme {
 
 export interface ComposeRequest {
   workDir: string;
+  /** Root folder of the project on disk; used to safely resolve project-relative AssetRef.path values. */
+  projectFolder?: string;
+  /** Only true for gallery/test smoke runs that intentionally reference `_shared/samples/*`. */
+  includeSampleAssets?: boolean;
   storyboard: Storyboard;
   script: Script;
   theme: Theme;

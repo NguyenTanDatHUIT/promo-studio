@@ -2,6 +2,8 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { chromium, type Browser } from 'playwright-core';
+import { AppError, type ErrorCode, type ErrorParams } from '../../shared/errors';
+import { assertPageAssetsLoaded } from './assetVerification';
 import { startComposeStaticServer, type LocalStaticServer } from './localStaticServer';
 
 export type WorkerRequest =
@@ -40,7 +42,7 @@ export type WorkerResponse =
       blockedRequests: string[];
     }
   | { type: 'still-done'; path: string; fontsLoaded: boolean }
-  | { type: 'error'; message: string; cancelled?: boolean };
+  | { type: 'error'; message: string; code?: ErrorCode; params?: ErrorParams; cancelled?: boolean };
 
 let cancelled = false;
 let activeBrowser: Browser | null = null;
@@ -111,6 +113,24 @@ function sendMsg(msg: WorkerResponse): void {
   }
 }
 
+function sendError(err: unknown, isCancelled?: boolean): void {
+  if (err instanceof AppError) {
+    sendMsg({
+      type: 'error',
+      message: `${err.code}${err.params ? ` ${JSON.stringify(err.params)}` : ''}`,
+      code: err.code,
+      params: err.params,
+      ...(isCancelled !== undefined ? { cancelled: isCancelled } : {}),
+    });
+    return;
+  }
+  sendMsg({
+    type: 'error',
+    message: err instanceof Error ? err.message : String(err),
+    ...(isCancelled !== undefined ? { cancelled: isCancelled } : {}),
+  });
+}
+
 function isAllowedUrl(rawUrl: string, allowedOrigin: string): boolean {
   return (
     rawUrl.startsWith(allowedOrigin) || rawUrl.startsWith('data:') || rawUrl === 'about:blank'
@@ -167,6 +187,8 @@ async function launchIsolatedPage(
     await document.fonts.ready;
     return { fontsLoaded: true, wordCount: 0 };
   });
+
+  await assertPageAssetsLoaded(page);
 
   return { browser, page, readiness, blockedRequests };
 }
@@ -321,11 +343,7 @@ async function handleRender(req: Extract<WorkerRequest, { type: 'render' }>): Pr
     });
   } catch (err) {
     await cleanupActive();
-    sendMsg({
-      type: 'error',
-      message: err instanceof Error ? err.message : String(err),
-      cancelled,
-    });
+    sendError(err, cancelled);
   } finally {
     await cleanupActive();
   }
@@ -345,7 +363,7 @@ process.on('message', (msg: WorkerRequest) => {
     void handleStill(msg)
       .then(() => process.exit(0))
       .catch((err) => {
-        sendMsg({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+        sendError(err);
         process.exit(1);
       });
     return;
@@ -355,11 +373,7 @@ process.on('message', (msg: WorkerRequest) => {
     void handleRender(msg)
       .then(() => process.exit(0))
       .catch((err) => {
-        sendMsg({
-          type: 'error',
-          message: err instanceof Error ? err.message : String(err),
-          cancelled,
-        });
+        sendError(err, cancelled);
         process.exit(1);
       });
   }

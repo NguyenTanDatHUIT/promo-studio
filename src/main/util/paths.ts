@@ -114,3 +114,27 @@ export function getRenderWorkerPath(currentDir: string): string {
 
   return path.resolve(process.cwd(), 'src', 'main', 'render', 'renderWorker.ts');
 }
+
+/**
+ * Safely resolves a project-relative path (e.g. `assets/img.jpg`) inside `projectFolder`,
+ * rejecting empty paths, root references, or any traversal/absolute path escaping `projectFolder`.
+ */
+export function resolveProjectPath(projectFolder: string, rel: string): string {
+  const trimmed = rel.trim();
+  if (!trimmed) {
+    throw new Error('Project-relative path must not be empty');
+  }
+  const root = path.resolve(projectFolder);
+  const candidate = path.resolve(root, trimmed);
+  const relativeToRoot = path.relative(root, candidate);
+  if (
+    !relativeToRoot ||
+    relativeToRoot === '.' ||
+    relativeToRoot === '..' ||
+    relativeToRoot.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeToRoot)
+  ) {
+    throw new Error(`Path escapes project folder: ${rel}`);
+  }
+  return candidate;
+}

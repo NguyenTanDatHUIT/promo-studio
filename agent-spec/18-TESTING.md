@@ -53,6 +53,9 @@ Dùng **tiến trình giả** (script Node nhận đối số giống CLI thật
 - **Xác định:** render hai lần → băm khung giống nhau.
 - **Âm thanh:** `ebur128` trong ngưỡng (−16 ± 1,5 LUFS cho giọng; tổng −14…−16).
 - **Không có mạng ngoài:** chặn mạng, render vẫn xong; ghi lại mọi request bị chặn → không có.
+- **Kiểm ảnh nạp thật (`<img data-asset>` & hồi quy P0):**
+  - `verify:gallery` kiểm mọi `<img>` sau khi nạp trang; thất bại ngay nếu có ảnh `naturalWidth === 0` hoặc thiếu `src`.
+  - Test hồi quy (`tests/unit/render/p0AssetsAndThemes.test.ts`): dự án có `AssetRef.path` tương đối (`assets/a.jpg`) + file thật → `engine.compose` chép vào `assets/`, `scene-data.assets` chứa ID, `<img data-asset>` nạp được (`naturalWidth > 0`), không trộn `_shared/samples`; tệp thiếu → `ASSET_MISSING`; ảnh hỏng sau nạp trang → `ASSET_NOT_LOADED`; `themeId` không hợp lệ → blocker `THEME_UNKNOWN`.
 
 ## 7. Test giao diện/E2E (Playwright cho Electron)
 | Luồng | Kiểm |

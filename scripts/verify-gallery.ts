@@ -18,7 +18,7 @@ import {
 } from '../src/main/render/composeHtml';
 import { startComposeStaticServer } from '../src/main/render/localStaticServer';
 import { generateMockSpeechWav } from '../src/main/render/mockAudio';
-import { inspectComposedDom, type TextViolation } from '../src/main/render/stills';
+import { inspectComposedDom, assertPageAssetsLoaded, type TextViolation } from '../src/main/render/stills';
 import { loadAllThemes, type VideoTheme } from '../src/main/render/themeResolver';
 import { getChromiumHeadlessPath, getScenesDir } from '../src/main/util/paths';
 
@@ -231,6 +231,7 @@ async function verifyFullStoryboardCompose(
   for (const format of FORMATS) {
     const composed = await composeProjectHtml({
       workDir: composeRoot,
+      includeSampleAssets: true,
       storyboard: {
         schemaVersion: SCHEMA_VERSION,
         projectId: 'gallery-smoke',
@@ -392,6 +393,7 @@ async function main(): Promise<void> {
                 w.__seek?.(2.2);
               });
 
+              await assertPageAssetsLoaded(page, { checkAllImgs: true });
               const inspection = await inspectComposedDom(page, format, theme.vars['--c-bg']);
               const pngPath = path.join(outSceneDir, `${theme.id}-${sampleKey}.png`);
               await page.screenshot({ path: pngPath, type: 'png', animations: 'allow' });

@@ -94,6 +94,7 @@ Mọi kênh: payload & kết quả có schema zod; lỗi trả `{ok:false, code,
 ## 6. Lưu trữ
 - Cơ sở dữ liệu: SQLite (`better-sqlite3`), chi tiết `13-DATA-MODEL.md`.
 - Thư mục dữ liệu: `%APPDATA%\PromoStudio\` (cài đặt, db, log), thư mục dự án mặc định `Documents\PromoStudio\Projects\<slug>-<id>\` (người dùng đổi được).
+- **Quy ước đường dẫn tài sản (`AssetRef.path`):** Luôn lưu tương đối với thư mục dự án (ví dụ `assets/<id>.jpg`). Mọi nơi đọc ảnh dự án (`orchestrator.ts` trước khi tạo `ComposeRequest`, `stills.ts`, `images.ts`, `phase2Handlers.ts`, `phase5Handlers.ts`) PHẢI chuyển sang tuyệt đối qua một hàm duy nhất `resolveProjectPath(projectFolder, rel)` trong `src/main/util/paths.ts` (chặn `..` và đường dẫn thoát khỏi `projectFolder`). `composeHtml.ts` chỉ nạp ảnh mẫu `_shared/samples` khi `includeSampleAssets: true` (gallery/test), không nạp trong pipeline thật.
 - Cache theo hash: `<project>/cache/<node>/<hash>.json|mp3|png`.
 
 ## 7. Cơ chế cache và tiếp tục

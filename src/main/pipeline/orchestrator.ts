@@ -32,7 +32,7 @@ import { mixAudioTracks, TtsService } from '../media';
 import type { ComposeRequest, RenderEngine } from '../render/RenderEngine';
 import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
 import { loadThemeById } from '../render/themeResolver';
-import { getSfxDir } from '../util/paths';
+import { getSfxDir, resolveProjectPath } from '../util/paths';
 import {
   computeStepInputHash,
   invalidateDownstreamCache,
@@ -954,7 +954,9 @@ export class PipelineOrchestrator {
 
     assertApprovedForNode(this.db, projectId, 'compose', settings);
     const engine = this.deps.renderEngine ?? new PlaywrightFfmpegEngine();
-    const theme = loadThemeById(sbArt.data.themeId);
+    const theme = loadThemeById(sbArt.data.themeId, undefined, (msg) => {
+      this.emitLog(projectId, 'compose', 'warn', msg);
+    });
 
     onActiveNode?.('compose');
     const composeRunId = eventsRepo.startNodeRun({ projectId, node: 'compose', attempt: 1 });
@@ -966,10 +968,16 @@ export class PipelineOrchestrator {
       `Composing ${sbArt.data.scenes.length} scenes for ${sbArt.data.formats.join(', ')}...`,
     );
 
+    const resolvedAssets = input.assets.map((asset) => ({
+      ...asset,
+      path: resolveProjectPath(projectFolder, asset.path),
+    }));
+
     const composedList = [];
     for (const fmt of sbArt.data.formats) {
       const req: ComposeRequest = {
         workDir: path.join(projectFolder, 'cache'),
+        projectFolder,
         storyboard: sbArt.data,
         script: scriptArt.data,
         theme: {
@@ -988,7 +996,7 @@ export class PipelineOrchestrator {
           perLine: ttsOut.perLine,
           mixedAudioPath: mixRes.outputPath,
         },
-        assets: input.assets,
+        assets: resolvedAssets,
         captions: { enabled: true, style: theme.caption.style },
         lang: input.language,
         fps: 30,

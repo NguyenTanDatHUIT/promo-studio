@@ -10,7 +10,8 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import type { AspectRatio, StoryboardScene } from '@shared/schemas';
-import { getFontsDir, getScenesDir } from '../util/paths';
+import { AppError } from '../../shared/errors';
+import { getFontsDir, getScenesDir, resolveProjectPath } from '../util/paths';
 import type { ComposeRequest, ComposedProject, WordTiming } from './RenderEngine';
 import { loadThemeById, resolveThemeWithBrand, type VideoTheme } from './themeResolver';
 
@@ -208,6 +209,43 @@ function escapeJsonForScriptTag(value: unknown): string {
     .replaceAll('&', '\\u0026');
 }
 
+const ASSET_PROP_KEYS = [
+  'assetId',
+  'logoAssetId',
+  'beforeAssetId',
+  'afterAssetId',
+  'avatarAssetId',
+  'qrAssetId',
+  'productAssetId',
+] as const;
+
+function collectReferencedAssetIds(req: ComposeRequest): Set<string> {
+  const referenced = new Set<string>();
+  if (req.brand.logoAssetId) {
+    referenced.add(req.brand.logoAssetId);
+  }
+  for (const scene of req.storyboard.scenes) {
+    for (const id of scene.assetIds) {
+      if (id) referenced.add(id);
+    }
+    for (const key of ASSET_PROP_KEYS) {
+      const val = scene.props[key];
+      if (typeof val === 'string' && val.trim().length > 0) {
+        referenced.add(val.trim());
+      }
+    }
+    const multi = scene.props.productAssetIds;
+    if (Array.isArray(multi)) {
+      for (const item of multi) {
+        if (typeof item === 'string' && item.trim().length > 0) {
+          referenced.add(item.trim());
+        }
+      }
+    }
+  }
+  return referenced;
+}
+
 function copyProjectAssets(
   req: ComposeRequest,
   composeAssetsDir: string,
@@ -215,25 +253,47 @@ function copyProjectAssets(
 ): Record<string, string> {
   const assetsMap: Record<string, string> = {};
 
-  if (existsSync(sharedSamplesDir)) {
+  if (req.includeSampleAssets === true && existsSync(sharedSamplesDir)) {
     for (const file of readdirSync(sharedSamplesDir)) {
       const ext = path.extname(file);
       const stem = path.basename(file, ext);
       const rel = `./scenes/_shared/samples/${file}`;
       assetsMap[stem] = rel;
       assetsMap[file] = rel;
+      assetsMap[`scenes/_shared/samples/${file}`] = rel;
     }
   }
 
   mkdirSync(composeAssetsDir, { recursive: true });
+  const referencedIds = collectReferencedAssetIds(req);
+
   req.assets.forEach((asset, idx) => {
-    if (!existsSync(asset.path)) return;
-    const ext = path.extname(asset.path) || '.bin';
+    const srcPath = req.projectFolder
+      ? resolveProjectPath(req.projectFolder, asset.path)
+      : path.isAbsolute(asset.path)
+        ? asset.path
+        : resolveProjectPath(req.workDir, asset.path);
+
+    if (!existsSync(srcPath)) {
+      throw new AppError('ASSET_MISSING', { id: asset.id, path: asset.path });
+    }
+
+    const ext = path.extname(srcPath) || '.bin';
     const safeStem = asset.id.replace(/[^a-zA-Z0-9_-]+/g, '_');
     const destName = `${idx}_${safeStem}${ext}`;
-    copyFileSync(asset.path, path.join(composeAssetsDir, destName));
+    copyFileSync(srcPath, path.join(composeAssetsDir, destName));
     assetsMap[asset.id] = `./assets/${destName}`;
   });
+
+  for (const refId of referencedIds) {
+    if (!assetsMap[refId]) {
+      const matched = req.assets.find((a) => a.id === refId);
+      throw new AppError('ASSET_MISSING', {
+        id: refId,
+        path: matched?.path ?? refId,
+      });
+    }
+  }
 
   if (req.brand.logoAssetId && assetsMap[req.brand.logoAssetId]) {
     assetsMap.logo = assetsMap[req.brand.logoAssetId]!;
@@ -429,6 +489,7 @@ export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedP
         script: req.script,
         theme: videoTheme.id,
         vars: resolvedTheme.vars,
+        assets: req.assets.map((a) => ({ id: a.id, path: a.path })),
         words,
         format,
         fps: req.fps,

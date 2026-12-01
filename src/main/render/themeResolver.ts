@@ -67,13 +67,25 @@ export function loadAllThemes(themesDir = getThemesDir()): VideoTheme[] {
   });
 }
 
-export function loadThemeById(themeId: string, themesDir = getThemesDir()): VideoTheme {
+export function listAvailableThemeIds(themesDir = getThemesDir()): string[] {
+  if (!existsSync(themesDir)) return [];
+  return loadAllThemes(themesDir).map((t) => t.id);
+}
+
+export function loadThemeById(
+  themeId: string,
+  themesDir = getThemesDir(),
+  onWarn?: (message: string) => void,
+): VideoTheme {
   const target = path.join(themesDir, `${themeId}.json`);
   if (existsSync(target)) {
     return VideoThemeSchema.parse(JSON.parse(readFileSync(target, 'utf8')));
   }
   const fallback = path.join(themesDir, 'clean-blue.json');
   if (existsSync(fallback)) {
+    const warning = `Unknown themeId "${themeId}" in ${themesDir}; falling back to "clean-blue".`;
+    console.warn(`[themeResolver] ${warning}`);
+    onWarn?.(warning);
     return VideoThemeSchema.parse(JSON.parse(readFileSync(fallback, 'utf8')));
   }
   throw new Error(`Theme not found: ${themeId}`);

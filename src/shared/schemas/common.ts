@@ -21,6 +21,7 @@ export type NodeState = z.infer<typeof NodeState>;
 export const AssetRef = z.object({
   id: z.string(),
   kind: z.enum(['logo', 'product_image', 'screenshot', 'stock', 'other']),
+  /** Always project-relative (e.g. `assets/<id>.jpg`); resolve only via `resolveProjectPath(projectFolder, rel)`. */
   path: z.string(),
   width: z.number().int().optional(),
   height: z.number().int().optional(),

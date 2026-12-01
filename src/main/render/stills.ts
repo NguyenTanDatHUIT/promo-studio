@@ -3,7 +3,11 @@ import path from 'node:path';
 import type { AspectRatio } from '@shared/schemas';
 import type { Page } from 'playwright-core';
 import { contrastRatio } from '../ingest/brandKit';
+import { resolveProjectPath } from '../util/paths';
+import { assertPageAssetsLoaded } from './assetVerification';
 import type { ComposedProject, RenderEngine } from './RenderEngine';
+
+export { assertPageAssetsLoaded };
 
 export interface SceneTimingTarget {
   sceneId: string;
@@ -47,14 +51,14 @@ export async function captureSceneStills(
   scenes: SceneTimingTarget[],
   projectDir: string,
 ): Promise<Array<{ sceneId: string; path: string }>> {
-  const stillsDir = path.join(projectDir, 'stills', composed.hash);
+  const stillsDir = resolveProjectPath(projectDir, path.join('stills', composed.hash));
   mkdirSync(stillsDir, { recursive: true });
 
   const formatSlug = composed.format.replace(':', 'x');
   const results: Array<{ sceneId: string; path: string }> = [];
 
   for (const scene of scenes) {
-    const outPath = path.join(stillsDir, `${scene.sceneId}-${formatSlug}.png`);
+    const outPath = resolveProjectPath(stillsDir, `${scene.sceneId}-${formatSlug}.png`);
     await engine.still(
       composed,
       { sceneId: scene.sceneId, tSec: scene.tSec, format: composed.format },
@@ -71,6 +75,7 @@ export async function inspectComposedDom(
   format: AspectRatio,
   fallbackBgHex: string,
 ): Promise<StageDomInspection> {
+  await assertPageAssetsLoaded(page);
   const bounds = SAFE_BOUNDS[format];
 
   const rawResult = await page.evaluate((cfg) => {

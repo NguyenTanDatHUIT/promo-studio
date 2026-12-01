@@ -90,6 +90,7 @@ CREATE TABLE pronunciation_overrides (
 - Xóa mềm dự án (`deleted_at`) 7 ngày rồi dọn thư mục; xóa thật cần xác nhận.
 - Khi mở app: mọi `node_runs.state='running'` → `error` mã `INTERRUPTED`; `projects.status='running'` → `error`.
 - Giao dịch: ghi `artifact` + chuyển trạng thái + `events` trong một transaction.
+- **Đường dẫn tài sản (`assets.rel_path` / `AssetRef.path`):** Luôn lưu tương đối so với `projects.folder` (ví dụ `assets/<id>.jpg`). Chỉ phân giải thành đường dẫn tuyệt đối tại `resolveProjectPath(projectFolder, rel)` (`src/main/util/paths.ts`), chặn mọi `..` hoặc đường dẫn vượt ra ngoài thư mục dự án.
 
 ## 3. Thư mục dự án trên đĩa
 ```

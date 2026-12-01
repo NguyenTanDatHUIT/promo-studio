@@ -8,6 +8,7 @@ import {
   Storyboard,
 } from '@shared/schemas';
 import { wrapUserContent } from '../llm';
+import { listAvailableThemeIds } from '../render/themeResolver';
 import { runRoleJson, type AgentRunContext } from './cliRunner';
 import { loadKnowledge, renderPrompt } from './promptLoader';
 
@@ -64,9 +65,16 @@ export async function runStoryboarder(
 ): Promise<StoryboarderOutput> {
   const { script, input, themeId } = params;
   const sceneCatalog = loadKnowledge('scene-catalog');
+  const validThemeIds = listAvailableThemeIds();
+  const effectiveDefaultThemeId = validThemeIds.includes(themeId)
+    ? themeId
+    : validThemeIds.includes('clean-blue')
+      ? 'clean-blue'
+      : (validThemeIds[0] ?? themeId);
 
   const { version, text } = renderPrompt('storyboarder', {
-    theme_id: themeId,
+    theme_id: effectiveDefaultThemeId,
+    valid_themes: validThemeIds.join(', '),
     formats: input.formats.join(', '),
     language: input.language,
     script_version: String(script.version),
@@ -117,11 +125,16 @@ export async function runStoryboarder(
     ...(s.minSec != null ? { minSec: s.minSec } : {}),
   }));
 
+  const resolvedThemeId =
+    typeof res.data.themeId === 'string' && res.data.themeId.trim().length > 0
+      ? res.data.themeId.trim()
+      : effectiveDefaultThemeId;
+
   const parsedSb = Storyboard.parse({
     schemaVersion: SCHEMA_VERSION,
     projectId: input.projectId,
     scriptVersion: script.version,
-    themeId,
+    themeId: resolvedThemeId,
     formats: input.formats,
     scenes: normalizedScenes,
   });
