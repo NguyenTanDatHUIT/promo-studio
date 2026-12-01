@@ -886,6 +886,7 @@ export class PipelineOrchestrator {
       providerId,
       voice: defaultVoice,
       rate: settings.voiceSpeed,
+      englishMode: normCtx.englishMode ?? settings.voiceEnglishMode,
       autoFallback: settings.voiceAutoFallback,
       globalOverrides: normCtx.globalOverrides,
       projectOverrides: normCtx.projectOverrides,
