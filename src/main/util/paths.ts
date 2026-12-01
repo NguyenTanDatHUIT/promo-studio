@@ -109,10 +109,11 @@ export function getRenderWorkerPath(currentDir: string): string {
   const builtWorker = path.join(currentDir, 'render-worker.js');
   if (existsSync(builtWorker)) return builtWorker;
 
-  const viteBuiltWorker = path.resolve(process.cwd(), '.vite', 'build', 'render-worker.js');
-  if (existsSync(viteBuiltWorker)) return viteBuiltWorker;
+  // Prefer TS source when running from source (vitest/tsx) even if a stale .vite/build exists.
+  const tsWorker = path.resolve(process.cwd(), 'src', 'main', 'render', 'renderWorker.ts');
+  if (existsSync(tsWorker)) return tsWorker;
 
-  return path.resolve(process.cwd(), 'src', 'main', 'render', 'renderWorker.ts');
+  return path.resolve(process.cwd(), '.vite', 'build', 'render-worker.js');
 }
 
 /**

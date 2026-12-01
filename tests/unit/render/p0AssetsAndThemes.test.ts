@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
@@ -24,7 +24,7 @@ import { generateMockSpeechWav } from '../../../src/main/render/mockAudio';
 import { PlaywrightFfmpegEngine } from '../../../src/main/render/playwrightFfmpegEngine';
 import { assertPageAssetsLoaded } from '../../../src/main/render/stills';
 import { listAvailableThemeIds, loadThemeById } from '../../../src/main/render/themeResolver';
-import { getChromiumHeadlessPath, resolveProjectPath } from '../../../src/main/util/paths';
+import { getChromiumHeadlessPath, getRenderWorkerPath, resolveProjectPath } from '../../../src/main/util/paths';
 
 const TMP_ROOT = path.resolve(process.cwd(), 'tmp', 'vitest-p0-assets');
 
@@ -94,6 +94,14 @@ describe('P0 Regression: Project-Relative Assets, Post-Load Image Check & Theme 
     expect(() => resolveProjectPath(projectDir, path.resolve(TMP_ROOT, 'other', 'a.jpg'))).toThrow(
       /escapes/i,
     );
+
+    expect(getRenderWorkerPath(path.resolve(process.cwd(), 'src', 'main', 'render'))).toBe(
+      path.resolve(process.cwd(), 'src', 'main', 'render', 'renderWorker.ts'),
+    );
+    const builtDir = path.join(TMP_ROOT, 'built-worker');
+    mkdirSync(builtDir, { recursive: true });
+    writeFileSync(path.join(builtDir, 'render-worker.js'), '// built', 'utf8');
+    expect(getRenderWorkerPath(builtDir)).toBe(path.join(builtDir, 'render-worker.js'));
   });
 
   it('resolves relative assets/a.jpg in engine.compose, copies files, sets scene-data.assets, and verifies naturalWidth > 0', async () => {
