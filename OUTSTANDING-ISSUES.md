@@ -50,3 +50,11 @@
    - Measured real 6-scene 30s `9:16` (1080×1920 @ 30fps) render via `PlaywrightFfmpegEngine`: **39,807–41,805 ms** (`39.8–41.8s <= 90s` target) and **693–714 MB** peak working-set RAM (`<= 2048 MB` target).
 6. **`visual_qa` Auto-Fix Re-Render Workflow Behavior (`orchestrator.ts`)**
    - When `visual_qa` runs (`supportsImages: true`) and finds `major`/`blocker` issues, the single auto-fix loop saves a refined storyboard `v2` + `storyboard_review` artifact and finishes at `done`, leaving user re-approval of storyboard `v2` and triggering `retryNode('compose')` as an explicit user action rather than automatically re-pausing at `storyboard_approval` mid-`done`.
+
+## P2 — Observed Voice & Caption Issues (Deferred / Do Not Fix Yet)
+1. **Karaoke Captions Display Phonetic Respelling Instead of Original Spelling (`captions.json` / `22-PRONUNCIATION.md`)**
+   - **Observation:** In real project renders (e.g. `gioi-thieu-may-pha-ca-phe-cam-tay-aerobr-wndt6n`), karaoke subtitles display phonetic respelling tokens (e.g. `"e-rô-bờ-ru pờ-rô"`, `"cờ-re-ma"`) instead of preserving the original brand/product spelling (`"AeroBrew Pro"`, `"crema"`). Per `agent-spec/22-PRONUNCIATION.md`, captions must render `displayTokens` (original spelling) while TTS consumes `spokenText`.
+   - **Status:** Recorded for deferred P2 fix; do not alter caption/pronunciation code until explicitly requested.
+2. **Vietnamese Phone Number Grouping Rhythm (`0909 888 999`)**
+   - **Observation:** Phone numbers such as `0909 888 999` are currently spoken in digit groups `"không chín không chín, tám tám tám, chín chín chín"`; digit grouping cadence and pause/intonation rules need review and tuning against `22-PRONUNCIATION.md`.
+   - **Status:** Recorded for deferred P2 fix; do not alter phone normalization code until explicitly requested.

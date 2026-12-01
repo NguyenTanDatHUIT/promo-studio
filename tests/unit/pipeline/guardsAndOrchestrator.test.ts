@@ -322,8 +322,8 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
               id: 'sc1',
               sceneType: 'HookTitle',
               lineIds: ['s1'],
-              props: { headline: 'Nước sạch mỗi ngày' },
-              assetIds: [],
+              props: { headline: 'Nước sạch mỗi ngày', productAssetId: 'img-1', productPlacement: 'hero' },
+              assetIds: ['img-1'],
               transitionIn: 'fade',
             },
             {
@@ -338,8 +338,8 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
               id: 'sc3',
               sceneType: 'PricingOffer',
               lineIds: ['s3'],
-              props: { price: '3.990.000đ' },
-              assetIds: [],
+              props: { price: '3.990.000đ', productAssetId: 'img-1', productPlacement: 'side' },
+              assetIds: ['img-1'],
               transitionIn: 'zoom',
             },
             {

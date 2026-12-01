@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { ipcMain, type BrowserWindow } from 'electron';
 import type { Logger } from 'pino';
@@ -25,6 +26,7 @@ import {
   type PronunciationOverrideEntry,
   type ScriptGetResult,
   type ScriptMutateResult,
+  type StoryboardAssetPreview,
   type StoryboardGetResult,
   type StoryboardUpdateResult,
   type VoicePreviewResult,
@@ -57,6 +59,7 @@ import {
   isProductionNode,
 } from '../pipeline/gates';
 import type { PipelineOrchestrator } from '../pipeline/orchestrator';
+import { resolveProjectPath } from '../util/paths';
 import type { SecretStore } from '../util/safeStorage';
 
 export interface Phase4IpcDeps {
@@ -96,6 +99,44 @@ function wrapHandler<TOut, TRes>(
       return toIpcFailure(appErr);
     }
   };
+}
+
+function imageMimeFromPath(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.svg') return 'image/svg+xml';
+  return 'image/jpeg';
+}
+
+function buildStoryboardAssetPreviews(
+  projectFolder: string | undefined,
+  input: ProjectInput | undefined,
+): StoryboardAssetPreview[] {
+  if (!input?.assets?.length) return [];
+  return input.assets.map((asset) => {
+    let dataUrl: string | undefined;
+    if (projectFolder) {
+      try {
+        const absPath = resolveProjectPath(projectFolder, asset.path);
+        if (existsSync(absPath)) {
+          const mime = imageMimeFromPath(absPath);
+          const b64 = readFileSync(absPath).toString('base64');
+          dataUrl = `data:${mime};base64,${b64}`;
+        }
+      } catch {
+        // Ignore unreadable/missing thumbnail preview; composeHtml validates rigorously.
+      }
+    }
+    return {
+      id: asset.id,
+      kind: asset.kind,
+      ...(asset.width !== undefined ? { width: asset.width } : {}),
+      ...(asset.height !== undefined ? { height: asset.height } : {}),
+      ...(asset.hasAlpha !== undefined ? { hasAlpha: asset.hasAlpha } : {}),
+      ...(dataUrl ? { dataUrl } : {}),
+    };
+  });
 }
 
 export function createPhase4Handlers(deps: Phase4IpcDeps) {
@@ -464,6 +505,9 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           ? artifactsRepo.getByVersion<Storyboard>(projectId, 'storyboard', version)
           : artifactsRepo.getLatest<Storyboard>(projectId, 'storyboard');
         const scriptArt = artifactsRepo.getLatest<Script>(projectId, 'script');
+        const project = projectsRepo.getById(projectId);
+        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const assets = buildStoryboardAssetPreviews(project?.folder, inputArt?.data);
         if (!art) {
           return {
             storyboard: null,
@@ -471,6 +515,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
             review: null,
             approval: null,
             script: scriptArt?.data ?? null,
+            assets,
           };
         }
         const revArt = artifactsRepo.getLatestReview(projectId, 'storyboard', art.version);
@@ -481,6 +526,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           review: (revArt?.data as ReviewReport | undefined) ?? null,
           approval,
           script: scriptArt?.data ?? null,
+          assets,
         };
       },
     ),
@@ -558,13 +604,27 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
             scriptVersion: script.version,
           });
         }
+        const settings = settingsRepo.get();
         const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
         if (inputArt) {
-          const issues = evaluateStoryboardGuard(sbArt.data, script, inputArt.data);
+          const issues = evaluateStoryboardGuard(
+            sbArt.data,
+            script,
+            inputArt.data,
+            undefined,
+            settings.uiLanguage,
+          );
           const blocker = issues.find((i) => i.severity === 'blocker');
           if (blocker) {
             if (blocker.code === 'THEME_UNKNOWN') {
               throw new AppError('THEME_UNKNOWN', { themeId: sbArt.data.themeId });
+            }
+            if (blocker.code === 'PRODUCT_COVERAGE') {
+              throw new AppError('PRODUCT_COVERAGE', {
+                reason: blocker.suggestion
+                  ? `${blocker.message} ${blocker.suggestion}`
+                  : blocker.message,
+              });
             }
             throw new AppError('SLOT_OVERFLOW', {
               scene: blocker.sceneId ?? 'storyboard',

@@ -52,12 +52,15 @@ Gọi ở đầu `voice`, `align`, `compose`, `render` và ở handler IPC `pipe
 Test bắt buộc: gọi thẳng IPC khi `draft`, `reviewed`, hoặc khi `version` bị sửa sau duyệt → đều bị từ chối.
 
 ## 6. `storyboard` và `storyboard_review`
-- `storyboarder` chỉ chọn `sceneType` có trong `scene-catalog.md` và điền `props`. Mỗi `ScriptLine` thuộc đúng một cảnh; thứ tự giữ nguyên; không sửa lời thoại. Cần sửa lời thoại → trả `needsScriptChange` → quay `script`.
-- Guard thuần code: parse `props` bằng schema của từng cảnh; giới hạn ký tự từng ô; asset tồn tại; `HookTitle` đứng đầu, `CtaEndcard` đứng cuối; không dùng `Testimonial`/`StatCounter`/`PricingOffer` nếu thiếu dữ kiện thật; không lặp cùng `sceneType` ≥ 3 lần liên tiếp; chuyển cảnh không quá 2 kiểu liền nhau trùng; thời lượng từng cảnh ≥ `minSec` và đủ cho phần lời thoại.
+- `storyboarder` (`prompts/storyboarder.md`, v4) chỉ chọn `sceneType` có trong `scene-catalog.md` và điền `props`. Mỗi `ScriptLine` thuộc đúng một cảnh; thứ tự giữ nguyên; không sửa lời thoại. Cần sửa lời thoại → trả `needsScriptChange` → quay `script`. Khi `ProjectInput.assets` có ảnh sản phẩm (`kind === 'product_image'`), áp dụng quy tắc **product-first**: cảnh đầu phải có ảnh sản phẩm (trừ khi có `noProductReason`), dùng ảnh ở mọi cảnh phù hợp, phủ đủ mọi ảnh sản phẩm, và chọn `productPlacement` (`hero` | `side` | `inset` | `backdrop`) + `productFit` (`auto` | `cutout` | `photo`) hợp lý.
+- Guard thuần code (`evaluateStoryboardGuard`): parse `props` bằng schema của từng cảnh; giới hạn ký tự từng ô; kiểm `themeId` hợp lệ (`THEME_UNKNOWN` blocker); asset tồn tại (`MISSING_ASSET`); `HookTitle` đứng đầu, `CtaEndcard` đứng cuối; không dùng `Testimonial`/`StatCounter`/`PricingOffer` nếu thiếu dữ kiện thật; không lặp cùng `sceneType` ≥ 3 lần liên tiếp; chuyển cảnh không quá 2 kiểu liền nhau trùng; thời lượng từng cảnh ≥ `minSec` và đủ cho phần lời thoại; và guard **`PRODUCT_COVERAGE`** mức `blocker` khi input có `product_image` mà:
+  1. Có bất kỳ ID ảnh sản phẩm nào không được dùng trong cảnh nào (`props.assetId`, `props.productAssetId`, `props.productAssetIds`, `scene.assetIds`).
+  2. Tỷ lệ thời lượng các cảnh nội dung (không tính `CtaEndcard` và `LogoReveal`) có hiển thị ảnh sản phẩm `< 60%`.
+  3. Cảnh đầu tiên không có ảnh sản phẩm và không có lý do miễn trừ (`props.noProductReason` / `props.productOptOutReason`).
 - LLM `critic` (target=storyboard): nhịp, đa dạng hình ảnh, ảnh có hợp nội dung.
 
 ## 7. `visual_qa` (tùy chọn)
-Sau `render` (hoặc trước, từ ảnh chụp `compose`): chụp khung giữa mỗi cảnh ở mỗi khổ → agent có thể đọc ảnh chấm: chữ tràn/che, tương phản, logo méo, ảnh vỡ. Có vấn đề `major` → đề xuất sửa `props` (không tự đổi lời) → `storyboard` bản mới → quay `storyboard_review`; vẫn phải qua cổng nếu bật. Tối đa 1 vòng tự sửa. CLI không đọc được ảnh → node `skipped`.
+Sau `render` (hoặc trước, từ ảnh chụp `compose`): chụp khung giữa mỗi cảnh ở mỗi khổ kèm số liệu đo DOM `[data-product-img]` (`productAreaRatio` và `productImages` từ `stills.ts`) → agent có thể đọc ảnh chấm: chữ tràn/che, tương phản, logo méo, ảnh vỡ, sản phẩm không thấy rõ/quá nhỏ (`PRODUCT_NOT_VISIBLE`) hoặc chất lượng kém (`PRODUCT_LOW_QUALITY`). Có vấn đề `major` → đề xuất sửa `props` (không tự đổi lời) → `storyboard` bản mới → quay `storyboard_review`; vẫn phải qua cổng nếu bật. Tối đa 1 vòng tự sửa. CLI không đọc được ảnh → node `skipped`.
 
 ## 8. Fallback khi mọi CLI lỗi
 Không bịa kịch bản. Hiện lỗi `LLM_UNAVAILABLE` kèm hướng dẫn (đăng nhập CLI/đổi CLI) và cho phép người dùng **tự viết lời thoại** trong ô soạn (vẫn qua guard + cổng). Có kịch bản mẫu theo cấu trúc `video-structures.md` để điền chỗ trống (người dùng điền, không tự sinh).

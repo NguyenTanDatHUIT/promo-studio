@@ -27,7 +27,13 @@ export async function runStoryboardReview(
   ctx: AgentRunContext,
 ): Promise<StoryboardReviewOutput> {
   const { storyboard, storyboardVersion, script, input, skipLlm = false } = params;
-  const guardIssues = evaluateStoryboardGuard(storyboard, script, input);
+  const guardIssues = evaluateStoryboardGuard(
+    storyboard,
+    script,
+    input,
+    undefined,
+    ctx.settings.uiLanguage,
+  );
 
   if (skipLlm) {
     const hasCritical = guardIssues.some(

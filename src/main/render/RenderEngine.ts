@@ -78,6 +78,22 @@ export interface RenderResult {
   elapsedMs: number;
 }
 
+export interface ProductImageMetric {
+  sceneId: string;
+  assetId: string;
+  width: number;
+  height: number;
+  area: number;
+  areaRatio: number;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
+export interface StillCaptureMetadata {
+  productAreaRatio: number;
+  productImages: ProductImageMetric[];
+}
+
 export interface RenderEngine {
   id: 'hyperframes' | 'playwright-ffmpeg';
   prepare(): Promise<EngineStatus>;
@@ -86,7 +102,7 @@ export interface RenderEngine {
     c: ComposedProject,
     at: { sceneId: string; tSec: number; format: AspectRatio },
     out: string,
-  ): Promise<void>;
+  ): Promise<StillCaptureMetadata | void>;
   render(
     c: ComposedProject,
     opts: { format: AspectRatio; fps: 30 | 60; out: string; onProgress(p: number): void },

@@ -61,7 +61,8 @@ Agent đánh dấu `[x]` khi xong **và** đã chạy kiểm thử tương ứng
 - [x] Máy trạng thái script `draft → reviewed → approved`; sửa → về `draft`, version +1
 - [x] **`assertApproved` ở main; toàn bộ test mục 4 của `18` xanh**
 - [x] Màn Duyệt lời thoại (hai cột, nghe thử, đặt cách đọc, khóa nút khi còn lỗi)
-- [x] Màn Duyệt các cảnh (đếm ký tự, không sửa lời đọc)
+- [x] Màn Duyệt các cảnh (đếm ký tự, không sửa lời đọc, hiện ảnh thu nhỏ sản phẩm & chọn kiểu đặt `hero`/`side`/`inset`/`backdrop`)
+- [x] Guard product-first `PRODUCT_COVERAGE` + Visual QA đo diện tích DOM `[data-product-img]` (`productAreaRatio`, `PRODUCT_NOT_VISIBLE`, `PRODUCT_LOW_QUALITY`)
 - [x] `normalizeVi` + từ điển (có sẵn/người dùng/dự án) + bộ 64 test xanh
 - [x] Provider giọng: vieneu, edge, elevenlabs (tùy key), mock
 - [x] Ánh xạ thẻ pause/emphasis/rate → SSML/dấu câu

@@ -132,6 +132,58 @@
   box-shadow: var(--shadow-1);
 }
 
+.segmented--wrap {
+  flex-wrap: wrap;
+}
+
+.scene-tab-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--c-border);
+}
+
+.product-review-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+}
+
+.product-review-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.product-review-thumb-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.product-review-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  flex-shrink: 0;
+}
+
+.product-review-thumb--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text-muted);
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

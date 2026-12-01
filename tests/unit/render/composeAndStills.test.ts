@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { chromium } from 'playwright-core';
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION } from '@shared/schemas';
 import { composeProjectHtml } from '../../../src/main/render/composeHtml';
 import { generateMockSpeechWav } from '../../../src/main/render/mockAudio';
 import { PlaywrightFfmpegEngine } from '../../../src/main/render/playwrightFfmpegEngine';
-import { captureSceneStills } from '../../../src/main/render/stills';
+import { captureSceneStills, measureProductImagesOnPage } from '../../../src/main/render/stills';
+import { getChromiumHeadlessPath } from '../../../src/main/util/paths';
 
 describe('Phase 3 Compose, Themes, Brand Overrides & Stills', () => {
   it('composes a multi-scene 16:9 project with all 6 OFL fonts, theme vars, and captures a still', async () => {
@@ -161,6 +163,59 @@ describe('Phase 3 Compose, Themes, Brand Overrides & Stills', () => {
       expect(stills).toHaveLength(1);
       expect(existsSync(stills[0]!.path)).toBe(true);
       expect(statSync(stills[0]!.path).size).toBeGreaterThan(5000);
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('measures [data-product-img] DOM area ratio relative to frame size in stills.ts', async () => {
+    const tmpRoot = path.resolve(process.cwd(), 'tmp', 'vitest-stills-product-area');
+    rmSync(tmpRoot, { recursive: true, force: true });
+    mkdirSync(tmpRoot, { recursive: true });
+
+    try {
+      const htmlPath = path.join(tmpRoot, 'stage.html');
+      // 1x1 valid PNG data URI
+      const tinyPng =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z2d0AAAAASUVORK5CYII=';
+      writeFileSync(
+        htmlPath,
+        `<!doctype html><html><body style="margin:0;width:1080px;height:1920px;position:relative;">
+          <section data-scene="ProductHero" data-scene-id="sc2" style="width:1080px;height:1920px;position:relative;">
+            <img data-product-img="true" data-asset="prod-1" src="${tinyPng}" style="position:absolute;left:108px;top:192px;width:540px;height:960px;display:block;" />
+          </section>
+          <section data-scene="HookTitle" data-scene-id="sc1" style="display:none;">
+            <img data-product-img="true" data-asset="prod-hidden" src="${tinyPng}" style="width:400px;height:400px;" />
+          </section>
+        </body></html>`,
+        'utf8',
+      );
+
+      const browser = await chromium.launch({
+        executablePath: getChromiumHeadlessPath(),
+        headless: true,
+        args: ['--no-sandbox'],
+      });
+      try {
+        const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+        await page.goto(`file://${htmlPath.replace(/\\/g, '/')}`, { waitUntil: 'load' });
+
+        const metrics = await measureProductImagesOnPage(page, 1080, 1920);
+        // 540 * 960 / (1080 * 1920) = 0.25 exactly; hidden sc1 image must be ignored
+        expect(metrics.productAreaRatio).toBeCloseTo(0.25, 4);
+        expect(metrics.productImages).toHaveLength(1);
+        expect(metrics.productImages[0]).toMatchObject({
+          sceneId: 'sc2',
+          assetId: 'prod-1',
+          width: 540,
+          height: 960,
+          areaRatio: 0.25,
+          naturalWidth: 1,
+          naturalHeight: 1,
+        });
+      } finally {
+        await browser.close();
+      }
     } finally {
       rmSync(tmpRoot, { recursive: true, force: true });
     }

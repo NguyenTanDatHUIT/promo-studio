@@ -27,6 +27,12 @@ export const SCENE_SLOT_LIMITS: Record<SceneTypeId, Record<string, number>> = {
 
 const ASSET_KEYS = new Set([
   'assetId',
+  'productAssetId',
+  'productAssetIds',
+  'productPlacement',
+  'productFit',
+  'noProductReason',
+  'productOptOutReason',
   'beforeAssetId',
   'afterAssetId',
   'avatarAssetId',

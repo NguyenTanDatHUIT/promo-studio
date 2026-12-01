@@ -412,12 +412,23 @@ export const StoryboardGetInputSchema = z.object({
   version: z.number().int().min(1).optional(),
 });
 
+export const StoryboardAssetPreviewSchema = z.object({
+  id: z.string(),
+  kind: AssetRef.shape.kind,
+  width: z.number().int().optional(),
+  height: z.number().int().optional(),
+  hasAlpha: z.boolean().optional(),
+  dataUrl: z.string().optional(),
+});
+export type StoryboardAssetPreview = z.infer<typeof StoryboardAssetPreviewSchema>;
+
 export const StoryboardGetResultSchema = z.object({
   storyboard: Storyboard.nullable(),
   version: z.number().int().nullable(),
   review: ReviewReport.nullable(),
   approval: Approval.nullable(),
   script: Script.nullable(),
+  assets: z.array(StoryboardAssetPreviewSchema).optional(),
 });
 export type StoryboardGetResult = z.infer<typeof StoryboardGetResultSchema>;
 
