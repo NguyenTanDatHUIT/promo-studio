@@ -212,16 +212,39 @@ export function WorkflowDiagram({
         {' '}
         <span className="wf-node__sub">{subText}</span>
         <span className="wf-node__pg" aria-hidden="true">
-          <span className="wf-node__pg-fill" style={{ width: `${pct}%` }} />
+          <span
+            className={`wf-node__pg-fill ${
+              st === 'running' && info.progress === undefined
+                ? 'wf-node__pg-fill--indeterminate'
+                : ''
+            }`.trim()}
+            style={
+              st === 'running' && info.progress === undefined
+                ? undefined
+                : { width: `${pct}%` }
+            }
+          />
         </span>
       </button>
     );
   };
 
+  const legendStates: ReadonlyArray<NodeState> = ['running', 'done', 'waiting', 'error', 'skipped'];
+
   return (
     <div className={`wf-stage-shell ${docHidden ? 'wf-stage-shell--paused' : ''}`.trim()}>
       <div className="wf-stage-toolbar">
-        <span className="field__hint">{t('workflow.title')}</span>
+        <div className="row-wrap">
+          <span className="field__hint">{t('workflow.title')}</span>
+          <div className="wf-legend" aria-hidden="true">
+            {legendStates.map((st) => (
+              <span key={st} className={`wf-legend__item wf-legend__item--${st}`}>
+                <span className="wf-legend__dot" />
+                <span>{t(WORKFLOW_STATE_KEYS[st])}</span>
+              </span>
+            ))}
+          </div>
+        </div>
         <div className="row">
           <Button
             size="sm"

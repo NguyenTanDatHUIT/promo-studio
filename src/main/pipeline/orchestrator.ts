@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { AppError, ERROR_CATALOG } from '@shared/errors';
+import { AppError } from '@shared/errors';
 import type { AppSettings, VoiceEngineId } from '@shared/ipc-contract';
 import type {
   CreativeBrief,
@@ -55,6 +55,18 @@ export interface PipelineRunDeps {
 
 const MAX_AUTO_RETRIES = 2;
 
+const AGENT_TO_NODE: Record<string, NodeId> = {
+  strategist: 'strategy',
+  scriptwriter: 'script',
+  critic: 'script_review',
+  'read-aloud-reviewer': 'script_review',
+  script_review: 'script_review',
+  storyboarder: 'storyboard',
+  storyboard_review: 'storyboard_review',
+  'visual-qa': 'visual_qa',
+  visual_qa: 'visual_qa',
+};
+
 export class PipelineOrchestrator {
   private readonly db: DatabaseSync;
   private readonly emitEvent?: (event: WorkflowEvent) => void;
@@ -73,19 +85,34 @@ export class PipelineOrchestrator {
     this.emitEvent?.(event);
   }
 
+  private emitLog(
+    projectId: string,
+    node: NodeId,
+    level: 'info' | 'warn' | 'error',
+    text: string,
+  ): void {
+    this.emit(projectId, {
+      type: 'log',
+      projectId,
+      node,
+      level,
+      text,
+      at: Date.now(),
+    });
+  }
+
   private createAgentContext(settings: AppSettings, signal: AbortSignal, projectId: string): AgentRunContext {
     return {
       settings,
       signal,
       onLog: (meta) => {
-        this.emit(projectId, {
-          type: 'log',
+        const node = AGENT_TO_NODE[meta.agent] ?? 'script';
+        this.emitLog(
           projectId,
-          node: 'script',
-          level: 'info',
-          text: `${meta.cli}:${meta.agent}:${meta.model ?? 'default'} (${meta.durationMs}ms, attempt=${meta.attempt})`,
-          at: Date.now(),
-        });
+          node,
+          'info',
+          `${meta.cli}:${meta.agent}:${meta.model ?? 'default'} (${meta.durationMs}ms, attempt=${meta.attempt})`,
+        );
       },
       ...this.deps.agentCtxOverrides,
     };
@@ -109,12 +136,18 @@ export class PipelineOrchestrator {
     return true;
   }
 
+  cancelAll(): void {
+    for (const projectId of [...this.activeControllers.keys()]) {
+      this.cancel(projectId);
+    }
+  }
+
   isRunning(projectId: string): boolean {
     return this.activeControllers.has(projectId);
   }
 
   async start(projectId: string): Promise<void> {
-    await this.runFrom(projectId, 'strategy');
+    await this.runFrom(projectId, 'ingest');
   }
 
   async resume(projectId: string): Promise<void> {
@@ -197,10 +230,21 @@ export class PipelineOrchestrator {
 
     const eventsRepo = new EventsRepo(this.db);
     const ctx = this.createAgentContext(settings, controller.signal, projectId);
+    let activeNode: NodeId = startNode;
 
     try {
       let currentNode: NodeId = startNode;
       if (currentNode === 'ingest') {
+        activeNode = 'ingest';
+        const ingestRunId = eventsRepo.startNodeRun({ projectId, node: 'ingest', attempt: 1 });
+        this.emit(projectId, { type: 'node', projectId, node: 'ingest', state: 'running', at: Date.now() });
+        this.emitLog(
+          projectId,
+          'ingest',
+          'info',
+          `Loaded input (${input.facts.length} facts, ${input.assets.length} assets, formats=${input.formats.join(',')})`,
+        );
+        eventsRepo.finishNodeRun({ id: ingestRunId, state: 'done' });
         this.emit(projectId, {
           type: 'node',
           projectId,
@@ -213,12 +257,14 @@ export class PipelineOrchestrator {
       }
 
       if (currentNode === 'strategy') {
+        activeNode = 'strategy';
         await this.executeStrategy(projectId, project.folder, input, settings, ctx, eventsRepo);
         this.emit(projectId, { type: 'edge', projectId, from: 'strategy', to: 'script', active: true });
         currentNode = 'script';
       }
 
       if (currentNode === 'script' || currentNode === 'script_review') {
+        activeNode = currentNode;
         const passed = await this.executeScriptStage(
           projectId,
           project.folder,
@@ -227,6 +273,9 @@ export class PipelineOrchestrator {
           ctx,
           eventsRepo,
           currentNode === 'script_review',
+          (node) => {
+            activeNode = node;
+          },
         );
 
         const latestScript = artifacts.getLatest<Script>(projectId, 'script');
@@ -246,6 +295,12 @@ export class PipelineOrchestrator {
           at: Date.now(),
           message: passed ? undefined : 'Review issues require manual edits',
         });
+        this.emitLog(
+          projectId,
+          'script_approval',
+          'info',
+          `Script v${version} ready for your approval`,
+        );
         this.emit(projectId, {
           type: 'gate',
           projectId,
@@ -257,11 +312,13 @@ export class PipelineOrchestrator {
       }
 
       if (currentNode === 'script_approval') {
+        activeNode = 'script_approval';
         assertApprovedForNode(this.db, projectId, 'voice', settings);
         currentNode = 'storyboard';
       }
 
       if (currentNode === 'storyboard' || currentNode === 'storyboard_review') {
+        activeNode = currentNode;
         const latestScript = artifacts.getLatest<Script>(projectId, 'script');
         if (!latestScript || latestScript.data.status !== 'approved') {
           throw new AppError('GATE_SCRIPT_NOT_APPROVED');
@@ -277,6 +334,9 @@ export class PipelineOrchestrator {
           ctx,
           eventsRepo,
           currentNode === 'storyboard_review',
+          (node) => {
+            activeNode = node;
+          },
         );
 
         const latestSb = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
@@ -298,6 +358,12 @@ export class PipelineOrchestrator {
             state: 'waiting',
             at: Date.now(),
           });
+          this.emitLog(
+            projectId,
+            'storyboard_approval',
+            'info',
+            `Storyboard v${sbVersion} ready for your approval`,
+          );
           this.emit(projectId, {
             type: 'gate',
             projectId,
@@ -332,6 +398,7 @@ export class PipelineOrchestrator {
         currentNode === 'render' ||
         currentNode === 'visual_qa'
       ) {
+        activeNode = currentNode;
         await this.executeProductionStage(
           projectId,
           project.folder,
@@ -340,6 +407,9 @@ export class PipelineOrchestrator {
           settings,
           controller.signal,
           eventsRepo,
+          (node) => {
+            activeNode = node;
+          },
         );
         projects.updateState(projectId, 'done', 'done');
       }
@@ -348,7 +418,7 @@ export class PipelineOrchestrator {
         err instanceof AppError
           ? err
           : new AppError('INTERNAL', { message: err instanceof Error ? err.message : String(err) }, err);
-      const nodeForErr = ERROR_CATALOG[appErr.code]?.node ?? startNode;
+      const nodeForErr = activeNode;
       this.emit(projectId, {
         type: 'node',
         projectId,
@@ -357,14 +427,7 @@ export class PipelineOrchestrator {
         at: Date.now(),
         message: appErr.code,
       });
-      this.emit(projectId, {
-        type: 'log',
-        projectId,
-        node: nodeForErr,
-        level: 'error',
-        text: `${appErr.code}: ${appErr.message}`,
-        at: Date.now(),
-      });
+      this.emitLog(projectId, nodeForErr, 'error', `${appErr.code}: ${appErr.message}`);
       projects.updateState(
         projectId,
         appErr.code === 'RENDER_CANCELLED' ? 'cancelled' : 'error',
@@ -388,10 +451,12 @@ export class PipelineOrchestrator {
     this.emit(projectId, { type: 'node', projectId, node: 'strategy', state: 'running', at: Date.now() });
 
     const roleCfg = settings.agentAssignments.strategist;
+    const cliUsed = roleCfg.cli ?? settings.defaultCli;
+    this.emitLog(projectId, 'strategy', 'info', `Planning creative strategy (${cliUsed})...`);
     const inputHash = computeStepInputHash({
       input,
       promptVersion: getPromptVersion('strategist'),
-      cli: roleCfg.cli ?? settings.defaultCli,
+      cli: cliUsed,
       model: roleCfg.model,
       schemaVersion: SCHEMA_VERSION,
     });
@@ -406,6 +471,7 @@ export class PipelineOrchestrator {
     });
 
     if (cached) {
+      this.emitLog(projectId, 'strategy', 'info', 'Reused cached creative brief.');
       eventsRepo.finishNodeRun({ id: runId, state: 'done' });
       this.emit(projectId, { type: 'node', projectId, node: 'strategy', state: 'done', at: Date.now() });
       return cached.data;
@@ -428,6 +494,7 @@ export class PipelineOrchestrator {
         producedBy: out.producedBy,
       });
       eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+      this.emitLog(projectId, 'strategy', 'info', `Saved creative brief v${saved.version}.`);
       this.emit(projectId, {
         type: 'artifact',
         projectId,
@@ -455,6 +522,7 @@ export class PipelineOrchestrator {
     ctx: AgentRunContext,
     eventsRepo: EventsRepo,
     reviewExistingOnly: boolean,
+    onActiveNode?: (node: NodeId) => void,
   ): Promise<boolean> {
     const artifacts = new ArtifactsRepo(this.db);
     const briefArt = artifacts.getLatest<CreativeBrief>(projectId, 'brief');
@@ -469,12 +537,19 @@ export class PipelineOrchestrator {
     for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
       let scriptArt = artifacts.getLatest<Script>(projectId, 'script');
       if (!(reviewExistingOnly && attempt === 0 && scriptArt)) {
+        onActiveNode?.('script');
         const scriptRunId = eventsRepo.startNodeRun({
           projectId,
           node: 'script',
           attempt: attempt + 1,
         });
         this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'running', at: Date.now() });
+        this.emitLog(
+          projectId,
+          'script',
+          'info',
+          `Writing script (attempt ${attempt + 1}/${MAX_AUTO_RETRIES + 1})...`,
+        );
 
         try {
           const nextVer = (scriptArt?.version ?? 0) + 1;
@@ -527,6 +602,7 @@ export class PipelineOrchestrator {
         }
       }
 
+      onActiveNode?.('script_review');
       this.emit(projectId, { type: 'edge', projectId, from: 'script', to: 'script_review', active: true });
       const revRunId = eventsRepo.startNodeRun({
         projectId,
@@ -534,6 +610,12 @@ export class PipelineOrchestrator {
         attempt: attempt + 1,
       });
       this.emit(projectId, { type: 'node', projectId, node: 'script_review', state: 'running', at: Date.now() });
+      this.emitLog(
+        projectId,
+        'script_review',
+        'info',
+        `Reviewing script v${scriptArt.version} (guards + clarity + pronunciation)...`,
+      );
 
       try {
         const rev = await runScriptReview(
@@ -611,6 +693,7 @@ export class PipelineOrchestrator {
     ctx: AgentRunContext,
     eventsRepo: EventsRepo,
     reviewExistingOnly: boolean,
+    onActiveNode?: (node: NodeId) => void,
   ): Promise<boolean> {
     const artifacts = new ArtifactsRepo(this.db);
     let lastReview: ReviewReport | null = null;
@@ -618,8 +701,15 @@ export class PipelineOrchestrator {
     for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
       let sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
       if (!(reviewExistingOnly && attempt === 0 && sbArt && sbArt.data.scriptVersion === script.version)) {
+        onActiveNode?.('storyboard');
         const runId = eventsRepo.startNodeRun({ projectId, node: 'storyboard', attempt: attempt + 1 });
         this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'running', at: Date.now() });
+        this.emitLog(
+          projectId,
+          'storyboard',
+          'info',
+          `Building storyboard (attempt ${attempt + 1}/${MAX_AUTO_RETRIES + 1})...`,
+        );
 
         try {
           const out = await runStoryboarder(
@@ -677,6 +767,7 @@ export class PipelineOrchestrator {
         }
       }
 
+      onActiveNode?.('storyboard_review');
       this.emit(projectId, { type: 'edge', projectId, from: 'storyboard', to: 'storyboard_review', active: true });
       const revRunId = eventsRepo.startNodeRun({
         projectId,
@@ -684,6 +775,12 @@ export class PipelineOrchestrator {
         attempt: attempt + 1,
       });
       this.emit(projectId, { type: 'node', projectId, node: 'storyboard_review', state: 'running', at: Date.now() });
+      this.emitLog(
+        projectId,
+        'storyboard_review',
+        'info',
+        `Reviewing storyboard v${sbArt.version}...`,
+      );
 
       try {
         const rev = await runStoryboardReview(
@@ -741,6 +838,7 @@ export class PipelineOrchestrator {
     settings: AppSettings,
     signal: AbortSignal,
     eventsRepo: EventsRepo,
+    onActiveNode?: (node: NodeId) => void,
   ): Promise<void> {
     // Hard server-side approval gate right before voice/align/compose/render
     assertApprovedForNode(this.db, projectId, 'voice', settings);
@@ -749,8 +847,15 @@ export class PipelineOrchestrator {
     const scriptArt = artifacts.getLatest<Script>(projectId, 'script')!;
     const sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard')!;
 
+    onActiveNode?.('voice');
     const voiceRunId = eventsRepo.startNodeRun({ projectId, node: 'voice', attempt: 1 });
     this.emit(projectId, { type: 'node', projectId, node: 'voice', state: 'running', at: Date.now() });
+    this.emitLog(
+      projectId,
+      'voice',
+      'info',
+      `Synthesizing voice-over via ${settings.voiceEngine} (${scriptArt.data.lines.length} lines)...`,
+    );
 
     const ttsService =
       this.deps.ttsService ??
@@ -815,11 +920,14 @@ export class PipelineOrchestrator {
     }
 
     eventsRepo.finishNodeRun({ id: voiceRunId, state: 'done' });
+    this.emitLog(projectId, 'voice', 'info', `Generated ${ttsOut.clips.length} voice clips.`);
     this.emit(projectId, { type: 'node', projectId, node: 'voice', state: 'done', at: Date.now() });
     this.emit(projectId, { type: 'edge', projectId, from: 'voice', to: 'align', active: true });
 
+    onActiveNode?.('align');
     const alignRunId = eventsRepo.startNodeRun({ projectId, node: 'align', attempt: 1 });
     this.emit(projectId, { type: 'node', projectId, node: 'align', state: 'running', at: Date.now() });
+    this.emitLog(projectId, 'align', 'info', 'Aligning word timings and mixing audio tracks...');
 
     const mixedOutPath = path.join(projectFolder, 'audio', `v${scriptArt.version}`, 'mix.m4a');
     mkdirSync(path.dirname(mixedOutPath), { recursive: true });
@@ -847,8 +955,15 @@ export class PipelineOrchestrator {
     const engine = this.deps.renderEngine ?? new PlaywrightFfmpegEngine();
     const theme = loadThemeById(sbArt.data.themeId);
 
+    onActiveNode?.('compose');
     const composeRunId = eventsRepo.startNodeRun({ projectId, node: 'compose', attempt: 1 });
     this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'running', at: Date.now() });
+    this.emitLog(
+      projectId,
+      'compose',
+      'info',
+      `Composing ${sbArt.data.scenes.length} scenes for ${sbArt.data.formats.join(', ')}...`,
+    );
 
     const composedList = [];
     for (const fmt of sbArt.data.formats) {
@@ -885,8 +1000,15 @@ export class PipelineOrchestrator {
     this.emit(projectId, { type: 'edge', projectId, from: 'compose', to: 'render', active: true });
 
     assertApprovedForNode(this.db, projectId, 'render', settings);
+    onActiveNode?.('render');
     const renderRunId = eventsRepo.startNodeRun({ projectId, node: 'render', attempt: 1 });
     this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'running', at: Date.now() });
+    this.emitLog(
+      projectId,
+      'render',
+      'info',
+      `Rendering MP4 for ${composedList.map((c) => c.format).join(', ')}...`,
+    );
 
     const rendersDir = path.join(projectFolder, 'renders');
     mkdirSync(rendersDir, { recursive: true });
@@ -950,8 +1072,10 @@ export class PipelineOrchestrator {
       this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
       this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
     } else {
+      onActiveNode?.('visual_qa');
       const qaRunId = eventsRepo.startNodeRun({ projectId, node: 'visual_qa', attempt: 1 });
       this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'running', at: Date.now() });
+      this.emitLog(projectId, 'visual_qa', 'info', 'Running visual QA on scene snapshots...');
       const ctx = this.createAgentContext(settings, signal, projectId);
       const qaOut = await runVisualQa({
         composedProjects: composedList,

@@ -13,7 +13,7 @@ import { WizardStepStyle } from './WizardStepStyle';
 import { createInitialWizardDraft, type WizardDraft } from './types';
 
 export function ProjectWizard() {
-  const { t, lang } = useT();
+  const { t, tError, lang } = useT();
   const refreshProjects = useAppStore((s) => s.refreshProjects);
   const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const setActiveView = useAppStore((s) => s.setActiveView);
@@ -170,6 +170,16 @@ export function ProjectWizard() {
       title: t('wizard.savedProject', { name: draft.name.trim() }),
     });
     await openProjectWorkspace(draft.projectId, 'workflow');
+    const startRes = await ipc.startPipeline(draft.projectId);
+    if (!startRes.ok) {
+      const err = extractFailure(startRes);
+      addToast({
+        tone: 'error',
+        title: tError(err.code, err.params),
+        description: err.code,
+      });
+    }
+    void refreshProjects();
   };
 
   return (

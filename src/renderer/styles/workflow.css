@@ -20,9 +20,36 @@
   border-color: var(--wf-waiting);
 }
 
+.wf-bar--running {
+  background: var(--c-info-bg);
+  border-color: var(--wf-running);
+}
+
+.wf-bar--error {
+  background: var(--c-danger-bg);
+  border-color: var(--wf-error);
+}
+
+.wf-bar--done {
+  background: var(--c-success-bg);
+  border-color: var(--wf-done);
+}
+
 .wf-bar__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: var(--fw-bold);
   font-size: var(--fs-md);
+}
+
+.wf-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--wf-running);
+  flex: none;
+  animation: wf-pulse 1.4s ease-out infinite;
 }
 
 .wf-bar__sub {
@@ -41,6 +68,7 @@
 
 .wf-stage-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -48,6 +76,34 @@
   border-bottom: 1px solid var(--c-border);
   background: var(--c-surface-2);
 }
+
+.wf-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--c-text-muted);
+}
+
+.wf-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wf-legend__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wf-skipped);
+}
+
+.wf-legend__item--running .wf-legend__dot { background: var(--wf-running); }
+.wf-legend__item--done .wf-legend__dot { background: var(--wf-done); }
+.wf-legend__item--waiting .wf-legend__dot { background: var(--wf-waiting); }
+.wf-legend__item--error .wf-legend__dot { background: var(--wf-error); }
+.wf-legend__item--skipped .wf-legend__dot { background: var(--wf-skipped); opacity: 0.7; }
 
 .wf-stage-viewport {
   position: relative;
@@ -228,9 +284,20 @@
   transition: width var(--dur-fast) linear;
 }
 
+.wf-node__pg-fill--indeterminate {
+  width: 45%;
+  animation: wf-indeterminate 1.2s var(--ease-in-out) infinite;
+}
+
 .wf-node--running {
   border-color: var(--wf-running);
+  background: var(--c-info-bg);
   transform: translateY(-2px);
+}
+
+.wf-node--running .wf-node__sub {
+  color: var(--c-info);
+  font-weight: var(--fw-semibold);
 }
 
 .wf-node--running .wf-node__pg {
@@ -240,14 +307,15 @@
 .wf-node--running .wf-node__icon {
   border-color: var(--wf-running);
   border-top-color: transparent;
+  color: var(--c-info);
   animation: ps-spin 1s linear infinite;
 }
 
 .wf-node--running::after {
   content: '';
   position: absolute;
-  inset: -5px;
-  border-radius: 18px;
+  inset: -4px;
+  border-radius: 17px;
   border: 2px solid var(--wf-running);
   opacity: 0;
   animation: wf-breathe 1.6s ease-in-out infinite;
@@ -260,9 +328,14 @@
   transform: translateY(-3px);
 }
 
+.wf-node--waiting .wf-node__sub {
+  color: var(--c-warning);
+  font-weight: var(--fw-semibold);
+}
+
 .wf-node--waiting .wf-node__icon {
   border-color: var(--wf-waiting);
-  color: var(--wf-waiting);
+  color: var(--c-warning);
 }
 
 .wf-node--waiting::after {
@@ -277,6 +350,11 @@
 
 .wf-node--done {
   border-color: var(--wf-done);
+  background: var(--c-success-bg);
+}
+
+.wf-node--done .wf-node__sub {
+  color: var(--c-success);
 }
 
 .wf-node--done .wf-node__icon {
@@ -287,7 +365,13 @@
 
 .wf-node--error {
   border-color: var(--wf-error);
+  background: var(--c-danger-bg);
   animation: wf-shake 0.4s 1;
+}
+
+.wf-node--error .wf-node__sub {
+  color: var(--c-danger);
+  font-weight: var(--fw-semibold);
 }
 
 .wf-node--error .wf-node__icon {
@@ -315,8 +399,13 @@
 }
 
 @keyframes wf-breathe {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 0.35; }
+  0%, 100% { opacity: 0.12; }
+  50% { opacity: 0.65; }
+}
+
+@keyframes wf-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
 }
 
 @keyframes wf-pulse {
@@ -345,6 +434,10 @@
   .wf-edge--loop-on {
     stroke-dasharray: none;
   }
+  .wf-node__pg-fill--indeterminate {
+    animation: none;
+    width: 60%;
+  }
 }
 
 :root[data-reduced-motion="true"] .wf-node--waiting,
@@ -355,6 +448,11 @@
 :root[data-reduced-motion="true"] .wf-edge--active,
 :root[data-reduced-motion="true"] .wf-edge--loop-on {
   stroke-dasharray: none;
+}
+
+:root[data-reduced-motion="true"] .wf-node__pg-fill--indeterminate {
+  animation: none;
+  width: 60%;
 }
 
 .wf-log-box {

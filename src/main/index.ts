@@ -108,6 +108,7 @@ async function runPhase1SmokeTest(outDir: string): Promise<void> {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let activeOrchestrator: PipelineOrchestrator | null = null;
 
 void app.whenReady().then(async () => {
   const phase1OutDir = getFlagValue('--phase1-smoke-test');
@@ -190,6 +191,7 @@ void app.whenReady().then(async () => {
       mainWindow?.webContents.send(IPC_CHANNELS.WORKFLOW_EVENT, event);
     },
   });
+  activeOrchestrator = orchestrator;
 
   registerPhase4Ipc({
     db,
@@ -219,6 +221,10 @@ void app.whenReady().then(async () => {
     mainWindow = null;
   });
   logger.info({ scope: 'main', msg: 'Promo Studio started' });
+});
+
+app.on('before-quit', () => {
+  activeOrchestrator?.cancelAll();
 });
 
 app.on('window-all-closed', () => {

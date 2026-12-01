@@ -39,7 +39,7 @@ export function WorkflowView() {
 
   const [selectedNodeId, setSelectedNodeId] = useState<NodeId | null>(null);
   const [bottomTab, setBottomTab] = useState<BottomTab>('log');
-  const [busyAction, setBusyAction] = useState<'cancel' | 'resume' | 'retry' | null>(null);
+  const [busyAction, setBusyAction] = useState<'start' | 'cancel' | 'resume' | 'retry' | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -85,6 +85,18 @@ export function WorkflowView() {
     : null;
   const elapsedMs = hydrated.startedAt ? Math.max(0, nowMs - hydrated.startedAt) : 0;
   const stills = hydrated.eventArtifacts.filter((a) => a.kind === 'still');
+
+  const handleStart = async () => {
+    setBusyAction('start');
+    const res = await ipc.startPipeline(activeProjectId);
+    setBusyAction(null);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    await openProjectWorkspace(activeProjectId, 'workflow');
+  };
 
   const handleCancel = async () => {
     setBusyAction('cancel');
@@ -144,13 +156,33 @@ export function WorkflowView() {
     setSelectedNodeId(nodeId);
   };
 
+  const barModifier = hydrated.waitingNode
+    ? 'wf-bar--waiting'
+    : hydrated.isRunning
+      ? 'wf-bar--running'
+      : hydrated.errorNodeId
+        ? 'wf-bar--error'
+        : hydrated.isDone
+          ? 'wf-bar--done'
+          : '';
+
+  const barTitle = hydrated.waitingNode
+    ? t('workflow.waitingYou', { name: t(WORKFLOW_NODE_KEYS[hydrated.waitingNode]) })
+    : hydrated.isRunning && activeMeta
+      ? t('workflow.working', { name: t(WORKFLOW_NODE_KEYS[activeMeta.id]) })
+      : hydrated.errorNodeId
+        ? t('workflow.errorHeader', { name: t(WORKFLOW_NODE_KEYS[hydrated.errorNodeId]) })
+        : hydrated.isDone
+          ? t('workflow.doneHeader')
+          : t('workflow.idleHeader');
+
   return (
     <div className="stack-lg">
       <div className="row-between">
         <h1>{snapshot.project.name}</h1>
         <div className="row-wrap">
           {!streamConnected && <StatusBadge tone="warning">{t('workflow.syncing')}</StatusBadge>}
-          {(hydrated.hasRenders || hydrated.nodes.done.state === 'done') && (
+          {(hydrated.hasRenders || hydrated.isDone) && (
             <Button variant="primary" onClick={() => setActiveView('render')}>
               {t('workflow.viewResults')}
             </Button>
@@ -166,14 +198,13 @@ export function WorkflowView() {
         </div>
       </div>
 
-      <div className={`wf-bar ${hydrated.waitingNode ? 'wf-bar--waiting' : ''}`.trim()}>
+      <div className={`wf-bar ${barModifier}`.trim()}>
         <div>
           <div className="wf-bar__title">
-            {hydrated.waitingNode
-              ? t('workflow.waitingYou', { name: t(WORKFLOW_NODE_KEYS[hydrated.waitingNode]) })
-              : activeMeta
-                ? t('workflow.working', { name: t(WORKFLOW_NODE_KEYS[activeMeta.id]) })
-                : t('workflow.idleHeader')}
+            {hydrated.isRunning && !hydrated.waitingNode && (
+              <span className="wf-live-dot" aria-hidden="true" />
+            )}
+            <span>{barTitle}</span>
           </div>
           <div className="wf-bar__sub tabular-nums">
             {t('workflow.step', {
@@ -195,6 +226,19 @@ export function WorkflowView() {
               {t('workflow.openReview')}
             </Button>
           )}
+          {!hydrated.isRunning &&
+            !hydrated.waitingNode &&
+            !hydrated.isDone &&
+            !hydrated.isInterrupted &&
+            !hydrated.errorNodeId && (
+              <Button
+                variant="primary"
+                loading={busyAction === 'start' || busyAction === 'resume'}
+                onClick={() => void (hydrated.doneCount > 0 ? handleResume() : handleStart())}
+              >
+                {hydrated.doneCount > 0 ? t('error.continue') : t('workflow.startAction')}
+              </Button>
+            )}
           {hydrated.isRunning && (
             <Button
               variant="danger"
@@ -202,6 +246,15 @@ export function WorkflowView() {
               onClick={() => void handleCancel()}
             >
               {t('workflow.cancel')}
+            </Button>
+          )}
+          {hydrated.errorNodeId && !hydrated.isInterrupted && (
+            <Button
+              variant="primary"
+              loading={busyAction === 'retry'}
+              onClick={() => void handleRetryNode(hydrated.errorNodeId!)}
+            >
+              {t('workflow.rerunStep')}
             </Button>
           )}
           {Object.values(hydrated.nodes).some((node) => node.state === 'error') && (

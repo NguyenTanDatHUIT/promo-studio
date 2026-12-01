@@ -40,10 +40,12 @@ export interface HydratedWorkflow {
   nodeRunsByNode: Record<NodeId, NodeRunSummary[]>;
   activeLoops: ActiveLoopEdge[];
   activeNodeId: NodeId | null;
+  errorNodeId: NodeId | null;
   doneCount: number;
   waitingNode: 'script_approval' | 'storyboard_approval' | null;
   isRunning: boolean;
   isInterrupted: boolean;
+  isDone: boolean;
   hasRenders: boolean;
   startedAt: number | null;
 }
@@ -179,21 +181,25 @@ export function hydrateWorkflowState(
     }
   }
   if (!activeNodeId && waitingNode) activeNodeId = waitingNode;
-  if (!activeNodeId) {
-    for (const meta of WORKFLOW_NODES) {
-      if (nodes[meta.id].state === 'error') {
-        activeNodeId = meta.id;
-        break;
-      }
+
+  let errorNodeId: NodeId | null = null;
+  for (const meta of WORKFLOW_NODES) {
+    if (nodes[meta.id].state === 'error') {
+      errorNodeId = meta.id;
+      break;
     }
   }
-  if (!activeNodeId && snapshot?.project.currentNode) {
+  if (!activeNodeId && errorNodeId) {
+    activeNodeId = errorNodeId;
+  }
+  if (!activeNodeId && snapshot?.project.status === 'running' && snapshot.project.currentNode) {
     activeNodeId = snapshot.project.currentNode;
   }
 
   let doneCount = 0;
   let isRunning = false;
   let isInterrupted = false;
+  const isDone = nodes.done.state === 'done' || snapshot?.project.status === 'done';
 
   for (const meta of WORKFLOW_NODES) {
     const st = nodes[meta.id];
@@ -215,10 +221,12 @@ export function hydrateWorkflowState(
     nodeRunsByNode,
     activeLoops: [...activeLoopMap.values()],
     activeNodeId,
+    errorNodeId,
     doneCount,
     waitingNode,
     isRunning,
     isInterrupted,
+    isDone,
     hasRenders: (snapshot?.renders.length ?? 0) > 0,
     startedAt,
   };
