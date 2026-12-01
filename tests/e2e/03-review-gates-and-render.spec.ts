@@ -244,10 +244,21 @@ test.describe('Review Gates, Library Management & Render Result', () => {
         .click();
       await navigateSidebar(page, 'en', 'library.action.reviewScenes');
 
-      // Verify CapCut 4-panel Studio layout and timeline scene switching
+      // Verify CapCut 4-panel Studio layout and timeline scene switching (all 4 panels visible above fold)
       await expect(page.locator('.studio-workbench')).toBeVisible();
-      await expect(page.locator('.studio-preview')).toBeVisible();
+      await expect(page.locator('.studio-stage-frame')).toBeVisible();
       await expect(page.locator('.studio-timeline')).toBeVisible();
+      const layoutBoxes = await page.evaluate(() => {
+        const stage = document.querySelector('.studio-stage-frame')?.getBoundingClientRect();
+        const timeline = document.querySelector('.studio-timeline')?.getBoundingClientRect();
+        return {
+          vh: window.innerHeight,
+          stageBottom: stage ? stage.bottom : 9999,
+          timelineBottom: timeline ? timeline.bottom : 9999,
+        };
+      });
+      expect(layoutBoxes.stageBottom).toBeLessThanOrEqual(layoutBoxes.vh);
+      expect(layoutBoxes.timelineBottom).toBeLessThanOrEqual(layoutBoxes.vh);
       await page.locator('.studio-timeline .studio-clip--scene').nth(1).click();
       await expect(page.locator('#scene-sc2-prop-productName')).toBeVisible();
       await page.locator('.studio-timeline .studio-clip--scene').nth(0).click();

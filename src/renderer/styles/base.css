@@ -209,6 +209,13 @@
   flex-direction: column;
 }
 
+@media (min-width: 1121px) {
+  .main-content--studio {
+    height: calc(100vh - var(--topbar-h));
+    overflow: hidden;
+  }
+}
+
 .content-container {
   max-width: 1280px;
   margin: 0 auto;

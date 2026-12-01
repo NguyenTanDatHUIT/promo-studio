@@ -100,7 +100,7 @@
   "library.title": "Library",
   "library.heroTitle": "Create a new promo video",
   "library.heroSubtitle": "Turn your brief, website link, or PDF/Word file into an edited video with voice-over and synced captions.",
-  "library.heroCta": "+ Create New Project",
+  "library.heroCta": "Create New Project",
   "library.empty.title": "No projects yet",
   "library.empty.cta": "Make your first video",
   "library.phase1Hint": "Start by describing your product, pasting a website link, or uploading a PDF or Word document to make your first video.",
