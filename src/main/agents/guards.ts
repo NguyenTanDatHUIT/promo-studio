@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NormalizedScriptLine } from '@shared/ipc-contract';
-import type { ProjectInput, ReviewIssue, Script, Storyboard } from '@shared/schemas';
+import type { Lang, ProjectInput, ReviewIssue, Script, Storyboard } from '@shared/schemas';
 import { segmentViWithEnglish } from '../media/englishSegments';
 import { normalizeVi, type NormalizeViContext } from '../media/normalizeVi';
 import { getKnowledgeDir } from '../util/paths';
@@ -467,11 +467,221 @@ export function evaluateScriptGuard(
   };
 }
 
+const SCENE_ASSET_PROP_KEYS = [
+  'assetId',
+  'productAssetId',
+  'logoAssetId',
+  'beforeAssetId',
+  'afterAssetId',
+  'avatarAssetId',
+  'qrAssetId',
+] as const;
+
+const PRODUCT_DURATION_EXEMPT_SCENES = new Set(['CtaEndcard', 'LogoReveal']);
+
+function collectSceneAssetIds(scene: Storyboard['scenes'][number]): string[] {
+  const ids = new Set<string>();
+  for (const id of scene.assetIds) {
+    if (typeof id === 'string' && id.trim().length > 0) ids.add(id.trim());
+  }
+  for (const key of SCENE_ASSET_PROP_KEYS) {
+    const val = scene.props[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      ids.add(val.trim());
+    }
+  }
+  const multi = scene.props.productAssetIds;
+  if (Array.isArray(multi)) {
+    for (const item of multi) {
+      if (typeof item === 'string' && item.trim().length > 0) {
+        ids.add(item.trim());
+      }
+    }
+  }
+  return Array.from(ids);
+}
+
+function collectSceneProductAssetIds(
+  scene: Storyboard['scenes'][number],
+  productAssetIds: Set<string>,
+): string[] {
+  const found = new Set<string>();
+  for (const id of scene.assetIds) {
+    if (typeof id === 'string' && productAssetIds.has(id.trim())) {
+      found.add(id.trim());
+    }
+  }
+  for (const key of ['assetId', 'productAssetId'] as const) {
+    const val = scene.props[key];
+    if (typeof val === 'string' && productAssetIds.has(val.trim())) {
+      found.add(val.trim());
+    }
+  }
+  const multi = scene.props.productAssetIds;
+  if (Array.isArray(multi)) {
+    for (const item of multi) {
+      if (typeof item === 'string' && productAssetIds.has(item.trim())) {
+        found.add(item.trim());
+      }
+    }
+  }
+  return Array.from(found);
+}
+
+function hasProductOptOutReason(scene: Storyboard['scenes'][number]): boolean {
+  for (const key of ['noProductReason', 'productOptOutReason'] as const) {
+    const val = scene.props[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function estimateSceneDurationSec(
+  scene: Storyboard['scenes'][number],
+  script: Script,
+  defaultMinSec: number,
+): number {
+  const baseWps = script.language === 'en' ? 2.6 : 3.2;
+  const lineMap = new Map(script.lines.map((l) => [l.id, l]));
+  let linesSec = 0;
+
+  for (const lid of scene.lineIds) {
+    const line = lineMap.get(lid);
+    if (!line) continue;
+    const words = countWords(line.text);
+    const rateTag = line.tags.find(
+      (t): t is Extract<(typeof line.tags)[number], { t: 'rate' }> => t.t === 'rate',
+    );
+    const rateFactor = rateTag?.value === 'slow' ? 0.87 : rateTag?.value === 'fast' ? 1.12 : 1.0;
+    const pauseMs = line.tags
+      .filter((t): t is Extract<(typeof line.tags)[number], { t: 'pause' }> => t.t === 'pause')
+      .reduce((sum, p) => sum + p.ms, 0);
+    linesSec += words / (baseWps * rateFactor) + pauseMs / 1000 + 0.25;
+  }
+
+  return linesSec > 0 ? Math.max(scene.minSec ?? 0, linesSec) : (scene.minSec ?? defaultMinSec);
+}
+
+function evaluateProductCoverage(
+  storyboard: Storyboard,
+  script: Script,
+  input: ProjectInput,
+  lang: Lang,
+): ReviewIssue[] {
+  const productAssets = input.assets.filter((a) => a.kind === 'product_image');
+  if (productAssets.length === 0) return [];
+
+  const productIdSet = new Set(productAssets.map((a) => a.id));
+  const usedProductIds = new Set<string>();
+  const eligibleScenes = storyboard.scenes.filter(
+    (s) => !PRODUCT_DURATION_EXEMPT_SCENES.has(s.sceneType),
+  );
+
+  let totalEligibleSec = 0;
+  let coveredEligibleSec = 0;
+  const uncoveredEligibleIds: string[] = [];
+
+  for (const scene of storyboard.scenes) {
+    const sceneProductIds = collectSceneProductAssetIds(scene, productIdSet);
+    for (const id of sceneProductIds) {
+      usedProductIds.add(id);
+    }
+    if (!PRODUCT_DURATION_EXEMPT_SCENES.has(scene.sceneType)) {
+      const meta = SCENE_REGISTRY[scene.sceneType]?.meta;
+      const dur = estimateSceneDurationSec(scene, script, meta?.minSec ?? 3);
+      totalEligibleSec += dur;
+      if (sceneProductIds.length > 0) {
+        coveredEligibleSec += dur;
+      } else {
+        uncoveredEligibleIds.push(scene.id);
+      }
+    }
+  }
+
+  const issues: ReviewIssue[] = [];
+  const isVi = lang === 'vi';
+
+  // (iii) First scene must display a product image unless explicitly opted out
+  const firstScene = storyboard.scenes[0];
+  if (
+    firstScene &&
+    collectSceneProductAssetIds(firstScene, productIdSet).length === 0 &&
+    !hasProductOptOutReason(firstScene)
+  ) {
+    const firstSuggestedId = productAssets[0]!.id;
+    issues.push({
+      code: 'PRODUCT_COVERAGE',
+      severity: 'blocker',
+      sceneId: firstScene.id,
+      message: isVi
+        ? `Cảnh mở đầu (${firstScene.id}) chưa hiển thị ảnh sản phẩm nào.`
+        : `First scene (${firstScene.id}) does not display a product image.`,
+      suggestion: isVi
+        ? `Gắn ảnh sản phẩm "${firstSuggestedId}" vào props.productAssetId (và assetIds) của cảnh ${firstScene.id} với productPlacement="hero" hoặc "backdrop".`
+        : `Attach product image "${firstSuggestedId}" to scene ${firstScene.id} via props.productAssetId (and assetIds) with productPlacement="hero" or "backdrop".`,
+    });
+  }
+
+  // (i) All product images covered + (ii) >= 60% eligible duration coverage
+  const unusedIds = productAssets.map((a) => a.id).filter((id) => !usedProductIds.has(id));
+  const coverageRatio = totalEligibleSec > 0 ? coveredEligibleSec / totalEligibleSec : 0;
+  const coveragePct = Math.round(coverageRatio * 100);
+  const lowCoverage = eligibleScenes.length > 0 && coverageRatio < 0.6;
+
+  if (unusedIds.length > 0 || lowCoverage) {
+    const msgParts: string[] = [];
+    const suggestionParts: string[] = [];
+
+    if (unusedIds.length > 0) {
+      msgParts.push(
+        isVi
+          ? `Có ${unusedIds.length} ảnh sản phẩm chưa xuất hiện trong video (${unusedIds.join(', ')})`
+          : `${unusedIds.length} product image(s) never appear in any scene (${unusedIds.join(', ')})`,
+      );
+      const targetScenes = uncoveredEligibleIds.length > 0 ? uncoveredEligibleIds.join(', ') : 'sc2';
+      suggestionParts.push(
+        isVi
+          ? `gắn ${unusedIds.join(', ')} vào props.productAssetId/productAssetIds (và assetIds) của các cảnh ${targetScenes}`
+          : `assign ${unusedIds.join(', ')} to props.productAssetId/productAssetIds (and assetIds) on scenes ${targetScenes}`,
+      );
+    }
+
+    if (lowCoverage) {
+      msgParts.push(
+        isVi
+          ? `thời lượng các cảnh nội dung có ảnh sản phẩm mới đạt ${coveragePct}% (tối thiểu 60%)`
+          : `product image duration coverage across content scenes is ${coveragePct}% (minimum 60% required)`,
+      );
+      if (uncoveredEligibleIds.length > 0) {
+        suggestionParts.push(
+          isVi
+            ? `bổ sung productAssetId và productPlacement ("hero", "side", "inset" hoặc "backdrop") cho cảnh ${uncoveredEligibleIds.join(', ')}`
+            : `add productAssetId with productPlacement ("hero", "side", "inset", or "backdrop") to scene(s) ${uncoveredEligibleIds.join(', ')}`,
+        );
+      }
+    }
+
+    issues.push({
+      code: 'PRODUCT_COVERAGE',
+      severity: 'blocker',
+      message: `${msgParts.join('; ')}.`,
+      suggestion: isVi
+        ? `Hãy ${suggestionParts.join(' và ')}.`
+        : `Please ${suggestionParts.join(' and ')}.`,
+    });
+  }
+
+  return issues;
+}
+
 export function evaluateStoryboardGuard(
   storyboard: Storyboard,
   script: Script,
   input: ProjectInput,
   validThemeIds: readonly string[] = listAvailableThemeIds(),
+  uiLanguage: Lang = input.language,
 ): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
 
@@ -546,12 +756,7 @@ export function evaluateStoryboardGuard(
     }
 
     // Asset existence check
-    const assetFields = [
-      ...scene.assetIds,
-      ...(['assetId', 'logoAssetId', 'beforeAssetId', 'afterAssetId', 'avatarAssetId', 'qrAssetId']
-        .map((k) => scene.props[k])
-        .filter((v): v is string => typeof v === 'string' && v.length > 0)),
-    ];
+    const assetFields = collectSceneAssetIds(scene);
     for (const aid of assetFields) {
       if (!assetIds.has(aid)) {
         issues.push({
@@ -638,6 +843,8 @@ export function evaluateStoryboardGuard(
       message: 'Each ScriptLine must appear in exactly one scene in original script order.',
     });
   }
+
+  issues.push(...evaluateProductCoverage(storyboard, script, input, uiLanguage));
 
   return issues;
 }

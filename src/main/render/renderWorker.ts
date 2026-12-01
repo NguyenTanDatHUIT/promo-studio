@@ -5,6 +5,8 @@ import { chromium, type Browser } from 'playwright-core';
 import { AppError, type ErrorCode, type ErrorParams } from '../../shared/errors';
 import { assertPageAssetsLoaded } from './assetVerification';
 import { startComposeStaticServer, type LocalStaticServer } from './localStaticServer';
+import { measureProductImagesOnPage } from './productMetrics';
+import type { ProductImageMetric } from './RenderEngine';
 
 export type WorkerRequest =
   | {
@@ -41,7 +43,13 @@ export type WorkerResponse =
       sizeBytes: number;
       blockedRequests: string[];
     }
-  | { type: 'still-done'; path: string; fontsLoaded: boolean }
+  | {
+      type: 'still-done';
+      path: string;
+      fontsLoaded: boolean;
+      productAreaRatio: number;
+      productImages: ProductImageMetric[];
+    }
   | { type: 'error'; message: string; code?: ErrorCode; params?: ErrorParams; cancelled?: boolean };
 
 let cancelled = false;
@@ -206,12 +214,19 @@ async function handleStill(req: Extract<WorkerRequest, { type: 'still' }>): Prom
       const w = window as unknown as { __seek?: (sec: number) => void };
       w.__seek?.(t);
     }, req.tSec);
+    const productMetrics = await measureProductImagesOnPage(page, req.width, req.height);
     const partPath = `${req.outPath}.part.png`;
     activePartPath = partPath;
     await page.screenshot({ path: partPath, type: 'png', animations: 'allow' });
     renameSync(partPath, req.outPath);
     activePartPath = null;
-    sendMsg({ type: 'still-done', path: req.outPath, fontsLoaded: readiness.fontsLoaded });
+    sendMsg({
+      type: 'still-done',
+      path: req.outPath,
+      fontsLoaded: readiness.fontsLoaded,
+      productAreaRatio: productMetrics.productAreaRatio,
+      productImages: productMetrics.productImages,
+    });
   } finally {
     await cleanupActive();
   }

@@ -17,6 +17,7 @@ import type {
   EngineStatus,
   RenderEngine,
   RenderResult,
+  StillCaptureMetadata,
 } from './RenderEngine';
 import type { WorkerRequest, WorkerResponse } from './renderWorker';
 
@@ -75,7 +76,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
     c: ComposedProject,
     at: { sceneId: string; tSec: number; format: AspectRatio },
     out: string,
-  ): Promise<void> {
+  ): Promise<StillCaptureMetadata> {
     const status = await this.prepare();
     const req: WorkerRequest = {
       type: 'still',
@@ -86,7 +87,14 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
       outPath: out,
       chromiumPath: status.chromiumPath,
     };
-    await this.runWorker(req);
+    const res = await this.runWorker(req);
+    if (res.type === 'still-done') {
+      return {
+        productAreaRatio: res.productAreaRatio,
+        productImages: res.productImages,
+      };
+    }
+    return { productAreaRatio: 0, productImages: [] };
   }
 
   async render(

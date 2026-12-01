@@ -5,13 +5,27 @@ import type { Page } from 'playwright-core';
 import { contrastRatio } from '../ingest/brandKit';
 import { resolveProjectPath } from '../util/paths';
 import { assertPageAssetsLoaded } from './assetVerification';
-import type { ComposedProject, RenderEngine } from './RenderEngine';
+import { measureProductImagesOnPage } from './productMetrics';
+import type {
+  ComposedProject,
+  ProductImageMetric,
+  RenderEngine,
+  StillCaptureMetadata,
+} from './RenderEngine';
 
-export { assertPageAssetsLoaded };
+export { assertPageAssetsLoaded, measureProductImagesOnPage };
+export type { ProductImageMetric, StillCaptureMetadata };
 
 export interface SceneTimingTarget {
   sceneId: string;
   tSec: number;
+}
+
+export interface CapturedStill {
+  sceneId: string;
+  path: string;
+  productAreaRatio: number;
+  productImages: ProductImageMetric[];
 }
 
 export interface TextViolation {
@@ -26,6 +40,8 @@ export interface StageDomInspection {
   fontsCheckBody: boolean;
   violations: TextViolation[];
   checkedElements: number;
+  productAreaRatio: number;
+  productImages: ProductImageMetric[];
 }
 
 const SAFE_BOUNDS: Record<
@@ -50,21 +66,26 @@ export async function captureSceneStills(
   composed: ComposedProject,
   scenes: SceneTimingTarget[],
   projectDir: string,
-): Promise<Array<{ sceneId: string; path: string }>> {
+): Promise<CapturedStill[]> {
   const stillsDir = resolveProjectPath(projectDir, path.join('stills', composed.hash));
   mkdirSync(stillsDir, { recursive: true });
 
   const formatSlug = composed.format.replace(':', 'x');
-  const results: Array<{ sceneId: string; path: string }> = [];
+  const results: CapturedStill[] = [];
 
   for (const scene of scenes) {
     const outPath = resolveProjectPath(stillsDir, `${scene.sceneId}-${formatSlug}.png`);
-    await engine.still(
+    const meta = await engine.still(
       composed,
       { sceneId: scene.sceneId, tSec: scene.tSec, format: composed.format },
       outPath,
     );
-    results.push({ sceneId: scene.sceneId, path: outPath });
+    results.push({
+      sceneId: scene.sceneId,
+      path: outPath,
+      productAreaRatio: meta?.productAreaRatio ?? 0,
+      productImages: meta?.productImages ?? [],
+    });
   }
 
   return results;
@@ -243,10 +264,16 @@ export async function inspectComposedDom(
     }
   }
 
+  const frameWidth = format === '9:16' ? 1080 : 1920;
+  const frameHeight = format === '9:16' ? 1920 : 1080;
+  const productMetrics = await measureProductImagesOnPage(page, frameWidth, frameHeight);
+
   return {
     fontsCheckHeading: rawResult.fontsCheckHeading,
     fontsCheckBody: rawResult.fontsCheckBody,
     violations,
     checkedElements: rawResult.inspected.length,
+    productAreaRatio: productMetrics.productAreaRatio,
+    productImages: productMetrics.productImages,
   };
 }

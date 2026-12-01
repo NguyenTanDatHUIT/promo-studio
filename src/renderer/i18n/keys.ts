@@ -162,6 +162,16 @@ export const TRANSITION_LABEL_KEYS: Record<StoryboardScene['transitionIn'], I18n
   wipe: 'review.scenes.transition.wipe',
 };
 
+export const PRODUCT_PLACEMENTS = ['hero', 'side', 'inset', 'backdrop'] as const;
+export type ProductPlacement = (typeof PRODUCT_PLACEMENTS)[number];
+
+export const PRODUCT_PLACEMENT_LABEL_KEYS: Record<ProductPlacement, I18nKey> = {
+  hero: 'review.scenes.productPlacement.hero',
+  side: 'review.scenes.productPlacement.side',
+  inset: 'review.scenes.productPlacement.inset',
+  backdrop: 'review.scenes.productPlacement.backdrop',
+};
+
 export const WORKFLOW_NODE_KEYS: Record<NodeId, I18nKey> = {
   ingest: 'workflow.node.ingest',
   strategy: 'workflow.node.strategy',
