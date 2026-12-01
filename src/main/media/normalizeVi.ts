@@ -590,18 +590,18 @@ export function normalizeVi(
     },
   );
   working = working.replace(
-    /\b(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(?:triệu|tỷ)\b/gi,
+    /(?<![\p{L}\d])(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(?:triệu|tỷ)(?![\p{L}\d])/giu,
     (m, num) => {
       const unit = /tỷ/i.test(m) ? 'tỷ' : 'triệu';
       return stash(`${readNumericValueVi(num, style, dict.digits)} ${unit}`, m, 'currency-scale');
     },
   );
   working = working.replace(
-    /\b(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(?:₫|đ|vnđ|vnd|đồng)\b/gi,
+    /(?<![\p{L}\d])(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(?:₫|đ|vnđ|vnd|đồng)(?![\p{L}\d])/giu,
     (m, num) => stash(`${readNumericValueVi(num, style, dict.digits)} đồng`, m, 'currency-vnd'),
   );
   working = working.replace(
-    /\b(\d{1,3}(?:[.,]\d{3})+|\d+)\s*k\b/gi,
+    /(?<![\p{L}\d])(\d{1,3}(?:[.,]\d{3})+|\d+)\s*k(?![\p{L}\d])/giu,
     (m, num) => {
       const kUnit = style.thousand === 'ngan' ? 'ngàn' : 'nghìn';
       return stash(`${readNumericValueVi(num, style, dict.digits)} ${kUnit}`, m, 'currency-k');
@@ -659,7 +659,7 @@ export function normalizeVi(
     },
   );
   working = working.replace(
-    /\b(\d{1,2})h\b/gi,
+    /(?<![\p{L}\d])(\d{1,2})h(?![\p{L}\d])/giu,
     (m, h) => stash(`${numberToVietnameseWords(h, style, dict.digits)} giờ`, m, 'time-h'),
   );
 
@@ -671,7 +671,7 @@ export function normalizeVi(
 
   if (unitAlt) {
     const dimRegex = new RegExp(
-      `\\b(\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?)\\s*(${unitAlt})(?![\\p{L}\\d])`,
+      `(?<![\\p{L}\\d])(\\d+(?:[.,]\\d+)?)\\s*[x×]\\s*(\\d+(?:[.,]\\d+)?)\\s*(${unitAlt})(?![\\p{L}\\d])`,
       'gu',
     );
     working = working.replace(dimRegex, (m, a, b, sym) => {
@@ -685,8 +685,8 @@ export function normalizeVi(
     });
 
     const numUnitRegex = new RegExp(
-      `(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d{1,4})?)\\s*(${unitAlt})(?![\\p{L}\\d])`,
-      'g',
+      `(?<![\\p{L}\\d])(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d{1,4})?)\\s*(${unitAlt})(?![\\p{L}\\d])`,
+      'gu',
     );
     working = working.replace(numUnitRegex, (m, num, sym) => {
       const unitEntry = sortedUnits.find((u) => u.symbol === sym) ??
@@ -702,12 +702,12 @@ export function normalizeVi(
 
   // Step 5.5 context: room/floor/ordinal numbers ("phòng 302", "thứ 2", "lần 1", "số 1", "Top 10")
   working = working.replace(
-    /\b(phòng)\s+(\d{2,4})\b/gi,
+    /(?<![\p{L}\d])(phòng)\s+(\d{2,4})(?![\p{L}\d])/giu,
     (m, prefix, digits) =>
       stash(`${prefix.toLowerCase()} ${readDigitsIndividually(digits, dict.digits)}`, m, 'context-room'),
   );
   working = working.replace(
-    /\b(thứ|lần|số|tầng)\s+(\d+)\b/gi,
+    /(?<![\p{L}\d])(thứ|lần|số|tầng)\s+(\d+)(?![\p{L}\d])/giu,
     (m, prefix, num) =>
       stash(
         `${prefix.toLowerCase()} ${numberToVietnameseWords(num, style, dict.digits)}`,
@@ -716,7 +716,7 @@ export function normalizeVi(
       ),
   );
   working = working.replace(
-    /\b(top)\s+(\d+)\b/gi,
+    /(?<![\p{L}\d])(top)\s+(\d+)(?![\p{L}\d])/giu,
     (m, _top, num) =>
       stash(`tốp ${numberToVietnameseWords(num, style, dict.digits)}`, m, 'context-top'),
   );
@@ -728,7 +728,7 @@ export function normalizeVi(
 
   for (const entry of multiWordEntries) {
     const escaped = entry.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const flags = entry.caseSensitive ? 'g' : 'gi';
+    const flags = entry.caseSensitive ? 'gu' : 'giu';
     const re = new RegExp(`(?<![\\p{L}\\d])${escaped}(?![\\p{L}\\d])`, flags);
     working = working.replace(re, (m) => stash(entry.spoken, m, 'dict-phrase'));
   }

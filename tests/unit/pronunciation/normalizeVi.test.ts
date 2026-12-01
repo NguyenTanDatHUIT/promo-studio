@@ -122,4 +122,27 @@ describe('normalizeVi (22-PRONUNCIATION.md)', () => {
       expect(a.spokenWordCounts.length).toBe(a.displayTokens.length);
     }
   });
+
+  it('never splits Vietnamese words starting with single-letter unit/currency letters (2 giờ, 100 suất, 5 kỳ, ...)', () => {
+    const cases: ReadonlyArray<[string, string]> = [
+      ['2 giờ', 'hai giờ'],
+      ['100 suất', 'một trăm suất'],
+      ['5 điểm', 'năm điểm'],
+      ['2 đơn hàng', 'hai đơn hàng'],
+      ['5 kỳ', 'năm kỳ'],
+      ['2 kênh', 'hai kênh'],
+      ['3 mẫu', 'ba mẫu'],
+      ['10 lần', 'mười lần'],
+      ['5 phút', 'năm phút'],
+      ['500g', 'năm trăm gam'],
+      ['500 g', 'năm trăm gam'],
+      ['10s', 'mười giây'],
+    ];
+
+    for (const [input, expected] of cases) {
+      const res = normalizeVi(input, { dict: builtIn });
+      expect(res.spokenText.replace(/\s+/g, ' ').trim().toLowerCase()).toBe(expected);
+      expect(res.unresolved).toEqual([]);
+    }
+  });
 });
