@@ -78,6 +78,13 @@ function parseAgyOutput(stdout: string): ParsedAgyResult {
   });
 }
 
+function isUnsupportedEffortError(text: string): boolean {
+  return (
+    /--effort\s+is\s+not\s+supported/i.test(text) ||
+    /invalid\s+model\s+selection[\s\S]*--effort/i.test(text)
+  );
+}
+
 export const agyAdapter: CliAdapter = {
   id: 'agy',
   supportsImages: false,
@@ -92,31 +99,11 @@ export const agyAdapter: CliAdapter = {
 
     try {
       const timeoutSec = Math.max(1, Math.floor(req.timeoutSec));
-      const args: string[] = [
-        '--input-format',
-        'stream-json',
-        '--output-format',
-        'stream-json',
-        '--disable-slash-commands',
-        '--print-timeout',
-        `${timeoutSec}s`,
-        '--sandbox',
-        '--mode',
-        'plan',
-      ];
-
-      if (req.model?.trim()) {
-        args.push('--model', req.model.trim());
-      }
-      if (req.effort) {
-        args.push('--effort', req.effort);
-      }
-
       const normalizedSchema = normalizeObjectJsonSchema(req.jsonSchema);
+      let schemaPath: string | null = null;
       if (normalizedSchema) {
-        const schemaPath = path.join(tempDir, 'schema.json');
+        schemaPath = path.join(tempDir, 'schema.json');
         writeFileSync(schemaPath, JSON.stringify(normalizedSchema), 'utf8');
-        args.push('--json-schema', schemaPath);
       }
 
       const combinedPrompt = composeCombinedPrompt(req.system, req.prompt);
@@ -125,14 +112,47 @@ export const agyAdapter: CliAdapter = {
         message: { role: 'user', content: combinedPrompt },
       })}\n`;
 
-      const res = await runCliProcess({
-        commandPath,
-        args,
-        cwd: req.cwd,
-        stdinText: stdinPayload,
-        timeoutMs: computeHardTimeoutMs(timeoutSec),
-        signal,
-      });
+      const invokeAgy = async (includeEffort: boolean) => {
+        const args: string[] = [
+          '--input-format',
+          'stream-json',
+          '--output-format',
+          'stream-json',
+          '--disable-slash-commands',
+          '--print-timeout',
+          `${timeoutSec}s`,
+          '--sandbox',
+          '--mode',
+          'plan',
+        ];
+        if (req.model?.trim()) {
+          args.push('--model', req.model.trim());
+        }
+        if (includeEffort && req.effort) {
+          args.push('--effort', req.effort);
+        }
+        if (schemaPath) {
+          args.push('--json-schema', schemaPath);
+        }
+
+        return await runCliProcess({
+          commandPath,
+          args,
+          cwd: req.cwd,
+          stdinText: stdinPayload,
+          timeoutMs: computeHardTimeoutMs(timeoutSec),
+          signal,
+        });
+      };
+
+      let res = await invokeAgy(Boolean(req.effort));
+      if (
+        req.effort &&
+        res.exitCode !== 0 &&
+        isUnsupportedEffortError(`${res.stderr}\n${res.stdout}`)
+      ) {
+        res = await invokeAgy(false);
+      }
 
       if (!res.stdout.trim()) {
         throwIfFailedExit('agy', res.exitCode, res.stdout, res.stderr);

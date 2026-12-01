@@ -77,6 +77,18 @@ process.stdin.on('end', () => {
     schemaFileContent,
   });
 
+  if (effectiveScenario === 'unsupported-effort') {
+    const effortIdx = args.indexOf('--effort');
+    if (effortIdx >= 0) {
+      const effortVal = args[effortIdx + 1] || '';
+      process.stderr.write(
+        `error: invalid model selection (--model "" --effort "${effortVal}"): --effort is not supported for the current model\n`,
+      );
+      process.exit(1);
+    }
+    effectiveScenario = 'success';
+  }
+
   if (effectiveScenario === 'timeout') {
     if (process.env.FAKE_CLI_SPAWN_CHILD === '1') {
       spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {

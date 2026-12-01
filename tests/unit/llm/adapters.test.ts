@@ -254,4 +254,21 @@ describe('CLI adapters (fake Node runner)', () => {
       testCliConnection({ cliId: 'claude', customPath: FAKE_CLI_PATH }),
     ).rejects.toMatchObject({ code: 'CLI_NOT_LOGGED_IN' });
   });
+
+  it('retries agy once without --effort when current model rejects --effort', async () => {
+    process.env.FAKE_CLI_MODE = 'agy';
+    process.env.FAKE_CLI_SCENARIO = 'unsupported-effort';
+
+    const res = await agyAdapter.run(
+      { prompt: 'Build storyboard', effort: 'medium', timeoutSec: 15, cwd: emptyCwd },
+      new AbortController().signal,
+      FAKE_CLI_PATH,
+    );
+
+    expect(JSON.parse(res.text)).toMatchObject({ ok: true });
+    const logs = readLogs();
+    expect(logs).toHaveLength(2);
+    expect(logs[0]?.argv).toContain('--effort');
+    expect(logs[1]?.argv).not.toContain('--effort');
+  });
 });

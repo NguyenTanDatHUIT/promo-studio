@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type {
-  AgentAssignment,
+  AgentAssignmentPatch,
   AgentRoleId,
   CliId,
   EffortLevel,
@@ -67,16 +67,11 @@ export function AiSettingsTab() {
     return null;
   }
 
-  const updateAssignment = (role: AgentRoleId, patch: Partial<AgentAssignment>) => {
-    const current = settings.agentAssignments[role];
-    const nextAssignments: Record<AgentRoleId, AgentAssignment> = {
-      ...settings.agentAssignments,
-      [role]: {
-        ...current,
-        ...patch,
-      },
-    };
-    void updateSettings({ agentAssignments: nextAssignments }, true);
+  const updateAssignment = (role: AgentRoleId, patch: AgentAssignmentPatch) => {
+    void updateSettings(
+      { agentAssignments: { [role]: patch } },
+      true,
+    );
   };
 
   const commitCliPath = (cliId: CliId) => {
@@ -331,13 +326,15 @@ export function AiSettingsTab() {
                         <select
                           aria-label={`${t(ROLE_LABEL_KEYS[role])} — ${t('settings.ai.effortColumn')}`}
                           className="select"
-                          value={assignment.effort ?? 'medium'}
+                          value={assignment.effort ?? ''}
                           onChange={(event) => {
+                            const val = event.target.value;
                             updateAssignment(role, {
-                              effort: event.target.value as EffortLevel,
+                              effort: val ? (val as EffortLevel) : null,
                             });
                           }}
                         >
+                          <option value="">{t('settings.ai.useDefault')}</option>
                           {EFFORT_LEVELS.map((effort) => (
                             <option key={effort} value={effort}>
                               {t(EFFORT_LABEL_KEYS[effort])}
