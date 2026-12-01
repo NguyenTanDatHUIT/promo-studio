@@ -331,38 +331,92 @@ describe('Phase 4 Approval Gates (18-TESTING.md §4 — all 9 checks)', () => {
     }
   });
 
-  it('9: blocks script:approve when unresolvedTerms or blocker exist; previewVoice remains allowed', async () => {
+  it('9: auto_english lets unknown English words into autoEnglishTerms while blocking guessed acronyms & vietnamese_phonetic mode; previewVoice remains allowed', async () => {
     const h = setupTestHarness('vitest-gates-5');
     try {
-      // Unresolved English brand word "Aquafreshpro" -> must reject PRON_UNRESOLVED
-      const scriptWithUnresolved = h.makeValidScript(1, 'reviewed');
-      scriptWithUnresolved.lines[1]!.text = 'Máy lọc Aquafreshpro giúp gia đình bạn có nước sạch.';
+      // Default auto_english: "Aquafreshpro" populates autoEnglishTerms and passes script:approve
+      const scriptAutoEn = h.makeValidScript(1, 'reviewed');
+      scriptAutoEn.lines[1]!.text = 'Máy lọc Aquafreshpro giúp gia đình bạn có nước sạch.';
       h.artifactsRepo.saveNext({
         projectId: h.project.id,
         kind: 'script',
-        data: scriptWithUnresolved,
+        data: scriptAutoEn,
         status: 'reviewed',
-        inputHash: 's-unres',
+        inputHash: 's-auto-en',
       });
 
-      const resApproveUnres = await h.handlers.scriptApprove({ projectId: h.project.id, version: 1 });
-      expect(resApproveUnres.ok).toBe(false);
-      if (!resApproveUnres.ok) {
-        expect(resApproveUnres.code).toBe('PRON_UNRESOLVED');
-        expect(String(resApproveUnres.params?.terms)).toContain('Aquafreshpro');
+      const getAutoEn = await h.handlers.scriptGet({ projectId: h.project.id, version: 1 });
+      expect(getAutoEn.ok).toBe(true);
+      if (getAutoEn.ok) {
+        expect(getAutoEn.data.normalizedLines[1]?.autoEnglishTerms).toEqual(['Aquafreshpro']);
+        expect(getAutoEn.data.normalizedLines[1]?.unresolved).toEqual([]);
       }
 
-      // Voice preview is STILL allowed on unapproved draft!
+      const resApproveAutoEn = await h.handlers.scriptApprove({
+        projectId: h.project.id,
+        version: 1,
+      });
+      expect(resApproveAutoEn.ok).toBe(true);
+
+      // Default auto_english: unknown ALL-CAPS acronym "ZXQP" STILL blocks PRON_UNRESOLVED
+      const scriptWithAcronym = h.makeValidScript(2, 'reviewed');
+      scriptWithAcronym.lines[1]!.text = 'Máy lọc ZXQP giúp gia đình bạn có nước sạch.';
+      h.artifactsRepo.saveNext({
+        projectId: h.project.id,
+        kind: 'script',
+        data: scriptWithAcronym,
+        status: 'reviewed',
+        inputHash: 's-acronym',
+      });
+
+      const resApproveAcronym = await h.handlers.scriptApprove({
+        projectId: h.project.id,
+        version: 2,
+      });
+      expect(resApproveAcronym.ok).toBe(false);
+      if (!resApproveAcronym.ok) {
+        expect(resApproveAcronym.code).toBe('PRON_UNRESOLVED');
+        expect(String(resApproveAcronym.params?.terms)).toContain('ZXQP');
+      }
+
+      // Voice preview is STILL allowed on unapproved draft and reflects auto_english!
       const preview = await h.handlers.voicePreview({
         projectId: h.project.id,
         lineId: 's2',
-        text: scriptWithUnresolved.lines[1]!.text,
+        text: scriptAutoEn.lines[1]!.text,
         provider: 'mock',
       });
       expect(preview.ok).toBe(true);
+      if (preview.ok) {
+        expect(preview.data.unresolved).toEqual([]);
+      }
+
+      // Switch to vietnamese_phonetic mode: "Aquafreshpro" MUST block PRON_UNRESOLVED
+      h.settingsRepo.set({ voiceEnglishMode: 'vietnamese_phonetic' });
+      const scriptPhonetic = h.makeValidScript(3, 'reviewed');
+      scriptPhonetic.lines[1]!.text = 'Máy lọc Aquafreshpro giúp gia đình bạn có nước sạch.';
+      h.artifactsRepo.saveNext({
+        projectId: h.project.id,
+        kind: 'script',
+        data: scriptPhonetic,
+        status: 'reviewed',
+        inputHash: 's-phonetic',
+      });
+
+      const resApprovePhonetic = await h.handlers.scriptApprove({
+        projectId: h.project.id,
+        version: 3,
+      });
+      expect(resApprovePhonetic.ok).toBe(false);
+      if (!resApprovePhonetic.ok) {
+        expect(resApprovePhonetic.code).toBe('PRON_UNRESOLVED');
+        expect(String(resApprovePhonetic.params?.terms)).toContain('Aquafreshpro');
+      }
+
+      h.settingsRepo.set({ voiceEnglishMode: 'auto_english' });
 
       // Unverified number -> blocker FACT_NOT_IN_INPUT
-      const scriptWithBlocker = h.makeValidScript(2, 'reviewed');
+      const scriptWithBlocker = h.makeValidScript(4, 'reviewed');
       scriptWithBlocker.lines[2]!.text = 'Giá chỉ 999.000đ duy nhất hôm nay.';
       h.artifactsRepo.saveNext({
         projectId: h.project.id,
@@ -371,25 +425,25 @@ describe('Phase 4 Approval Gates (18-TESTING.md §4 — all 9 checks)', () => {
         status: 'reviewed',
         inputHash: 's-blk',
       });
-      const resBlocker = await h.handlers.scriptApprove({ projectId: h.project.id, version: 2 });
+      const resBlocker = await h.handlers.scriptApprove({ projectId: h.project.id, version: 4 });
       expect(resBlocker.ok).toBe(false);
       if (!resBlocker.ok) {
         expect(resBlocker.code).toBe('FACT_NOT_IN_INPUT');
       }
 
       // Storyboard approve with blocker supplies params.scene cleanly for SLOT_OVERFLOW i18n
-      const validScript = h.makeValidScript(3, 'reviewed');
+      const validScript = h.makeValidScript(5, 'reviewed');
       h.artifactsRepo.saveNext({
         projectId: h.project.id,
         kind: 'script',
         data: validScript,
         status: 'reviewed',
-        inputHash: 's-ok3',
+        inputHash: 's-ok5',
       });
-      const okApp = await h.handlers.scriptApprove({ projectId: h.project.id, version: 3 });
+      const okApp = await h.handlers.scriptApprove({ projectId: h.project.id, version: 5 });
       expect(okApp.ok).toBe(true);
 
-      const badSb = h.makeValidStoryboard(3);
+      const badSb = h.makeValidStoryboard(5);
       // Force FACT_NOT_IN_INPUT blocker on StatCounter when facts empty -> let's use scene sc3 without offer
       badSb.scenes[2] = {
         id: 'sc3',

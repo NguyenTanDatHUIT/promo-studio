@@ -41,6 +41,9 @@ export type ReduceMotionMode = z.infer<typeof ReduceMotionMode>;
 export const VoiceEngineId = z.enum(['vieneu', 'edge', 'elevenlabs', 'mock']);
 export type VoiceEngineId = z.infer<typeof VoiceEngineId>;
 
+export const VoiceEnglishMode = z.enum(['auto_english', 'vietnamese_phonetic']);
+export type VoiceEnglishMode = z.infer<typeof VoiceEnglishMode>;
+
 export const VoiceNumberStyleSchema = z.object({
   four: z.enum(['tu', 'bon']).default('tu'),
   zero: z.enum(['linh', 'le']).default('linh'),
@@ -74,6 +77,7 @@ export const AppSettingsSchema = z.object({
   voiceId: z.string().optional(),
   voiceSpeed: z.number().min(0.8).max(1.3),
   voiceAutoFallback: z.boolean().default(false),
+  voiceEnglishMode: VoiceEnglishMode.default('auto_english'),
   voiceNumberStyle: VoiceNumberStyleSchema.default({
     four: 'tu',
     zero: 'linh',
@@ -113,6 +117,7 @@ export const AppSettingsPatchSchema = AppSettingsSchema.partial().extend({
     })
     .optional(),
   voiceId: z.string().nullable().optional(),
+  voiceEnglishMode: VoiceEnglishMode.optional(),
   voiceNumberStyle: VoiceNumberStyleSchema.partial().optional(),
 });
 export type AppSettingsPatch = z.infer<typeof AppSettingsPatchSchema>;
@@ -360,6 +365,7 @@ export const NormalizedScriptLineSchema = z.object({
   displayTokens: z.array(z.string()),
   spokenWordCounts: z.array(z.number().int()),
   unresolved: z.array(UnresolvedTermSchema),
+  autoEnglishTerms: z.array(z.string()).default([]),
   trace: z.array(NormalizationTraceEntrySchema),
 });
 export type NormalizedScriptLine = z.infer<typeof NormalizedScriptLineSchema>;

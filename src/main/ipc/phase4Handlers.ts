@@ -631,6 +631,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           providerId,
           voice,
           rate: settings.voiceSpeed,
+          englishMode: normCtx.englishMode,
           globalOverrides: normCtx.globalOverrides,
           projectOverrides: normCtx.projectOverrides,
           numberStyle: normCtx.numberStyle,

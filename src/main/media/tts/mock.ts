@@ -135,6 +135,7 @@ export const mockTtsProvider: TtsProvider = {
     return {
       durationMs,
       words,
+      ...(req.segments ? { segments: req.segments } : {}),
       audioPath: wavPath,
       approx: false,
     };

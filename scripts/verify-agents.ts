@@ -26,6 +26,7 @@ function buildFixtureSettings(cliId: CliId): AppSettings {
     voiceEngine: 'mock',
     voiceSpeed: 1.0,
     voiceAutoFallback: false,
+    voiceEnglishMode: 'auto_english',
     voiceNumberStyle: { four: 'tu', zero: 'linh', thousand: 'nghin' },
     reviewStoryboard: true,
     reduceMotion: 'system',

@@ -3,11 +3,18 @@ import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError } from '@shared/errors';
+import type { VoiceEnglishMode } from '@shared/ipc-contract';
 import type { Lang, Script, ScriptLine, SpeechTag } from '@shared/schemas';
 import type { LineVoiceTiming, WordTiming } from '../../render/RenderEngine';
+import { segmentViWithEnglish, type SpokenSegment } from '../englishSegments';
 import { concatVoiceClips, probeAudioDurationMs } from '../mix';
 import { normalizeVi, type NumberStyleOptions, type PronDictEntry } from '../normalizeVi';
 import { alignLineWords, type WhisperCliOptions } from '../whisperAlign';
+import {
+  resolveMatchedEnglishVoice,
+  shouldSegmentCodeSwitch,
+  synthesizeCodeSwitchSegments,
+} from './codeSwitch';
 import { edgeTtsProvider } from './edge';
 import { createElevenLabsProvider } from './elevenlabs';
 import { mockTtsProvider } from './mock';
@@ -31,6 +38,8 @@ export interface SynthesizedLineClip {
   approx: boolean;
   cached: boolean;
   warnings: string[];
+  autoEnglishTerms?: string[];
+  segments?: SpokenSegment[];
 }
 
 export interface SynthesizeScriptVoiceParams {
@@ -39,12 +48,16 @@ export interface SynthesizeScriptVoiceParams {
   providerId: TtsProviderId;
   voice: string;
   rate: number;
+  englishMode?: VoiceEnglishMode;
   modelVersion?: string;
   autoFallback?: boolean;
   globalOverrides?: PronDictEntry[];
   projectOverrides?: PronDictEntry[];
   numberStyle?: Partial<NumberStyleOptions>;
-  cachedClips?: Record<string, { hash: string; audioPath: string; durationMs: number; words: WordTiming[]; approx?: boolean }>;
+  cachedClips?: Record<
+    string,
+    { hash: string; audioPath: string; durationMs: number; words: WordTiming[]; approx?: boolean }
+  >;
   onProgress?: (completed: number, total: number, lineId: string) => void;
   signal: AbortSignal;
 }
@@ -56,6 +69,7 @@ export interface PreviewLineParams {
   providerId: TtsProviderId;
   voice: string;
   rate: number;
+  englishMode?: VoiceEnglishMode;
   globalOverrides?: PronDictEntry[];
   projectOverrides?: PronDictEntry[];
   numberStyle?: Partial<NumberStyleOptions>;
@@ -69,6 +83,7 @@ export function computeLineTtsHash(params: {
   rate: number;
   providerId: TtsProviderId;
   modelVersion: string;
+  englishMode?: VoiceEnglishMode;
 }): string {
   return createHash('sha256')
     .update(
@@ -79,6 +94,7 @@ export function computeLineTtsHash(params: {
         rate: Number(params.rate.toFixed(3)),
         providerId: params.providerId,
         modelVersion: params.modelVersion,
+        englishMode: params.englishMode ?? 'auto_english',
       }),
     )
     .digest('hex')
@@ -161,26 +177,117 @@ export class TtsService {
   private prepareSpokenLine(params: {
     text: string;
     lang: Lang;
+    englishMode: VoiceEnglishMode;
     globalOverrides?: PronDictEntry[];
     projectOverrides?: PronDictEntry[];
     numberStyle?: Partial<NumberStyleOptions>;
   }) {
     if (params.lang === 'vi') {
-      return normalizeVi(params.text, {
+      if (params.englishMode === 'auto_english') {
+        const seg = segmentViWithEnglish(params.text, {
+          lang: 'vi',
+          englishMode: 'auto_english',
+          globalOverrides: params.globalOverrides,
+          projectOverrides: params.projectOverrides,
+          numberStyle: params.numberStyle,
+        });
+        return {
+          ...seg,
+          unresolved: seg.unresolved.filter((u) => u.kind === 'guessed_acronym'),
+        };
+      }
+
+      const norm = normalizeVi(params.text, {
         lang: 'vi',
+        englishMode: 'vietnamese_phonetic',
         globalOverrides: params.globalOverrides,
         projectOverrides: params.projectOverrides,
         numberStyle: params.numberStyle,
       });
+      return {
+        ...norm,
+        segments: norm.spokenText.trim()
+          ? [{ lang: 'vi' as const, text: norm.spokenText.trim() }]
+          : [],
+        autoEnglishTerms: [] as string[],
+      };
     }
+
     const tokens = params.text.trim().split(/\s+/).filter(Boolean);
+    const spokenText = params.text.trim();
     return {
-      spokenText: params.text.trim(),
+      spokenText,
       displayTokens: tokens,
       spokenWordCounts: tokens.map(() => 1),
-      unresolved: [],
+      unresolved: [] as ReturnType<typeof normalizeVi>['unresolved'],
       trace: [],
+      segments: spokenText ? [{ lang: 'en' as const, text: spokenText }] : [],
+      autoEnglishTerms: [] as string[],
     };
+  }
+
+  private async synthesizePreparedLine(params: {
+    provider: TtsProvider;
+    voice: string;
+    lang: Lang;
+    englishMode: VoiceEnglishMode;
+    rate: number;
+    tags: SpeechTag[];
+    displayText: string;
+    norm: ReturnType<TtsService['prepareSpokenLine']>;
+    outPath: string;
+    signal: AbortSignal;
+  }): Promise<{
+    audioPath: string;
+    durationMs: number;
+    words?: WordTiming[];
+    warnings?: string[];
+  }> {
+    const useCodeSwitch = shouldSegmentCodeSwitch({
+      lang: params.lang,
+      englishMode: params.englishMode,
+      segments: params.norm.segments,
+      providerId: params.provider.id,
+      voice: params.voice,
+    });
+
+    if (useCodeSwitch) {
+      const enProvider = this.getProvider('edge');
+      const enVoice = resolveMatchedEnglishVoice(params.voice, params.provider);
+      const csRes = await synthesizeCodeSwitchSegments({
+        segments: params.norm.segments,
+        viProvider: params.provider,
+        enProvider,
+        viVoice: params.voice,
+        enVoice,
+        rate: params.rate,
+        tags: params.tags,
+        outPath: params.outPath,
+        signal: params.signal,
+      });
+      return {
+        audioPath: csRes.audioPath,
+        durationMs: csRes.durationMs,
+        words: csRes.spokenWords,
+        warnings: csRes.warnings,
+      };
+    }
+
+    return await params.provider.synthesize(
+      {
+        spokenText: params.norm.spokenText,
+        displayText: params.displayText,
+        displayTokens: params.norm.displayTokens,
+        spokenWordCounts: params.norm.spokenWordCounts,
+        segments: params.norm.segments,
+        tags: params.tags,
+        voice: params.voice,
+        lang: params.lang,
+        rate: params.rate,
+        outPath: params.outPath,
+      },
+      params.signal,
+    );
   }
 
   /**
@@ -191,11 +298,15 @@ export class TtsService {
     durationMs: number;
     spokenText: string;
     unresolved: ReturnType<typeof normalizeVi>['unresolved'];
+    autoEnglishTerms: string[];
+    segments: SpokenSegment[];
     provider: TtsProviderId;
   }> {
+    const englishMode = params.englishMode ?? 'auto_english';
     const norm = this.prepareSpokenLine({
       text: params.text,
       lang: params.lang,
+      englishMode,
       globalOverrides: params.globalOverrides,
       projectOverrides: params.projectOverrides,
       numberStyle: params.numberStyle,
@@ -210,27 +321,36 @@ export class TtsService {
       rate: params.rate,
       providerId: params.providerId,
       modelVersion: 'preview',
+      englishMode,
     });
 
     const provider = this.getProvider(params.providerId);
     await provider.prepare();
-    const ext = params.providerId === 'edge' || params.providerId === 'elevenlabs' ? 'mp3' : 'wav';
+    const useCodeSwitch = shouldSegmentCodeSwitch({
+      lang: params.lang,
+      englishMode,
+      segments: norm.segments,
+      providerId: params.providerId,
+      voice: params.voice,
+    });
+    const ext =
+      !useCodeSwitch && (params.providerId === 'edge' || params.providerId === 'elevenlabs')
+        ? 'mp3'
+        : 'wav';
     const outPath = path.join(previewDir, `preview-${hash}.${ext}`);
 
-    const res = await provider.synthesize(
-      {
-        spokenText: norm.spokenText,
-        displayText: params.text,
-        displayTokens: norm.displayTokens,
-        spokenWordCounts: norm.spokenWordCounts,
-        tags: params.tags ?? [],
-        voice: params.voice,
-        lang: params.lang,
-        rate: params.rate,
-        outPath,
-      },
-      params.signal,
-    );
+    const res = await this.synthesizePreparedLine({
+      provider,
+      voice: params.voice,
+      lang: params.lang,
+      englishMode,
+      rate: params.rate,
+      tags: params.tags ?? [],
+      displayText: params.text,
+      norm,
+      outPath,
+      signal: params.signal,
+    });
 
     const measuredMs = (await probeAudioDurationMs(res.audioPath)) || res.durationMs;
     return {
@@ -238,6 +358,8 @@ export class TtsService {
       durationMs: measuredMs,
       spokenText: norm.spokenText,
       unresolved: norm.unresolved,
+      autoEnglishTerms: norm.autoEnglishTerms,
+      segments: norm.segments,
       provider: params.providerId,
     };
   }
@@ -255,15 +377,19 @@ export class TtsService {
     const versionDir = path.join(params.audioRootDir, `v${params.script.version}`);
     mkdirSync(versionDir, { recursive: true });
 
+    const englishMode = params.englishMode ?? 'auto_english';
     const modelVersion = params.modelVersion ?? 'v1';
     const primaryProvider = this.getProvider(params.providerId);
     let activeProvider = primaryProvider;
+    let activeVoice = params.voice;
 
     try {
       await activeProvider.prepare();
     } catch (err) {
       if (params.autoFallback && params.providerId !== 'edge') {
         activeProvider = this.getProvider('edge');
+        activeVoice =
+          params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
         await activeProvider.prepare();
       } else {
         throw err;
@@ -282,6 +408,7 @@ export class TtsService {
       const norm = this.prepareSpokenLine({
         text: line.text,
         lang: params.script.language,
+        englishMode,
         globalOverrides: params.globalOverrides,
         projectOverrides: params.projectOverrides,
         numberStyle: params.numberStyle,
@@ -290,10 +417,11 @@ export class TtsService {
       const hash = computeLineTtsHash({
         spokenText: norm.spokenText,
         tags: line.tags,
-        voice: params.voice,
+        voice: activeVoice,
         rate: params.rate,
         providerId: activeProvider.id,
         modelVersion,
+        englishMode,
       });
 
       const cached = params.cachedClips?.[line.id];
@@ -309,31 +437,41 @@ export class TtsService {
           approx: Boolean(cached.approx),
           cached: true,
           warnings: [],
+          autoEnglishTerms: norm.autoEnglishTerms,
+          segments: norm.segments,
         });
         params.onProgress?.(i + 1, total, line.id);
         continue;
       }
 
-      const ext = activeProvider.id === 'edge' || activeProvider.id === 'elevenlabs' ? 'mp3' : 'wav';
+      const useCodeSwitch = shouldSegmentCodeSwitch({
+        lang: params.script.language,
+        englishMode,
+        segments: norm.segments,
+        providerId: activeProvider.id,
+        voice: activeVoice,
+      });
+      const ext =
+        !useCodeSwitch && (activeProvider.id === 'edge' || activeProvider.id === 'elevenlabs')
+          ? 'mp3'
+          : 'wav';
       const targetOut = path.join(versionDir, `${line.id}-${hash}.${ext}`);
       const partOut = path.join(versionDir, `${line.id}-${hash}.part.${ext}`);
 
-      let synthRes;
+      let synthRes: Awaited<ReturnType<TtsService['synthesizePreparedLine']>>;
       try {
-        synthRes = await activeProvider.synthesize(
-          {
-            spokenText: norm.spokenText,
-            displayText: line.text,
-            displayTokens: norm.displayTokens,
-            spokenWordCounts: norm.spokenWordCounts,
-            tags: line.tags,
-            voice: params.voice,
-            lang: params.script.language,
-            rate: params.rate,
-            outPath: targetOut,
-          },
-          params.signal,
-        );
+        synthRes = await this.synthesizePreparedLine({
+          provider: activeProvider,
+          voice: activeVoice,
+          lang: params.script.language,
+          englishMode,
+          rate: params.rate,
+          tags: line.tags,
+          displayText: line.text,
+          norm,
+          outPath: targetOut,
+          signal: params.signal,
+        });
       } catch (err) {
         rmSync(partOut, { force: true });
         if (err instanceof AppError && err.code === 'RENDER_CANCELLED') {
@@ -341,26 +479,29 @@ export class TtsService {
         }
         if (params.autoFallback && activeProvider.id !== 'edge') {
           activeProvider = this.getProvider('edge');
-          synthRes = await activeProvider.synthesize(
-            {
-              spokenText: norm.spokenText,
-              displayText: line.text,
-              displayTokens: norm.displayTokens,
-              spokenWordCounts: norm.spokenWordCounts,
-              tags: line.tags,
-              voice: params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural',
-              lang: params.script.language,
-              rate: params.rate,
-              outPath: targetOut,
-            },
-            params.signal,
-          );
+          activeVoice =
+            params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
+          synthRes = await this.synthesizePreparedLine({
+            provider: activeProvider,
+            voice: activeVoice,
+            lang: params.script.language,
+            englishMode,
+            rate: params.rate,
+            tags: line.tags,
+            displayText: line.text,
+            norm,
+            outPath: targetOut,
+            signal: params.signal,
+          });
         } else {
           throw err;
         }
       }
 
-      const durationMs = Math.max(400, (await probeAudioDurationMs(synthRes.audioPath)) || synthRes.durationMs);
+      const durationMs = Math.max(
+        400,
+        (await probeAudioDurationMs(synthRes.audioPath)) || synthRes.durationMs,
+      );
       const aligned = await alignLineWords({
         displayTokens: norm.displayTokens,
         spokenText: norm.spokenText,
@@ -384,7 +525,9 @@ export class TtsService {
       const expectedSec = Math.max(0.8, norm.spokenText.split(/\s+/).filter(Boolean).length / 2.6);
       const actualSec = durationMs / 1000;
       if (actualSec < expectedSec * 0.5 || actualSec > expectedSec * 1.5) {
-        warnings.push(`Thời lượng câu "${line.id}" (${actualSec.toFixed(1)}s) chênh lệch bất thường so với số từ.`);
+        warnings.push(
+          `Thời lượng câu "${line.id}" (${actualSec.toFixed(1)}s) chênh lệch bất thường so với số từ.`,
+        );
       }
 
       clips.push({
@@ -398,6 +541,8 @@ export class TtsService {
         approx: aligned.approx,
         cached: false,
         warnings,
+        autoEnglishTerms: norm.autoEnglishTerms,
+        segments: norm.segments,
       });
       params.onProgress?.(i + 1, total, line.id);
     }

@@ -27,6 +27,7 @@ export interface NormalizeViContext {
   globalOverrides?: PronDictEntry[];
   projectOverrides?: PronDictEntry[];
   lang?: 'vi' | 'en';
+  englishMode?: 'auto_english' | 'vietnamese_phonetic';
   numberStyle?: Partial<NumberStyleOptions>;
   hashtagMode?: 'speak' | 'strip';
 }

@@ -14,6 +14,18 @@ export interface VoiceClipInput {
   gapAfterMs?: number;
 }
 
+export interface VoiceSegmentInput {
+  audioPath: string;
+  durationMs?: number;
+}
+
+export interface StitchVoiceSegmentsResult {
+  outputPath: string;
+  durationMs: number;
+  segmentOffsetsMs: number[];
+  segmentDurationsMs: number[];
+}
+
 export interface SfxEventInput {
   wavPath: string;
   atMs: number;
@@ -247,6 +259,128 @@ export async function concatVoiceClips(
     throw err;
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Stitches sequential code-switched voice segments into a unified 48kHz stereo WAV
+ * using a short FFmpeg `acrossfade` (~25ms triangular) so language switches sound natural.
+ */
+export async function stitchVoiceSegmentsCrossfade(
+  segments: readonly VoiceSegmentInput[],
+  outputPath: string,
+  crossfadeMs = 25,
+  signal?: AbortSignal,
+): Promise<StitchVoiceSegmentsResult> {
+  if (segments.length === 0) {
+    throw new AppError('INPUT_EMPTY');
+  }
+
+  const segDurations: number[] = [];
+  for (const seg of segments) {
+    const probed =
+      seg.durationMs && seg.durationMs > 0 ? seg.durationMs : await probeAudioDurationMs(seg.audioPath);
+    segDurations.push(Math.max(50, Math.round(probed)));
+  }
+
+  if (segments.length === 1) {
+    const res = await concatVoiceClips([{ audioPath: segments[0]!.audioPath, gapAfterMs: 0 }], outputPath, signal);
+    const dur = res.durationMs || segDurations[0]!;
+    return {
+      outputPath: res.outputPath,
+      durationMs: dur,
+      segmentOffsetsMs: [0],
+      segmentDurationsMs: [dur],
+    };
+  }
+
+  const fadeMsList: number[] = [0];
+  let canCrossfadeAll = crossfadeMs > 0;
+  for (let i = 1; i < segments.length; i++) {
+    const safeFade = Math.min(
+      crossfadeMs,
+      Math.floor(segDurations[i - 1]! / 4),
+      Math.floor(segDurations[i]! / 4),
+    );
+    if (safeFade < 10) {
+      canCrossfadeAll = false;
+      break;
+    }
+    fadeMsList.push(safeFade);
+  }
+
+  if (!canCrossfadeAll) {
+    const res = await concatVoiceClips(
+      segments.map((s) => ({ audioPath: s.audioPath, gapAfterMs: 0 })),
+      outputPath,
+      signal,
+    );
+    const offsets: number[] = [];
+    let cursor = 0;
+    for (const d of segDurations) {
+      offsets.push(cursor);
+      cursor += d;
+    }
+    return {
+      outputPath: res.outputPath,
+      durationMs: res.durationMs || cursor,
+      segmentOffsetsMs: offsets,
+      segmentDurationsMs: segDurations,
+    };
+  }
+
+  mkdirSync(path.dirname(outputPath), { recursive: true });
+  const partOut = `${outputPath}.part.wav`;
+
+  try {
+    const args: string[] = ['-y'];
+    const filterParts: string[] = [];
+
+    segments.forEach((seg, idx) => {
+      args.push('-i', seg.audioPath);
+      filterParts.push(`[${idx}:a]aformat=sample_rates=48000:channel_layouts=stereo[s${idx}]`);
+    });
+
+    const segmentOffsetsMs: number[] = [0];
+    let prevLabel = 's0';
+    for (let i = 1; i < segments.length; i++) {
+      const fadeMs = fadeMsList[i]!;
+      const fadeSec = (fadeMs / 1000).toFixed(3);
+      const outLabel = i === segments.length - 1 ? 'outa' : `cf${i}`;
+      filterParts.push(`[${prevLabel}][s${i}]acrossfade=d=${fadeSec}:c1=tri:c2=tri[${outLabel}]`);
+      prevLabel = outLabel;
+      segmentOffsetsMs.push(Math.max(0, segmentOffsetsMs[i - 1]! + segDurations[i - 1]! - fadeMs));
+    }
+
+    args.push(
+      '-filter_complex',
+      filterParts.join(';'),
+      '-map',
+      '[outa]',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-c:a',
+      'pcm_s16le',
+      partOut,
+    );
+    await runFfmpeg(args, signal);
+    renameSync(partOut, outputPath);
+
+    const probedTotal = await probeAudioDurationMs(outputPath);
+    const estimatedTotal =
+      segmentOffsetsMs[segmentOffsetsMs.length - 1]! + segDurations[segDurations.length - 1]!;
+
+    return {
+      outputPath,
+      durationMs: probedTotal || estimatedTotal,
+      segmentOffsetsMs,
+      segmentDurationsMs: segDurations,
+    };
+  } catch (err) {
+    rmSync(partOut, { force: true });
+    throw err;
   }
 }
 

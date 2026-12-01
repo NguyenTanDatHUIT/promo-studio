@@ -49,3 +49,11 @@
 - **Date:** 2026-12-01 (Phase 5)
 - **Decision:** Install `@playwright/test` (`Apache-2.0`) and `axe-core` / `@axe-core/playwright` (`MPL-2.0`) strictly in `devDependencies` for Electron E2E and WCAG automated accessibility verification (`18-TESTING.md` §7). Neither package is bundled or shipped in production `app.asar`.
 - **Workflow E2E Test Hook:** A dedicated `e2e:simulateWorkflow` IPC handler emits/persists deterministic `WorkflowEvent` sequences and `node_runs` state, strictly guarded by `process.env.PROMO_STUDIO_E2E === '1'` so production builds reject any simulation call.
+
+## D-009: Default Auto-English Code-Switching inside Vietnamese TTS
+- **Date:** 2026-12-01 (Post-Phase 6 Upgrade)
+- **Context:** Vietnamese marketing scripts frequently contain English brand/product/feature names (`Aqua`, `Pure`, `CapCut`, `Studio`, `Pro`, `Workflow`). Forcing Vietnamese voices to read unmapped English tokens phonetically degrades voiceover quality, while blocking `script:approve` on every brand word creates unnecessary friction.
+- **Decision:** Make `voiceEnglishMode: 'auto_english'` the default in `AppSettingsSchema` and `SettingsRepo` (with opt-in `'vietnamese_phonetic'` fallback):
+  1. `segmentViWithEnglish` (`src/main/media/englishSegments.ts`) runs `normalizeVi` first so numbers, currency, dates, units, built-in dictionary terms (`resources/pronunciation/vi-acronyms.json`), and user/project `pronunciation_overrides` retain full priority. Remaining `unknown_word` English tokens populate `autoEnglishTerms` and split into `en` segments, while unknown ALL-CAPS 2–5 letter acronyms (`guessed_acronym`) still block `PRON_UNRESOLVED`.
+  2. Multilingual voices (`elevenlabs`, `edge` `*MultilingualNeural`) receive mixed text intact. Single-language Vietnamese voices (`vi-VN-HoaiMyNeural`, `vi-VN-NamMinhNeural`, `vieneu`) synthesize `vi` segments in the Vietnamese voice and `en` segments in a matched-gender English neural voice (`en-US-JennyNeural` / `en-US-GuyNeural`, gracefully falling back to the Vietnamese voice when offline), trim silence, stitch with LGPL FFmpeg `acrossfade` (~25ms), and remap `WordTiming` offsets back to original display tokens.
+  3. `englishMode` is part of `computeLineTtsHash` so toggling modes invalidates only affected TTS cache keys.

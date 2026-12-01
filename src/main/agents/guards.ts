@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NormalizedScriptLine } from '@shared/ipc-contract';
 import type { ProjectInput, ReviewIssue, Script, Storyboard } from '@shared/schemas';
+import { segmentViWithEnglish } from '../media/englishSegments';
 import { normalizeVi, type NormalizeViContext } from '../media/normalizeVi';
 import { getKnowledgeDir } from '../util/paths';
 import { SCENE_REGISTRY } from './sceneSchemas';
@@ -190,7 +191,30 @@ export function normalizeScriptLines(
   script: Script,
   normCtx: NormalizeViContext,
 ): NormalizedScriptLine[] {
+  const englishMode = normCtx.englishMode ?? 'auto_english';
+  const useAutoEnglish = script.language === 'vi' && englishMode === 'auto_english';
+
   return script.lines.map((line) => {
+    if (useAutoEnglish) {
+      const seg = segmentViWithEnglish(line.text, {
+        ...normCtx,
+        lang: script.language,
+        englishMode: 'auto_english',
+      });
+      return {
+        lineId: line.id,
+        displayText: line.text,
+        spokenText: seg.spokenText,
+        displayTokens: seg.displayTokens,
+        spokenWordCounts: seg.spokenWordCounts,
+        unresolved: seg.unresolved
+          .filter((u) => u.kind === 'guessed_acronym')
+          .map((u) => ({ term: u.term, reason: u.kind })),
+        autoEnglishTerms: seg.autoEnglishTerms,
+        trace: seg.trace.map((t) => ({ step: t.rule, before: t.from, after: t.to })),
+      };
+    }
+
     const res = normalizeVi(line.text, { ...normCtx, lang: script.language });
     return {
       lineId: line.id,
@@ -199,6 +223,7 @@ export function normalizeScriptLines(
       displayTokens: res.displayTokens,
       spokenWordCounts: res.spokenWordCounts,
       unresolved: res.unresolved.map((u) => ({ term: u.term, reason: u.kind })),
+      autoEnglishTerms: [],
       trace: res.trace.map((t) => ({ step: t.rule, before: t.from, after: t.to })),
     };
   });

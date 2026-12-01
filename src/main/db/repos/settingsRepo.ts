@@ -34,6 +34,7 @@ export function buildDefaultSettings(systemLocale = 'vi'): AppSettings {
     voiceEngine: 'edge',
     voiceSpeed: 1.0,
     voiceAutoFallback: false,
+    voiceEnglishMode: 'auto_english',
     voiceNumberStyle: { four: 'tu', zero: 'linh', thousand: 'nghin' },
     reviewStoryboard: true,
     reduceMotion: 'system',

@@ -29,18 +29,35 @@ export {
   type WhisperCliOptions,
 } from './whisperAlign';
 export {
+  segmentViWithEnglish,
+  type SegmentViWithEnglishResult,
+  type SpokenSegment,
+} from './englishSegments';
+export {
   concatVoiceClips,
   measureLoudnessEbur128,
   mixAudioTracks,
   probeAudioDurationMs,
+  stitchVoiceSegmentsCrossfade,
   trimLeadingTrailingSilence,
   writeSilentWav,
   type LoudnessReport,
   type MixAudioOptions,
   type MixAudioResult,
   type SfxEventInput,
+  type StitchVoiceSegmentsResult,
   type VoiceClipInput,
+  type VoiceSegmentInput,
 } from './mix';
+export {
+  isMultilingualEdgeVoice,
+  remapTrimmedSegmentWords,
+  resolveMatchedEnglishVoice,
+  shouldSegmentCodeSwitch,
+  synthesizeCodeSwitchSegments,
+  type SynthesizeCodeSwitchParams,
+  type SynthesizeCodeSwitchResult,
+} from './tts/codeSwitch';
 export { edgeTtsProvider, parseEdgeWordBoundaryJson } from './tts/edge';
 export { aggregateCharactersToWords, createElevenLabsProvider, estimateElevenLabsCharacters } from './tts/elevenlabs';
 export { encodePcm16MonoWav, mockTtsProvider } from './tts/mock';

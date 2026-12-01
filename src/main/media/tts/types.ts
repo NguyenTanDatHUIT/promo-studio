@@ -1,5 +1,6 @@
 import type { Lang, SpeechTag } from '@shared/schemas';
 import type { WordTiming } from '../../render/RenderEngine';
+import type { SpokenSegment } from '../englishSegments';
 
 export type TtsProviderId = 'vieneu' | 'edge' | 'elevenlabs' | 'mock';
 
@@ -22,6 +23,7 @@ export interface TtsSynthesizeRequest {
   displayText: string;
   displayTokens?: string[];
   spokenWordCounts?: number[];
+  segments?: SpokenSegment[];
   tags: SpeechTag[];
   voice: string;
   lang: Lang;
@@ -32,6 +34,7 @@ export interface TtsSynthesizeRequest {
 export interface TtsSynthesizeResult {
   durationMs: number;
   words?: WordTiming[];
+  segments?: SpokenSegment[];
   audioPath: string;
   approx?: boolean;
   warnings?: string[];

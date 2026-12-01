@@ -46,6 +46,7 @@ export function buildNormalizeContext(
     projectOverrides: allOverrides
       .filter((e) => e.scope === 'project' && e.projectId === projectId)
       .map((e) => ({ term: e.term, spoken: e.spoken, caseSensitive: e.caseSensitive })),
+    englishMode: settings.voiceEnglishMode,
     numberStyle: {
       four: settings.voiceNumberStyle.four,
       zeroTen: settings.voiceNumberStyle.zero,
