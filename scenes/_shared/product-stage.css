@@ -1,0 +1,238 @@
+/* Shared product-stage presentation layer (hero | side | inset | backdrop) */
+
+.ps-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: opacity, transform;
+}
+
+.ps-halo {
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1 / 1;
+  max-width: 680px;
+  max-height: 680px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c-primary) 30%, transparent) 0%,
+    color-mix(in srgb, var(--c-secondary) 18%, transparent) 52%,
+    transparent 74%
+  );
+  z-index: 0;
+}
+
+.ps-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius, 28px);
+}
+
+/* Cutout / alpha PNG mode: open stage, soft glow + drop-shadow */
+.ps-slide.ps-is-cutout .ps-frame {
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.ps-slide.ps-is-cutout .ps-backdrop-img,
+.ps-slide.ps-is-cutout .ps-scrim {
+  display: none;
+}
+
+.ps-slide.ps-is-cutout .ps-fg-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-slide.ps-is-cutout .ps-fg-img {
+  max-width: min(88%, var(--ps-max-w, 100%));
+  max-height: min(94%, var(--ps-max-h, 100%));
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 26px 42px rgba(0, 0, 0, 0.30));
+  will-change: transform;
+}
+
+.ps-slide.ps-is-cutout.ps-is-small .ps-fg-img {
+  max-width: min(76%, var(--ps-max-w, 76%));
+  max-height: min(78%, var(--ps-max-h, 78%));
+}
+
+/* Photo with background mode: blurred enlarged cover backdrop + sharp contain foreground */
+.ps-slide.ps-is-photo .ps-halo {
+  display: none;
+}
+
+.ps-slide.ps-is-photo .ps-frame {
+  background: color-mix(in srgb, var(--c-surface) 88%, var(--c-bg));
+  border: 2px solid color-mix(in srgb, var(--c-primary) 24%, transparent);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.24);
+}
+
+.ps-slide.ps-is-photo .ps-backdrop-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.18);
+  filter: blur(22px) saturate(1.08);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ps-slide.ps-is-photo .ps-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--c-bg) 14%, transparent) 0%,
+    color-mix(in srgb, var(--c-bg) 42%, transparent) 100%
+  );
+}
+
+.ps-slide.ps-is-photo .ps-fg-wrap {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ps-slide.ps-is-photo .ps-fg-img {
+  max-width: min(100%, var(--ps-max-w, 100%));
+  max-height: min(100%, var(--ps-max-h, 100%));
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  will-change: transform;
+}
+
+/* Small (< 800px) photo safeguard: smaller soft-bordered inner frame over blurred backdrop */
+.ps-slide.ps-is-photo.ps-is-small .ps-fg-wrap {
+  width: auto;
+  height: auto;
+  max-width: min(86%, var(--ps-max-w, 86%));
+  max-height: min(86%, var(--ps-max-h, 86%));
+  border-radius: calc(var(--radius, 24px) * 0.85);
+  border: 2px solid color-mix(in srgb, #ffffff 42%, var(--c-primary) 26%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.30);
+  background: color-mix(in srgb, var(--c-surface) 72%, transparent);
+}
+
+.ps-slide.ps-is-photo.ps-is-small .ps-fg-img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: inherit;
+}
+
+/* Placement refinements */
+.ps-stage.ps-placement-inset .ps-halo {
+  width: 88%;
+  max-width: 360px;
+  max-height: 360px;
+}
+
+.ps-stage.ps-placement-inset .ps-slide.ps-is-photo .ps-frame {
+  border-radius: calc(var(--radius, 24px) * 0.9);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+}
+
+.ps-stage.ps-placement-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ps-stage.ps-placement-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: color-mix(in srgb, var(--c-bg) 82%, transparent);
+  pointer-events: none;
+}
+
+.ps-stage.ps-placement-backdrop .ps-frame {
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.ps-stage.ps-placement-backdrop .ps-slide.ps-is-photo .ps-fg-img,
+.ps-stage.ps-placement-backdrop .ps-slide.ps-is-cutout .ps-fg-img {
+  max-width: min(100%, var(--ps-max-w, 100%));
+  max-height: min(100%, var(--ps-max-h, 100%));
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+}
+
+.ps-stage.ps-placement-backdrop .ps-slide.ps-is-cutout .ps-fg-img {
+  object-fit: contain;
+  width: auto;
+  height: auto;
+  max-width: min(86%, var(--ps-max-w, 86%));
+  max-height: min(76%, var(--ps-max-h, 76%));
+  opacity: 0.28;
+}
+
+.ps-stage.ps-placement-backdrop .ps-slide.ps-is-photo .ps-fg-wrap {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}

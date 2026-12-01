@@ -17,7 +17,9 @@
         "detail": "Đổi mới lõi lọc tận nhà",
         "icon": "shield-check"
       }
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "en": {
     "title": "3 standout benefits",
@@ -37,7 +39,9 @@
         "detail": "At-home filter replacement service",
         "icon": "shield-check"
       }
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "stressVi": {
     "title": "Nguyễn Thị Thương ưu tiên",
@@ -57,6 +61,8 @@
         "detail": "Hỗ trợ kỹ thuật suốt bảy ngày",
         "icon": "check-circle"
       }
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "hero"
   }
 }

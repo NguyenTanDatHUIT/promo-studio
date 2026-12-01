@@ -6,3 +6,6 @@
   - `title`: ≤ 40 ký tự (grapheme).
   - `points`: 1–3 mục, mỗi mục ≤ 36 ký tự.
   - `icons` (tùy chọn): tên icon trong `_shared/icons.js`.
+  - `productAssetId` / `productAssetIds` (tùy chọn): ảnh sản phẩm hiển thị ở góc giải pháp (`inset`/`side`) hoặc nền mờ (`backdrop`).
+  - `productPlacement` (tùy chọn): `'inset' | 'side' | 'hero' | 'backdrop'` (mặc định `'inset'`).
+  - `productFit` (tùy chọn): `'auto' | 'cutout' | 'photo'`.

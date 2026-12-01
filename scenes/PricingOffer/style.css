@@ -7,7 +7,15 @@
   justify-content: center;
 }
 
+.scene-PricingOffer .pricing-product-stage {
+  position: relative;
+  z-index: 2;
+  display: none;
+}
+
 .scene-PricingOffer .pricing-wrap {
+  position: relative;
+  z-index: 2;
   width: 100%;
   margin-top: 48px;
 }
@@ -164,4 +172,102 @@
 
 .format-16x9 .scene-PricingOffer .pricing-note {
   font-size: 40px;
+}
+
+/* Product-stage layouts */
+.scene-PricingOffer.has-product:not(.product-placement-backdrop) {
+  gap: 20px;
+}
+
+.scene-PricingOffer.has-product:not(.product-placement-backdrop) .pricing-wrap {
+  margin-top: 0;
+}
+
+.scene-PricingOffer.has-product:not(.product-placement-backdrop) .pricing-card {
+  padding: 28px 34px;
+  gap: 16px;
+}
+
+.scene-PricingOffer.has-product:not(.product-placement-backdrop) .new-price {
+  font-size: 88px;
+}
+
+.scene-PricingOffer.has-product:not(.product-placement-backdrop) .includes-list {
+  gap: 10px;
+}
+
+.scene-PricingOffer.has-product.product-placement-side .pricing-product-stage {
+  display: flex;
+  width: 100%;
+  height: 360px;
+  flex-shrink: 0;
+}
+
+.scene-PricingOffer.has-product.product-placement-hero .pricing-product-stage {
+  display: flex;
+  width: 100%;
+  height: 440px;
+  flex-shrink: 0;
+}
+
+.scene-PricingOffer.has-product.product-placement-inset .pricing-product-stage {
+  display: flex;
+  width: 100%;
+  max-width: 600px;
+  height: 280px;
+  flex-shrink: 0;
+  order: 2;
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.format-16x9 .scene-PricingOffer.has-product.product-placement-hero {
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) .pricing-product-stage {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  max-width: none;
+  height: 640px;
+  order: 0;
+}
+
+.format-16x9 .scene-PricingOffer.has-product.product-placement-inset .pricing-product-stage {
+  max-width: 560px;
+  height: 520px;
+  justify-self: center;
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) .pricing-wrap {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) .pricing-card {
+  padding: 36px 44px;
+  gap: 18px;
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) .new-price {
+  font-size: 84px;
+}
+
+.format-16x9 .scene-PricingOffer.has-product:not(.product-placement-backdrop) .includes-list {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.scene-PricingOffer.has-product.product-placement-backdrop .pricing-product-stage {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }

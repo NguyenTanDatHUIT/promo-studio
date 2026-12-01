@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'StepsHowItWorks' as const;
 
@@ -22,6 +26,7 @@ export const StepItemSchema = z.object({
 export const PropsSchema = z.object({
   title: graphemeString(SLOT_LIMITS.title, 0).optional(),
   steps: z.array(StepItemSchema).min(2).max(4),
+  ...ProductStagePropsShape,
 });
 
 export type StepsHowItWorksProps = z.infer<typeof PropsSchema>;
@@ -35,4 +40,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: SLOT_LIMITS,
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit'],
+    placements: ['hero', 'side', 'inset', 'backdrop'],
+    defaultPlacement: 'side',
+    supportsMultiImage: true,
+    note: '9:16: ảnh sản phẩm ở nửa trên, các bước phía dưới; 16:9: ảnh bên trái, các bước bên phải.',
+  },
 };

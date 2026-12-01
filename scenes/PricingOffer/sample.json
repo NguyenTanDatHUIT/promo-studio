@@ -8,7 +8,9 @@
       "Miễn phí lắp đặt tận nhà",
       "Bảo hành chính hãng 24 tháng",
       "Tặng bộ lõi lọc thô"
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "en": {
     "price": "$159",
@@ -19,7 +21,9 @@
       "Free home installation",
       "24-month warranty included",
       "Bonus pre-filter cartridge"
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "side"
   },
   "stressVi": {
     "price": "3.990.000đ",
@@ -28,6 +32,8 @@
     "note": "Nguyễn Thị Thương, Phường Phước Hưng",
     "includes": [
       "Giao nhanh trong ngày"
-    ]
+    ],
+    "productAssetId": "product-bottle",
+    "productPlacement": "inset"
   }
 }

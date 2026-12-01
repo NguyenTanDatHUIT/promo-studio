@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'HookTitle' as const;
 
@@ -19,6 +23,7 @@ export const PropsSchema = z.object({
   kicker: graphemeString(SLOT_LIMITS.kicker).optional(),
   emphasisWords: z.array(z.string().max(24)).max(4).optional(),
   assetId: z.string().min(1).optional(),
+  ...ProductStagePropsShape,
 });
 
 export type HookTitleProps = z.infer<typeof PropsSchema>;
@@ -32,4 +37,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: { ...SLOT_LIMITS },
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit', 'assetId'],
+    placements: ['hero', 'side', 'inset', 'backdrop'],
+    defaultPlacement: 'hero',
+    supportsMultiImage: true,
+    note: 'Khi có ảnh sản phẩm: nửa trên (9:16) hoặc bên phải (16:9) hiển thị sản phẩm, tiêu đề gọn bên dưới/trái.',
+  },
 };

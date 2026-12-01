@@ -1,7 +1,8 @@
-import { attachSceneTransition, populateSceneSlots } from '../_shared/timeline.js';
+import { mountProductStage } from '../_shared/product-stage.js';
+import { attachSceneTransition, populateSceneSlots, resolveSceneRoot } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const sectionEl = ctx.rootEl || document.querySelector('[data-scene="ProductHero"]');
+  const sectionEl = resolveSceneRoot(ctx, 'ProductHero');
   if (!sectionEl) return;
 
   const props = ctx.props || {};
@@ -45,30 +46,10 @@ export function build(tl, ctx) {
     );
   }
 
-  const imgEl = sectionEl.querySelector('.hero-product-img');
-  const haloEl = sectionEl.querySelector('.hero-halo');
-  const durMs = Math.max(1000, (tl.duration - 0.2) * 1000);
-
-  if (imgEl) {
-    tl.animate(
-      imgEl,
-      [
-        { opacity: 0, transform: 'translate3d(0, 32px, 0) scale(0.92)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', offset: 0.2 },
-        { opacity: 1, transform: 'translate3d(0, -10px, 0) scale(1.04)' },
-      ],
-      { duration: durMs, delay: 100, easing: 'ease-out' },
-    );
-  }
-  if (haloEl) {
-    tl.animate(
-      haloEl,
-      [
-        { opacity: 0.4, transform: 'scale(0.86)' },
-        { opacity: 1, transform: 'scale(1.06)', offset: 0.5 },
-        { opacity: 0.9, transform: 'scale(1)' },
-      ],
-      { duration: durMs, delay: 80, easing: 'ease-out' },
-    );
-  }
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'hero',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    fallbackAssetId: props.assetId ?? null,
+    activeClassTarget: sectionEl,
+  });
 }

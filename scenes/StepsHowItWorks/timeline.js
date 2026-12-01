@@ -1,17 +1,24 @@
+import { mountProductStage } from '../_shared/product-stage.js';
 import {
   attachSceneTransition,
   clamp01,
   easeOutCubic,
   populateSceneSlots,
+  resolveSceneRoot,
 } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const root = ctx.rootEl || document;
-  const section = root.querySelector('[data-scene="StepsHowItWorks"]');
+  const section = resolveSceneRoot(ctx, 'StepsHowItWorks');
   if (!section) return;
 
   populateSceneSlots(section, ctx.props, ctx.assets);
   attachSceneTransition(tl, section, ctx.transitionIn);
+
+  const stageResult = mountProductStage(tl, ctx, {
+    defaultPlacement: 'side',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: section,
+  });
 
   const titleEl = section.querySelector('.steps-title');
   const connector = section.querySelector('.steps-connector');
@@ -82,7 +89,8 @@ export function build(tl, ctx) {
     });
   }
 
-  const isHorizontal = ctx.format === '16:9';
+  const isHorizontal =
+    ctx.format === '16:9' && (!stageResult.active || stageResult.placement === 'backdrop');
   const lineStart = 0.2;
   const lineEnd = Math.max(lineStart + 0.6, Math.min(tl.duration - 0.5, 0.2 + steps.length * 0.35));
 

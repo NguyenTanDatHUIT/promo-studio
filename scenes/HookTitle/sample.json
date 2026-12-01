@@ -3,18 +3,24 @@
     "kicker": "Giải pháp mới 2026",
     "headline": "Nước sạch chuẩn tinh khiết cho cả nhà",
     "emphasisWords": ["sạch", "tinh", "khiết"],
-    "assetId": "hero-bg"
+    "assetId": "hero-bg",
+    "productAssetId": "product-bottle",
+    "productPlacement": "hero"
   },
   "en": {
     "kicker": "New 2026 Release",
     "headline": "Pure clean water for every family",
     "emphasisWords": ["Pure", "clean"],
-    "assetId": "hero-bg"
+    "assetId": "hero-bg",
+    "productAssetId": "product-bottle",
+    "productPlacement": "hero"
   },
   "stressVi": {
     "kicker": "Phường Phước Hưng",
     "headline": "Nguyễn Thị Thương chọn lọc sạch mỗi ngày",
     "emphasisWords": ["Thương", "sạch"],
-    "assetId": "hero-bg"
+    "assetId": "hero-bg",
+    "productAssetIds": ["product-bottle", "hero-bg"],
+    "productPlacement": "hero"
   }
 }

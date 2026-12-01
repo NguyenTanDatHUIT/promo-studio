@@ -9,6 +9,8 @@
 }
 
 .triplet-title {
+  position: relative;
+  z-index: 2;
   font-family: var(--f-heading);
   font-size: 64px;
   font-weight: var(--fw-heading, 800);
@@ -22,7 +24,15 @@
   text-align: left;
 }
 
+.triplet-product-stage {
+  position: relative;
+  z-index: 2;
+  display: none;
+}
+
 .triplet-grid {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -98,4 +108,106 @@
 
 .format-16x9 .triplet-detail {
   font-size: 40px;
+}
+
+/* Product-stage layouts */
+.scene-FeatureTriplet.has-product {
+  gap: 16px;
+}
+
+.scene-FeatureTriplet.has-product .triplet-title {
+  font-size: 60px;
+}
+
+.scene-FeatureTriplet.has-product .triplet-grid {
+  gap: 12px;
+}
+
+.scene-FeatureTriplet.has-product .triplet-card {
+  padding: 12px 22px;
+  gap: 16px;
+}
+
+.scene-FeatureTriplet.has-product.product-placement-side .triplet-product-stage {
+  display: flex;
+  width: 100%;
+  height: 300px;
+  flex-shrink: 0;
+}
+
+.scene-FeatureTriplet.has-product.product-placement-hero .triplet-product-stage {
+  display: flex;
+  width: 100%;
+  height: 380px;
+  flex-shrink: 0;
+}
+
+.scene-FeatureTriplet.has-product.product-placement-inset .triplet-product-stage {
+  display: flex;
+  align-self: center;
+  width: 100%;
+  max-width: 640px;
+  height: 300px;
+  flex-shrink: 0;
+  order: 3;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product:not(.product-placement-backdrop) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: 24px 48px;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product.product-placement-hero {
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product:not(.product-placement-backdrop) .triplet-title {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product:not(.product-placement-backdrop) .triplet-product-stage {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  max-width: none;
+  height: 620px;
+  order: 0;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product.product-placement-inset .triplet-product-stage {
+  max-width: 560px;
+  height: 500px;
+  justify-self: center;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product:not(.product-placement-backdrop) .triplet-grid {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.format-16x9 .scene-FeatureTriplet.has-product:not(.product-placement-backdrop) .triplet-card {
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 20px 26px;
+  gap: 20px;
+}
+
+.scene-FeatureTriplet.has-product.product-placement-backdrop .triplet-product-stage {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.scene-FeatureTriplet.has-product.product-placement-backdrop .triplet-title {
+  padding: 14px 28px;
+  border-radius: var(--radius, 24px);
+  background: color-mix(in srgb, var(--c-bg) 82%, transparent);
 }

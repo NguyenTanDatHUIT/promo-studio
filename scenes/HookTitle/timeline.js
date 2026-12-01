@@ -1,12 +1,18 @@
-import { attachSceneTransition, populateSceneSlots } from '../_shared/timeline.js';
+import { mountProductStage } from '../_shared/product-stage.js';
+import { attachSceneTransition, populateSceneSlots, resolveSceneRoot } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const sectionEl = ctx.rootEl || document.querySelector('[data-scene="HookTitle"]');
+  const sectionEl = resolveSceneRoot(ctx, 'HookTitle');
   if (!sectionEl) return;
 
   const props = ctx.props || {};
   populateSceneSlots(sectionEl, props, ctx.assets);
   attachSceneTransition(tl, sectionEl, ctx.transitionIn || 'fade');
+
+  const bgImg = sectionEl.querySelector('.hook-bg-img');
+  if (bgImg && !props.assetId && typeof bgImg.remove === 'function') {
+    bgImg.remove();
+  }
 
   const kickerWrap = sectionEl.querySelector('.hook-kicker-wrap');
   if (kickerWrap && !props.kicker) {
@@ -57,7 +63,6 @@ export function build(tl, ctx) {
     });
   }
 
-  const bgImg = sectionEl.querySelector('.hook-bg-img');
   if (bgImg && props.assetId) {
     tl.animate(
       bgImg,
@@ -68,4 +73,10 @@ export function build(tl, ctx) {
       { duration: Math.max(800, tl.duration * 1000), delay: 0, easing: 'ease-out' },
     );
   }
+
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'hero',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: sectionEl,
+  });
 }

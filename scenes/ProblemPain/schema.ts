@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { graphemeString, type SceneMeta } from '../_shared/schemaHelpers';
+import {
+  graphemeString,
+  ProductStagePropsShape,
+  type SceneMeta,
+} from '../_shared/schemaHelpers';
 
 export const SCENE_ID = 'ProblemPain' as const;
 
@@ -15,6 +19,7 @@ export const PropsSchema = z.object({
   title: graphemeString(SLOT_LIMITS.title),
   points: z.array(graphemeString(SLOT_LIMITS.point)).min(1).max(SLOT_LIMITS.maxPoints),
   icons: z.array(z.string().min(1).max(32)).max(SLOT_LIMITS.maxPoints).optional(),
+  ...ProductStagePropsShape,
 });
 
 export type ProblemPainProps = z.infer<typeof PropsSchema>;
@@ -28,4 +33,12 @@ export const SCENE_META: SceneMeta = {
   minSec: DURATION_BOUNDS.minSec,
   maxSec: DURATION_BOUNDS.maxSec,
   slotLimits: { ...SLOT_LIMITS },
+  productSupport: {
+    supportsProductImage: true,
+    props: ['productAssetId', 'productAssetIds', 'productPlacement', 'productFit'],
+    placements: ['inset', 'side', 'hero', 'backdrop'],
+    defaultPlacement: 'inset',
+    supportsMultiImage: true,
+    note: 'Có thể đặt ảnh sản phẩm làm nền mờ (backdrop) hoặc góc giải pháp (inset/side) cuối cảnh.',
+  },
 };

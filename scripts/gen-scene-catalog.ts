@@ -26,6 +26,29 @@ function formatSlotLimits(limits: Record<string, number>): string {
   return entries.map(([k, v]) => `\`${k}\`: ${v}`).join(', ');
 }
 
+function formatProductSupportCell(meta: SceneMeta): string {
+  const ps = meta.productSupport;
+  if (!ps?.supportsProductImage) {
+    return 'Không (asset riêng)';
+  }
+  const placements = ps.placements.map((p) => `\`${p}\``).join(', ');
+  const def = ps.defaultPlacement ? ` (mặc định \`${ps.defaultPlacement}\`)` : '';
+  return `Có: ${placements}${def}`;
+}
+
+function formatProductSupportDetail(meta: SceneMeta): string {
+  const ps = meta.productSupport;
+  if (!ps?.supportsProductImage) {
+    return 'Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).';
+  }
+  const propsStr = ps.props.map((p) => `\`${p}\``).join(', ');
+  const placementsStr = ps.placements.map((p) => `\`${p}\``).join(', ');
+  const defStr = ps.defaultPlacement ? `, mặc định \`${ps.defaultPlacement}\`` : '';
+  const multiStr = ps.supportsMultiImage ? '; hỗ trợ nhiều ảnh chuyển mờ chéo (`productAssetIds`)' : '';
+  const noteStr = ps.note ? ` — ${ps.note}` : '';
+  return `Props: ${propsStr} | Placement: ${placementsStr}${defStr}${multiStr}${noteStr}`;
+}
+
 export async function generateSceneCatalogMarkdown(): Promise<string> {
   const entries: LoadedSceneEntry[] = [];
 
@@ -56,14 +79,20 @@ export async function generateSceneCatalogMarkdown(): Promise<string> {
     '',
     `Total scenes: **${entries.length}**`,
     '',
-    '| ID | Tên | Khi nào dùng | Thời lượng (s) | Điều kiện dữ kiện | Giới hạn slot (graphemes) |',
-    '|---|---|---|---:|---|---|',
+    '## Shared Product Stage Props (`scenes/_shared/product-stage`)',
+    '- `productAssetId`: ID ảnh sản phẩm chính (chuỗi).',
+    '- `productAssetIds`: mảng 1–6 ID ảnh sản phẩm (tự chuyển mờ chéo theo thời lượng cảnh).',
+    '- `productPlacement`: `\'hero\' | \'side\' | \'inset\' | \'backdrop\'` (vị trí và tỷ lệ khung ảnh sản phẩm).',
+    '- `productFit`: `\'auto\' | \'cutout\' | \'photo\'` (`auto` tự nhận diện PNG nền trong suốt vs ảnh chụp có nền; ảnh `< 800px` dùng khung viền mềm và giới hạn phóng `<= 1.6x`).',
+    '',
+    '| ID | Tên | Khi nào dùng | Thời lượng (s) | Điều kiện dữ kiện | Ảnh sản phẩm | Giới hạn slot (graphemes) |',
+    '|---|---|---|---:|---|---|---|',
   ];
 
   for (const { meta } of entries) {
     const required = meta.requiredFacts.length > 0 ? meta.requiredFacts.join(', ') : 'Không bắt buộc';
     lines.push(
-      `| \`${meta.id}\` | ${meta.name} | ${meta.whenToUse} | ${meta.minSec}–${meta.maxSec}s | ${required} | ${formatSlotLimits(meta.slotLimits)} |`,
+      `| \`${meta.id}\` | ${meta.name} | ${meta.whenToUse} | ${meta.minSec}–${meta.maxSec}s | ${required} | ${formatProductSupportCell(meta)} | ${formatSlotLimits(meta.slotLimits)} |`,
     );
   }
 
@@ -76,6 +105,7 @@ export async function generateSceneCatalogMarkdown(): Promise<string> {
     lines.push(
       `- **Điều kiện dữ kiện:** ${meta.requiredFacts.length > 0 ? meta.requiredFacts.join(', ') : 'Không bắt buộc'}`,
     );
+    lines.push(`- **Ảnh sản phẩm:** ${formatProductSupportDetail(meta)}`);
     lines.push(`- **Slots:** ${formatSlotLimits(meta.slotLimits)}`);
     if (readmeSummary) {
       lines.push(`- **Ghi chú:** ${readmeSummary}`);

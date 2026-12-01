@@ -1,18 +1,25 @@
+import { mountProductStage } from '../_shared/product-stage.js';
 import {
   attachSceneTransition,
   clamp01,
   easeOutCubic,
   formatLocaleNumber,
   populateSceneSlots,
+  resolveSceneRoot,
 } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const root = ctx.rootEl || document;
-  const section = root.querySelector('[data-scene="StatCounter"]');
+  const section = resolveSceneRoot(ctx, 'StatCounter');
   if (!section) return;
 
   populateSceneSlots(section, ctx.props, ctx.assets);
   attachSceneTransition(tl, section, ctx.transitionIn);
+
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'side',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: section,
+  });
 
   const card = section.querySelector('.stat-card');
   const numEl = section.querySelector('[data-stat-number]');

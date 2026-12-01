@@ -1,13 +1,19 @@
 import { renderIconSvg } from '../_shared/icons.js';
-import { attachSceneTransition, populateSceneSlots } from '../_shared/timeline.js';
+import { mountProductStage } from '../_shared/product-stage.js';
+import { attachSceneTransition, populateSceneSlots, resolveSceneRoot } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const root = ctx.rootEl || document;
-  const section = root.querySelector('[data-scene="PricingOffer"]');
+  const section = resolveSceneRoot(ctx, 'PricingOffer');
   if (!section) return;
 
   populateSceneSlots(section, ctx.props, ctx.assets);
   attachSceneTransition(tl, section, ctx.transitionIn);
+
+  mountProductStage(tl, ctx, {
+    defaultPlacement: 'side',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: section,
+  });
 
   const card = section.querySelector('.pricing-card');
   const badge = section.querySelector('.discount-badge');

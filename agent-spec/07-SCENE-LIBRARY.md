@@ -12,15 +12,29 @@ scenes/<SceneName>/
   sample.json       # props mẫu (vi + en) để chạy gallery
   README.md         # mục đích, khi nào dùng, ảnh minh họa
 ```
+- Thành phần dùng chung `scenes/_shared/product-stage` (`product-stage.css`, `product-stage.js`, import qua `base.css`) cung cấp sân khấu hiển thị ảnh sản phẩm nhất quán giữa các cảnh.
 - `ctx = { duration, format:'9:16'|'16:9', theme, lang, assets, audio?:{lines:[{start,end,words}]} }`.
 - Animation phải **xác định theo thời gian** (seek được theo mốc t): không dùng `setTimeout`, `Math.random` không hạt giống, hay phụ thuộc đồng hồ thật. Engine seek timeline đến từng khung (xem `16-RENDER-ENGINE.md`).
 - Chèn chữ bằng `textContent`. Ảnh qua `<img src>` đường dẫn cục bộ đã chuẩn hóa.
 
-## 2. Quy ước chung cho mọi cảnh
+## 2. Quy ước chung cho mọi cảnh & Thiết kế "Product-First"
 - **Khung:** 9:16 = 1080×1920; 16:9 = 1920×1080. Lề an toàn: 9:16 → trên 160px, dưới **380px** (vùng nút mạng xã hội), trái/phải 72px; 16:9 → mọi phía 96px.
 - **Vùng phụ đề:** 9:16 → y từ 62% đến 80% chiều cao; 16:9 → đáy 12%. Nội dung chính **không** chiếm vùng này khi bật phụ đề (xem từng cảnh).
+- **Quy tắc Product-First (`scenes/_shared/product-stage`):**
+  - Props dùng chung tùy chọn trên các cảnh hỗ trợ sản phẩm:
+    - `productAssetId?`: ID một ảnh sản phẩm chính.
+    - `productAssetIds?`: mảng 1–6 ID ảnh sản phẩm (chuyển mờ chéo xác định theo thời gian giữa các ảnh trong cùng một cảnh).
+    - `productPlacement?`: `'hero' | 'side' | 'inset' | 'backdrop'` (vị trí đặt ảnh theo từng cảnh).
+    - `productFit?`: `'auto' | 'cutout' | 'photo'` (mặc định `'auto'`).
+  - Xử lý theo loại ảnh:
+    - **Ảnh tách nền / PNG có alpha (`cutout`):** hiển thị mở với bóng đổ (`drop-shadow`) và vầng sáng mềm co giãn theo theme.
+    - **Ảnh chụp có nền (`photo`):** khung bo góc có lớp nền là chính ảnh đó phóng to và làm mờ (`cover`, không tạo dải trống) + ảnh nét ở trên (`contain`); giới hạn phóng đại **≤ 1,6×** kích thước gốc; ảnh có cạnh lớn **< 800px** dùng khung nhỏ hơn có viền mềm để tránh vỡ hạt.
+  - **Chuyển động xác định:** Ken Burns `1.00 → 1.08` + trôi nhẹ qua WAAPI (`tl.animate`) và `tl.onSeek` / `window.__seek(tSec)`.
+  - **Gắn thẻ kiểm tra DOM:** mọi `<img>` sản phẩm chính phải gắn `data-product-img="true"` và `data-asset="<id>"` để Visual QA đo diện tích DOM và kiểm tra nạp ảnh sau dựng.
+  - **Bố cục vùng ảnh chính (`hero`):** 9:16 chiếm **≥ 45%** chiều cao khung (trong dải ~8–60%, tránh vùng phụ đề 62–80% và đáy 380px); 16:9 chiếm **≥ 50%** chiều rộng khung.
+  - **Nhiều ảnh sản phẩm:** luân phiên qua các cảnh để mỗi ảnh xuất hiện ít nhất 1 lần; cảnh có nhiều ảnh dùng `productAssetIds` để chuyển mờ chéo.
 - **Chữ:** cỡ tối thiểu 9:16 = 56px, 16:9 = 40px (sau khi thu theo ô, không nhỏ hơn). `line-height` tối thiểu **1.25** cho chữ có dấu tiếng Việt (dấu thanh trên chữ in hoa cần chỗ). Không `overflow:hidden` che dấu.
-- **Tương phản:** chữ/nền ≥ 4.5:1 (≥ 3:1 cho chữ ≥ 48px đậm). Nếu ảnh nền gây kém tương phản → tự thêm lớp phủ gradient của theme.
+- **Tương phản:** chữ/nền ≥ 4.5:1 (≥ 3:1 cho chữ ≥ 48px đậm). Nếu ảnh nền gây kém tương phản → tự thêm lớp phủ gradient/scrim của theme.
 - **Hoạt họa vào/ra:** vào 0,35–0,6s; ra 0,25–0,4s; easing theo theme. Cuối cảnh để 0,2s tĩnh trước chuyển cảnh.
 - **Ngôn ngữ:** mọi ô nhận chuỗi đã dịch; không hard-code chữ trong template.
 - **Giới hạn ký tự** tính theo ký tự Unicode (grapheme), áp dụng cho cả vi/en.
@@ -29,20 +43,20 @@ scenes/<SceneName>/
 
 ### 3.1 HookTitle — mở đầu gây chú ý
 Mục đích: 2–4 giây đầu. Dùng: luôn là cảnh đầu.
-Props: `headline` (≤ 48 ký tự, ≤ 8 từ), `kicker?` (≤ 28), `assetId?` (ảnh nền tuỳ chọn).
-Bố cục 9:16: headline cỡ lớn giữa màn hình (3 dòng tối đa); 16:9: căn trái 2 dòng. Hoạt họa: từng từ trượt lên + làm sáng nhấn mạnh từ khóa (từ có `emphasis`). Thời lượng 2–4s.
+Props: `headline` (≤ 48 ký tự, ≤ 8 từ), `kicker?` (≤ 28), `emphasisWords?`, `assetId?` (ảnh nền tùy chọn), `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'hero'`), `productFit?`.
+Bố cục: khi có ảnh sản phẩm → 9:16 đặt sản phẩm ở nửa trên, headline gọn bên dưới (tránh vùng phụ đề); 16:9 chia 2 cột chữ trái + sản phẩm lớn phải. Không có ảnh sản phẩm → headline cỡ lớn giữa/trái màn hình. Hoạt họa: từng từ trượt lên + làm sáng từ khóa + chuyển động sản phẩm nhẹ. Thời lượng 2–4s.
 
 ### 3.2 ProblemPain — nỗi đau
-Mục đích: gợi đồng cảm. Props: `title` (≤ 40), `points` (1–3 mục, mỗi mục ≤ 36 ký tự), `icons?` (tên biểu tượng trong bộ icon có sẵn).
-Hoạt họa: từng mục hiện lần lượt kèm biểu tượng "x"/cảnh báo nhẹ. Tránh hình ảnh dọa nạt. 3–6s.
+Mục đích: gợi đồng cảm. Props: `title` (≤ 40), `points` (1–3 mục, mỗi mục ≤ 36 ký tự), `icons?`, `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'inset'|'side'|'hero'|'backdrop'`, mặc định `'inset'`), `productFit?`.
+Bố cục: 1–3 thẻ nỗi đau kèm ảnh sản phẩm ở góc "giải pháp" (`inset`/`side`) cuối cảnh (9:16) hoặc cột phải (16:9), hoặc làm nền mờ (`backdrop`). Hoạt họa: từng mục hiện lần lượt kèm biểu tượng cảnh báo nhẹ. Tránh hình ảnh dọa nạt. 3–6s.
 
 ### 3.3 ProductHero — sản phẩm nổi bật
-Mục đích: giới thiệu sản phẩm. Props: `productName` (≤ 28), `tagline?` (≤ 44), `assetId` (ảnh sản phẩm; nên có nền trong suốt), `badge?` (≤ 16, ví dụ "Mới").
-Bố cục: ảnh lớn giữa, nền gradient theme, bóng đổ mềm; tên + tagline phía trên (9:16) hoặc bên trái (16:9). Hoạt họa: ảnh zoom nhẹ + nổi (parallax), vòng sáng. 3–6s.
+Mục đích: giới thiệu sản phẩm. Props: `productName` (≤ 28), `tagline?` (≤ 44), `badge?` (≤ 16, ví dụ "Mới"), `productAssetId?` / `productAssetIds?` / `assetId?` (bắt buộc ít nhất 1), `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'hero'`), `productFit?`.
+Bố cục co giãn (không chiều cao cứng): 9:16 chữ gọn phía trên + vùng ảnh `1fr` (`≥ 45%` chiều cao khung, tránh đáy 380px); 16:9 chữ gọn bên trái + vùng ảnh bên phải (`≥ 50%` chiều rộng khung). Hoạt họa: Ken Burns `1.00 → 1.08` + trôi nhẹ, vòng sáng (cutout) hoặc khung nền mờ (photo). 3–6s.
 
 ### 3.4 FeatureTriplet — ba điểm nổi bật
-Props: `title?` (≤ 32), `items` (2–3 mục: `label` ≤ 24, `detail?` ≤ 40, `icon`). 
-Bố cục: 9:16 xếp dọc, 16:9 xếp ngang 3 cột. Hoạt họa: lần lượt từng thẻ trượt vào, giữ lệch 0,25s. 4–7s.
+Props: `title?` (≤ 32), `items` (2–3 mục: `label` ≤ 24, `detail?` ≤ 40, `icon`), `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'side'`), `productFit?`.
+Bố cục: khi có ảnh sản phẩm → 9:16 ảnh ở trên, 2–3 thẻ tính năng xếp dưới; 16:9 ảnh cột trái, 3 thẻ cột phải. Khi không có ảnh → 9:16 xếp dọc, 16:9 xếp ngang 3 cột. Hoạt họa: lần lượt từng thẻ trượt vào, giữ lệch 0,25s. 4–7s.
 
 ### 3.5 BeforeAfter — trước/sau
 Chỉ dùng khi có hai ảnh thật hoặc hai trạng thái thật. Props: `beforeLabel`/`afterLabel` (≤ 16), `beforeAssetId`, `afterAssetId`, `caption?` (≤ 40).
@@ -53,34 +67,34 @@ Props: `assetId` (ảnh chụp), `caption?` (≤ 44), `device` (`browser|phone|n
 Hoạt họa: khung thiết bị trượt vào, ảnh cuộn nhẹ từ trên xuống, highlight nhấp nháy 1 lần. 4–7s.
 
 ### 3.7 StatCounter — con số
-Chỉ khi số có trong `facts`. Props: `value` (số hoặc chuỗi, ≤ 10 ký tự), `suffix?` (≤ 8, ví dụ "%", "+"), `label` (≤ 40), `from?` (số bắt đầu đếm).
-Hoạt họa: đếm lên tới giá trị, easing ra. Định dạng số theo ngôn ngữ (vi: `1.000`, en: `1,000`). 3–5s.
+Chỉ khi số có trong `facts`. Props: `value` (số hoặc chuỗi, ≤ 10 ký tự), `suffix?` (≤ 8, ví dụ "%", "+"), `label` (≤ 40), `from?`, `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'side'`), `productFit?`.
+Bố cục: có thể đặt ảnh sản phẩm phía trên (9:16) hoặc cột cạnh thẻ số liệu (16:9). Hoạt họa: đếm lên tới giá trị, easing ra. Định dạng số theo ngôn ngữ (vi: `1.000`, en: `1,000`). 3–5s.
 
 ### 3.8 Testimonial — lời chứng thực
 Chỉ khi người dùng cung cấp lời trích thật và cho phép dùng. Props: `quote` (≤ 120), `author` (≤ 32), `role?` (≤ 32), `avatarAssetId?`.
 Hoạt họa: dấu ngoặc kép lớn mờ, chữ hiện theo cụm. 4–7s.
 
 ### 3.9 PricingOffer — giá và ưu đãi
-Chỉ khi có `offer.price`/`discount` thật. Props: `price` (≤ 16), `oldPrice?` (≤ 16), `discountBadge?` (≤ 12), `note?` (≤ 40, ví dụ "Đến hết 30/12"), `includes?` (≤ 3 mục, mỗi ≤ 28).
-Hoạt họa: giá cũ gạch ngang, giá mới phóng lên, huy hiệu quay nhẹ. Không dùng đếm ngược giả. 3–6s.
+Chỉ khi có `offer.price`/`discount` thật. Props: `price` (≤ 16), `oldPrice?` (≤ 16), `discountBadge?` (≤ 12), `note?` (≤ 40, ví dụ "Đến hết 30/12"), `includes?` (≤ 3 mục, mỗi ≤ 28), `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'side'`), `productFit?`.
+Bố cục: khi có ảnh sản phẩm → đặt ảnh cạnh bảng giá (16:9) hoặc phía trên bảng giá (9:16). Hoạt họa: giá cũ gạch ngang, giá mới phóng lên, huy hiệu quay nhẹ. Không dùng đếm ngược giả. 3–6s.
 
 ### 3.10 StepsHowItWorks — các bước
-Props: `title?` (≤ 32), `steps` (2–4 mục: `label` ≤ 28, `detail?` ≤ 40).
-Hoạt họa: đường nối vẽ dần, số bước nảy lên. 4–8s.
+Props: `title?` (≤ 32), `steps` (2–4 mục: `label` ≤ 28, `detail?` ≤ 40), `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'side'`), `productFit?`.
+Bố cục: khi có ảnh sản phẩm → 9:16 ảnh ở nửa trên, các bước phía dưới; 16:9 ảnh cột trái, các bước xếp dọc kèm đường nối bên phải. Hoạt họa: đường nối vẽ dần, số bước nảy lên. 4–8s.
 
 ### 3.11 LogoReveal — logo
 Props: `logoAssetId`, `tagline?` (≤ 44).
 Hoạt họa: logo hiện bằng mask/zoom, vòng sáng quét. 2–4s. Dùng đầu hoặc cuối.
 
 ### 3.12 CtaEndcard — kêu gọi hành động
-Luôn là cảnh cuối. Props: `cta` (≤ 32), `contact?` (≤ 40: web/sđt/email), `logoAssetId?`, `qrAssetId?`, `badge?`.
-Hoạt họa: nút/nhãn nhấp nhẹ, thông tin liên hệ hiện chậm. Nhạc nhỏ dần. ≥ 3s, thường 3–5s.
+Luôn là cảnh cuối. Props: `cta` (≤ 32), `contact?` (≤ 40: web/sđt/email), `logoAssetId?`, `qrAssetId?`, `badge?`, `productAssetId?`, `productAssetIds?`, `productPlacement?` (`'hero'|'side'|'inset'|'backdrop'`, mặc định `'side'`), `productFit?`.
+Bố cục: khi có ảnh sản phẩm → hiển thị ảnh sản phẩm cùng thẻ CTA + nút CTA + logo + thông tin liên hệ. Hoạt họa: nút/nhãn nhấp nhẹ, thông tin liên hệ hiện chậm. Nhạc nhỏ dần. ≥ 3s, thường 3–5s.
 
 ## 4. Giới hạn ký tự (`SLOT_LIMITS`)
 Nguồn sự thật nằm ở `schema.ts` từng cảnh. Quy tắc chung nếu agent cần ước lượng: tiêu đề ≤ 48, nhãn ≤ 24–28, chú thích ≤ 44, mô tả ≤ 40. Ô vượt giới hạn → `storyboard_review` báo `SLOT_OVERFLOW` (major). Không bao giờ tự cắt cụt trong render.
 
 ## 5. Khung hình giữa và gallery
-- Mỗi cảnh có `sample.json` cho 2 ngôn ngữ; `scripts/gen-scene-catalog.ts` đọc `schema.ts` + `README.md` sinh `knowledge/scene-catalog.md` (bảng: tên, khi dùng, props + giới hạn, thời lượng, điều kiện dữ kiện).
+- Mỗi cảnh có `sample.json` cho 2 ngôn ngữ + `stressVi`; `scripts/gen-scene-catalog.ts` đọc `schema.ts` + `README.md` sinh `knowledge/scene-catalog.md` (bảng: tên, khi dùng, props + giới hạn, hỗ trợ ảnh sản phẩm & placement, thời lượng, điều kiện dữ kiện).
 - Trang gallery render mọi cảnh × 2 khổ × mọi theme thành ảnh (khung giữa) vào `tests/gallery/`. Test đo hộp chữ: không ô nào tràn, không chữ nào dưới cỡ tối thiểu.
 
 ## 6. Thêm cảnh mới

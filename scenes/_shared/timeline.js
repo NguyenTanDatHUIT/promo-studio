@@ -1,5 +1,16 @@
 import { renderIconSvg } from './icons.js';
 
+export function resolveSceneRoot(ctx, sceneId) {
+  const root = ctx?.rootEl || (typeof document !== 'undefined' ? document : null);
+  if (!root) return null;
+  if (typeof root.getAttribute === 'function' && root.getAttribute('data-scene') === sceneId) {
+    return root;
+  }
+  return typeof root.querySelector === 'function'
+    ? root.querySelector(`[data-scene="${sceneId}"]`)
+    : null;
+}
+
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }

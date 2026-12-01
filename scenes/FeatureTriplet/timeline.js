@@ -1,13 +1,20 @@
 import { renderIconSvg } from '../_shared/icons.js';
-import { attachSceneTransition, populateSceneSlots } from '../_shared/timeline.js';
+import { mountProductStage } from '../_shared/product-stage.js';
+import { attachSceneTransition, populateSceneSlots, resolveSceneRoot } from '../_shared/timeline.js';
 
 export function build(tl, ctx) {
-  const sectionEl = ctx.rootEl || document.querySelector('[data-scene="FeatureTriplet"]');
+  const sectionEl = resolveSceneRoot(ctx, 'FeatureTriplet');
   if (!sectionEl) return;
 
   const props = ctx.props || {};
   populateSceneSlots(sectionEl, props, ctx.assets);
   attachSceneTransition(tl, sectionEl, ctx.transitionIn || 'slide');
+
+  const stageRes = mountProductStage(tl, ctx, {
+    defaultPlacement: 'side',
+    allowedPlacements: ['hero', 'side', 'inset', 'backdrop'],
+    activeClassTarget: sectionEl,
+  });
 
   const titleEl = sectionEl.querySelector('.triplet-title');
   if (titleEl && props.title) {
@@ -23,9 +30,10 @@ export function build(tl, ctx) {
 
   const items = Array.isArray(props.items) ? props.items : [];
   const cards = sectionEl.querySelectorAll('.triplet-card');
-  const isWide = ctx.format === '16:9';
+  const isWideDefaultGrid =
+    ctx.format === '16:9' && (!stageRes.active || stageRes.placement === 'backdrop');
   const gridEl = sectionEl.querySelector('.triplet-grid');
-  if (isWide && gridEl && items.length === 2) {
+  if (isWideDefaultGrid && gridEl && items.length === 2) {
     gridEl.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
   }
 

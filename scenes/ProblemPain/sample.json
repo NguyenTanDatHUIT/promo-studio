@@ -6,7 +6,9 @@
       "Tốn tiền mua nước đóng chai",
       "Đun sôi mất thời gian mỗi ngày"
     ],
-    "icons": ["alert-circle", "x-circle", "clock"]
+    "icons": ["alert-circle", "x-circle", "clock"],
+    "productAssetId": "product-bottle",
+    "productPlacement": "inset"
   },
   "en": {
     "title": "Common daily tap water hassles",
@@ -15,7 +17,9 @@
       "High monthly bottled water costs",
       "Boiling water takes time daily"
     ],
-    "icons": ["alert-circle", "x-circle", "clock"]
+    "icons": ["alert-circle", "x-circle", "clock"],
+    "productAssetId": "product-bottle",
+    "productPlacement": "inset"
   },
   "stressVi": {
     "title": "Nguyễn Thị Thương ở Phường Phước Hưng",
@@ -24,6 +28,8 @@
       "Nước đục sau mỗi cơn mưa lớn",
       "Lo ngại an toàn cho trẻ nhỏ"
     ],
-    "icons": ["alert-triangle", "x-circle", "alert-circle"]
+    "icons": ["alert-triangle", "x-circle", "alert-circle"],
+    "productAssetId": "product-bottle",
+    "productPlacement": "inset"
   }
 }

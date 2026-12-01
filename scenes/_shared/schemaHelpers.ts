@@ -26,6 +26,28 @@ export function graphemeString(maxGraphemes: number, minGraphemes = 1) {
     });
 }
 
+export const ProductPlacementSchema = z.enum(['hero', 'side', 'inset', 'backdrop']);
+export type ProductPlacement = z.infer<typeof ProductPlacementSchema>;
+
+export const ProductFitSchema = z.enum(['auto', 'cutout', 'photo']);
+export type ProductFit = z.infer<typeof ProductFitSchema>;
+
+export const ProductStagePropsShape = {
+  productAssetId: z.string().min(1).optional(),
+  productAssetIds: z.array(z.string().min(1)).min(1).max(6).optional(),
+  productPlacement: ProductPlacementSchema.optional(),
+  productFit: ProductFitSchema.optional(),
+} as const;
+
+export interface SceneProductSupport {
+  supportsProductImage: boolean;
+  props: string[];
+  placements: ProductPlacement[];
+  defaultPlacement?: ProductPlacement;
+  supportsMultiImage?: boolean;
+  note?: string;
+}
+
 export interface SceneMeta {
   id: SceneTypeId;
   name: string;
@@ -35,4 +57,5 @@ export interface SceneMeta {
   minSec: number;
   maxSec: number;
   slotLimits: Record<string, number>;
+  productSupport?: SceneProductSupport;
 }
