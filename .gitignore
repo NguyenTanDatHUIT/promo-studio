@@ -43,3 +43,11 @@ Thumbs.db
 
 # VieNeu-TTS local Python env (created by resources/vieneu/setup.bat)
 resources/vieneu/.venv/
+
+# User-uploaded media & generated videos (never commit)
+projects/
+uploads/
+*.mp4
+*.mov
+*.webm
+*.mkv
