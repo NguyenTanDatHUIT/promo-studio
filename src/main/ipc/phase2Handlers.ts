@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { dialog, ipcMain, type BrowserWindow } from 'electron';
 import type { Logger } from 'pino';
@@ -13,8 +13,11 @@ import {
   InputAddUrlSchema,
   InputBuildProjectInputSchema,
   InputExtractBrandKitSchema,
+  InputListSchema,
   InputRemoveBgSchema,
+  InputRemoveSchema,
   PickFilesInputSchema,
+  type InputListResult,
   type IngestedSourceSummary,
   type PiiFinding,
 } from '../../shared/ipc-contract';
@@ -25,6 +28,8 @@ import { ingestBriefText } from '../ingest/brief';
 import { extractBrandKit } from '../ingest/brandKit';
 import { buildProjectInputFromRepo } from '../ingest/buildInput';
 import { ingestDocument } from '../ingest/docs';
+import { extractDeterministicFactsAndOffer } from '../ingest/facts';
+import { ProjectInput } from '../../shared/schemas/input-brief';
 import {
   processAndSaveImageBuffer,
   processImageFile,
@@ -230,14 +235,15 @@ export function createPhase2Handlers(
       async (input): Promise<IngestedSourceSummary> => {
         const project = requireProject(input.projectId);
         const existingUrls = ingestRepo.listInputs(project.id).filter((r) => r.kind === 'url');
-        if (existingUrls.length >= 5) {
-          throw new AppError('INPUT_TOO_LARGE', { max: '5 URL' });
+        if (existingUrls.length >= 10) {
+          throw new AppError('INPUT_TOO_LARGE', { max: '10 URL' });
         }
 
         const assetsDir = path.join(project.folder, 'assets');
         const urlRes = await ingestUrlFn(input.url, {
           captureScreenshots: Boolean(input.captureScreenshots),
           screenshotsDir: assetsDir,
+          crawlMaxPages: input.crawlMaxPages ?? 1,
         });
 
         const savedAssets: AssetRef[] = [];
@@ -281,6 +287,7 @@ export function createPhase2Handlers(
             piiFindings,
             detectedColors: urlRes.themeColor ? [urlRes.themeColor] : [],
             detectedFonts: urlRes.detectedFonts,
+            pages: urlRes.pages,
           },
         });
 
@@ -296,6 +303,122 @@ export function createPhase2Handlers(
           assets: savedAssets,
           detectedColors: urlRes.themeColor ? [urlRes.themeColor] : [],
           detectedFonts: urlRes.detectedFonts,
+        };
+      },
+    ),
+
+    [IPC_CHANNELS.INPUT_REMOVE]: wrapHandler(
+      IPC_CHANNELS.INPUT_REMOVE,
+      InputRemoveSchema,
+      logger,
+      (input): { removed: boolean } => {
+        const project = requireProject(input.projectId);
+        const inputs = ingestRepo.listInputs(project.id);
+        const assetIdsToDrop = new Set<string>();
+        let removed = false;
+
+        if (input.inputId) {
+          const row = inputs.find((r) => r.id === input.inputId);
+          if (row) {
+            removed = ingestRepo.deleteInput(project.id, row.id);
+            // Ảnh chụp trang web thuộc về nguồn URL này cũng được dọn đi.
+            if (row.kind === 'url' && row.ref) {
+              for (const a of ingestRepo.listAssets(project.id)) {
+                if (a.kind === 'screenshot' && a.source === row.ref) {
+                  assetIdsToDrop.add(a.id);
+                }
+              }
+            }
+            if (row.kind === 'image' && row.meta_json) {
+              try {
+                const meta = JSON.parse(row.meta_json) as { assetId?: string };
+                if (meta.assetId) assetIdsToDrop.add(meta.assetId);
+              } catch {
+                // ignore malformed meta
+              }
+            }
+          }
+        }
+
+        if (input.assetId) {
+          assetIdsToDrop.add(input.assetId);
+          for (const row of inputs) {
+            if (row.kind !== 'image' || !row.meta_json) continue;
+            try {
+              const meta = JSON.parse(row.meta_json) as { assetId?: string };
+              if (meta.assetId === input.assetId) ingestRepo.deleteInput(project.id, row.id);
+            } catch {
+              // ignore malformed meta
+            }
+          }
+          removed = true;
+        }
+
+        for (const assetId of assetIdsToDrop) {
+          const rel = ingestRepo.deleteAsset(project.id, assetId);
+          if (!rel) continue;
+          try {
+            const abs = resolveProjectPath(project.folder, rel);
+            if (existsSync(abs)) unlinkSync(abs);
+          } catch {
+            // Best-effort file cleanup
+          }
+          removed = true;
+        }
+        return { removed };
+      },
+    ),
+
+    [IPC_CHANNELS.INPUT_LIST]: wrapHandler(
+      IPC_CHANNELS.INPUT_LIST,
+      InputListSchema,
+      logger,
+      (input): InputListResult => {
+        const project = requireProject(input.projectId);
+        const sources: IngestedSourceSummary[] = ingestRepo.listInputs(project.id)
+          .filter((r) => r.kind !== 'image')
+          .map((row) => {
+            let meta: {
+              title?: string;
+              warnings?: string[];
+              piiFindings?: PiiFinding[];
+              detectedColors?: string[];
+              detectedFonts?: string[];
+            } = {};
+            try {
+              meta = row.meta_json ? (JSON.parse(row.meta_json) as typeof meta) : {};
+            } catch {
+              meta = {};
+            }
+            const text = row.extracted_text ?? '';
+            const factSource = row.kind === 'brief' ? 'brief' : row.kind === 'url' ? 'url' : 'document';
+            return {
+              inputId: row.id,
+              kind: row.kind,
+              ...(row.ref ? { ref: row.ref } : {}),
+              title: meta.title ?? row.ref ?? undefined,
+              excerpt: text.slice(0, 280),
+              facts: text
+                ? extractDeterministicFactsAndOffer({
+                    text,
+                    source: factSource,
+                    sourceRef: row.ref ?? undefined,
+                  }).facts
+                : [],
+              warnings: meta.warnings ?? [],
+              piiFindings: meta.piiFindings ?? [],
+              assets: [],
+              ...(meta.detectedColors ? { detectedColors: meta.detectedColors } : {}),
+              ...(meta.detectedFonts ? { detectedFonts: meta.detectedFonts } : {}),
+            } satisfies IngestedSourceSummary;
+          });
+
+        const parsedInput = ProjectInput.safeParse(ingestRepo.getLatestProjectInput(project.id));
+        return {
+          project,
+          sources,
+          assets: ingestRepo.listAssets(project.id),
+          savedInput: parsedInput.success ? parsedInput.data : null,
         };
       },
     ),

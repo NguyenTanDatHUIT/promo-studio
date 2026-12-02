@@ -18,12 +18,13 @@
 
 .btn--ghost {
   background: transparent;
-  border-color: transparent;
-  color: var(--c-text-muted);
+  border-color: var(--c-border);
+  color: var(--c-text);
 }
 
 .btn--ghost:hover {
   background: var(--c-surface-2);
+  border-color: var(--c-text-muted);
   color: var(--c-text);
 }
 

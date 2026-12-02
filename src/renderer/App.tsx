@@ -43,6 +43,7 @@ export function App() {
   const pushWorkflowEvent = useAppStore((s) => s.pushWorkflowEvent);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const setActiveView = useAppStore((s) => s.setActiveView);
+  const wizardEditProjectId = useAppStore((s) => s.wizardEditProjectId);
   const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const addToast = useAppStore((s) => s.addToast);
@@ -317,7 +318,9 @@ export function App() {
             <main className={`main-content ${isStudioMode ? 'main-content--studio' : ''}`.trim()}>
               <div className={`content-container ${isStudioMode ? 'content-container--studio' : ''}`.trim()}>
                 {activeView === 'library' && <LibraryView />}
-                {activeView === 'wizard' && <ProjectWizard />}
+                {activeView === 'wizard' && (
+                  <ProjectWizard key={wizardEditProjectId ?? 'new'} editProjectId={wizardEditProjectId} />
+                )}
                 {activeView === 'studio' && <StudioWorkspace />}
                 {activeView === 'workflow' && <WorkflowView />}
                 {activeView === 'script_review' && <ScriptReviewView />}

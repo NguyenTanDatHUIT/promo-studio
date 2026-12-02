@@ -86,10 +86,29 @@ export function StudioWorkspace() {
         </div>
 
         <div className="row-wrap">
-          {board.approval?.decision === 'approved' && (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!board.canApprove}
+            loading={board.busyAction === 'approve'}
+            onClick={() => void board.handleApprove()}
+          >
+            <Icon name="check" size={14} />
+            <span>{t('review.scenes.approve')}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!board.dirty}
+            loading={board.busyAction === 'save'}
+            onClick={() => void board.handleSaveEdits()}
+          >
+            {t('review.scenes.saveEdits')}
+          </Button>
+          {board.approval?.decision === 'approved' && snapshot?.project.status !== 'running' && (
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               onClick={() => {
                 void (async () => {
                   const res = await ipc.resumePipeline(activeProjectId);
@@ -187,9 +206,7 @@ export function StudioWorkspace() {
                 onDeleteScene={board.handleDeleteScene}
                 onToggleAsset={board.handleToggleAssetOnScene}
                 onNoteChange={board.setNote}
-                onSaveEdits={() => void board.handleSaveEdits()}
                 onRequestChanges={() => void board.handleRequestChanges()}
-                onApprove={() => void board.handleApprove()}
               />
             </div>
 

@@ -49,15 +49,7 @@ export {
   type VoiceClipInput,
   type VoiceSegmentInput,
 } from './mix';
-export {
-  isMultilingualEdgeVoice,
-  remapTrimmedSegmentWords,
-  resolveMatchedEnglishVoice,
-  shouldSegmentCodeSwitch,
-  synthesizeCodeSwitchSegments,
-  type SynthesizeCodeSwitchParams,
-  type SynthesizeCodeSwitchResult,
-} from './tts/codeSwitch';
+export { DEFAULT_EN_VOICE, DEFAULT_VI_VOICE, resolveTtsRoute } from './tts/defaults';
 export { edgeTtsProvider, parseEdgeWordBoundaryJson } from './tts/edge';
 export { aggregateCharactersToWords, createElevenLabsProvider, estimateElevenLabsCharacters } from './tts/elevenlabs';
 export { encodePcm16MonoWav, mockTtsProvider } from './tts/mock';

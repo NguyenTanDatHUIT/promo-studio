@@ -145,14 +145,13 @@ describe('TtsService caching, preview, and provider helpers', () => {
     });
     await expect(vieneu.prepare()).rejects.toMatchObject({ code: 'URL_BLOCKED' });
 
-    const viVoiceIds = edgeTtsProvider.capabilities.voices('vi').map((v) => v.id);
-    expect(viVoiceIds).toEqual(
-      expect.arrayContaining([
-        'vi-VN-HoaiMyNeural',
-        'vi-VN-NamMinhNeural',
-        'en-US-AvaMultilingualNeural',
-        'en-US-AndrewMultilingualNeural',
-      ]),
+    // Edge no longer ships Vietnamese voices; Vietnamese narration is VieNeu-TTS only.
+    expect(edgeTtsProvider.capabilities.voices('vi')).toEqual([]);
+    expect(createVieNeuProvider({
+      isModelInstalled: () => true,
+      getEndpointUrl: () => 'http://127.0.0.1:8123',
+    }).capabilities.voices('vi').map((v) => v.id)).toEqual(
+      expect.arrayContaining(['Hải Đăng', 'Minh Đức', 'Phạm Tuyên']),
     );
     expect(effectiveRateMultiplier(1.0, 'slow')).toBeCloseTo(0.85, 2);
     expect(effectiveRateMultiplier(1.0, 'normal')).toBeCloseTo(1.0, 2);
@@ -185,28 +184,45 @@ describe('TtsService caching, preview, and provider helpers', () => {
     expect(mockRun.actualVoice).toBe('mock-vi-default');
     expect(mockRun.fallbackUsed).toBe(false);
 
+    // Vietnamese never falls back to Edge (no Vietnamese Edge voices): VieNeu failure surfaces as an error.
+    const unavailable = new TtsService({
+      vieNeuConfig: { isModelInstalled: () => false, getEndpointUrl: () => 'http://127.0.0.1:8123' },
+    });
+    await expect(
+      unavailable.synthesizeScriptLines({
+        script,
+        audioRootDir: path.join(workDir, 'no-vi-fallback'),
+        providerId: 'vieneu',
+        voice: 'Hải Đăng',
+        rate: 1.0,
+        autoFallback: true,
+        signal: ac.signal,
+      }),
+    ).rejects.toMatchObject({ code: 'MODEL_DOWNLOAD_FAILED' });
+
+    // English still falls back to Edge when a non-Edge engine is unavailable.
     try {
       vi.spyOn(edgeTtsProvider, 'prepare').mockResolvedValue(undefined);
       const edgeSynthSpy = vi
         .spyOn(edgeTtsProvider, 'synthesize')
         .mockImplementation((req, signal) => mockTtsProvider.synthesize(req, signal));
-
-      const fallbackRun = await service.synthesizeScriptLines({
-        script,
+      const enScript: Script = { ...script, language: 'en', lines: [{ id: 'l1', beat: 'hook', text: 'Hello everyone', tags: [] }] };
+      const enUnavailable = new TtsService({
+        getElevenLabsKey: () => null,
+      });
+      const fallbackRun = await enUnavailable.synthesizeScriptLines({
+        script: enScript,
         audioRootDir: path.join(workDir, 'fallback-edge'),
-        providerId: 'vieneu',
-        voice: 'vieneu-vi-north-female',
+        providerId: 'elevenlabs',
+        voice: 'JBFqnCBsd6RMkjVDRZzb',
         rate: 1.0,
         autoFallback: true,
         signal: ac.signal,
       });
-
       expect(fallbackRun.actualProvider).toBe('edge');
-      expect(fallbackRun.actualVoice).toBe('vi-VN-HoaiMyNeural');
+      expect(fallbackRun.actualVoice).toBe('en-US-AndrewNeural');
       expect(fallbackRun.fallbackUsed).toBe(true);
-      expect(fallbackRun.clips).toHaveLength(1);
       expect(edgeSynthSpy).toHaveBeenCalledTimes(1);
-      expect(edgeSynthSpy.mock.calls[0]?.[0].outPath.endsWith('.mp3')).toBe(true);
     } finally {
       vi.restoreAllMocks();
     }

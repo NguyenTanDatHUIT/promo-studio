@@ -3,17 +3,21 @@ import path from 'node:path';
 import { AppError } from '@shared/errors';
 import { fetch as undiciFetch } from 'undici';
 import { buildVieNeuSegments } from '../ssml';
+import { DEFAULT_VI_VOICE, VIENEU_VOICES } from './defaults';
 import type { TtsProvider, TtsSynthesizeRequest, TtsSynthesizeResult } from './types';
 
 export interface VieNeuConfig {
-  /** Base URL of local 127.0.0.1 OpenAI-compatible VieNeu-TTS v3 server, e.g., http://127.0.0.1:8123 */
+  /** Base URL of the local 127.0.0.1 VieNeu server (`resources/vieneu/server.py`), e.g. http://127.0.0.1:8123 */
   getEndpointUrl: () => string | null;
   isModelInstalled: () => boolean;
+  /** Starts the local server on demand if it is not running yet. */
+  ensureServer?: () => Promise<void>;
 }
 
 /**
- * VieNeu-TTS v3 (Apache-2.0) local CPU/ONNX OpenAI-compatible HTTP client.
- * Speaks only to loopback 127.0.0.1; never calls external cloud servers.
+ * VieNeu-TTS v3 Turbo (Apache-2.0) — bilingual Vietnamese/English, local CPU/ONNX.
+ * Reads English terms inside Vietnamese sentences natively (no phonetic respelling, no
+ * per-language segment stitching). Speaks only to loopback; never calls cloud servers.
  */
 export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
   return {
@@ -24,11 +28,13 @@ export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
       offline: true,
       voices: (lang) =>
         lang === 'vi'
-          ? [
-              { id: 'vieneu-vi-north-female', name: 'VieNeu Nữ Miền Bắc', lang: 'vi', gender: 'female' },
-              { id: 'vieneu-vi-south-male', name: 'VieNeu Nam Miền Nam', lang: 'vi', gender: 'male' },
-            ]
-          : [{ id: 'vieneu-en-default', name: 'VieNeu English', lang: 'en', gender: 'neutral' }],
+          ? VIENEU_VOICES.map((v) => ({
+              id: v.id,
+              name: `${v.id} (${v.gender === 'male' ? 'Nam' : 'Nữ'} · ${v.region})`,
+              lang: 'vi' as const,
+              gender: v.gender,
+            }))
+          : [],
     },
 
     async prepare(): Promise<void> {
@@ -43,6 +49,7 @@ export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
       if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') {
         throw new AppError('URL_BLOCKED', { url: endpoint });
       }
+      await config.ensureServer?.();
     },
 
     async synthesize(req: TtsSynthesizeRequest, signal: AbortSignal): Promise<TtsSynthesizeResult> {
@@ -53,21 +60,13 @@ export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
         rate: req.rate,
         tags: req.tags,
       });
-
       const mergedText = chunks.map((c) => c.text).join(', ') || req.spokenText;
-      const rate = chunks[0]?.rate ?? req.rate;
 
-      const response = await undiciFetch(`${endpoint.replace(/\/+$/, '')}/v1/audio/speech`, {
+      const response = await undiciFetch(`${endpoint.replace(/\/+$/, '')}/tts`, {
         method: 'POST',
         signal,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'vieneu-tts-v3',
-          input: mergedText,
-          voice: req.voice || 'vieneu-vi-north-female',
-          speed: rate,
-          response_format: 'wav',
-        }),
+        body: JSON.stringify({ text: mergedText, voice: req.voice || DEFAULT_VI_VOICE }),
       });
 
       if (!response.ok) {
@@ -75,25 +74,25 @@ export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
       }
 
       const buf = Buffer.from(await response.arrayBuffer());
+      if (buf.byteLength <= 44 || buf.toString('ascii', 0, 4) !== 'RIFF') {
+        throw new AppError('TTS_PROVIDER_FAILED', { provider: 'vieneu', reason: 'invalid_wav' });
+      }
       const outWav = req.outPath.toLowerCase().endsWith('.wav')
         ? req.outPath
         : req.outPath.replace(/\.[^.]+$/, '.wav');
       mkdirSync(path.dirname(outWav), { recursive: true });
       writeFileSync(outWav, buf);
-
-      if (!existsSync(outWav) || buf.byteLength <= 44) {
+      if (!existsSync(outWav)) {
         throw new AppError('TTS_PROVIDER_FAILED', { provider: 'vieneu' });
       }
 
-      const approxWords = Math.max(1, mergedText.split(/\s+/).filter(Boolean).length);
-      const durationMs = Math.max(500, Math.round((approxWords / (2.7 * rate)) * 1000));
+      const headerSec = Number(response.headers.get('x-duration-sec'));
+      const durationMs =
+        Number.isFinite(headerSec) && headerSec > 0
+          ? Math.round(headerSec * 1000)
+          : Math.max(500, Math.round(((buf.byteLength - 44) / (48_000 * 2)) * 1000));
 
-      return {
-        durationMs,
-        audioPath: outWav,
-        approx: true,
-        warnings,
-      };
+      return { durationMs, audioPath: outWav, approx: true, warnings };
     },
   };
 }

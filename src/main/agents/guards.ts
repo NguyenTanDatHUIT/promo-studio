@@ -477,7 +477,8 @@ const SCENE_ASSET_PROP_KEYS = [
   'qrAssetId',
 ] as const;
 
-const PRODUCT_DURATION_EXEMPT_SCENES = new Set(['CtaEndcard', 'LogoReveal']);
+/** Cảnh mà lời thoại thường nói về vấn đề/số liệu/lời chứng, không phải hình dáng sản phẩm. */
+const PRODUCT_OFF_TOPIC_SCENES = new Set(['ProblemPain', 'StatCounter', 'Testimonial']);
 
 function collectSceneAssetIds(scene: Storyboard['scenes'][number]): string[] {
   const ids = new Set<string>();
@@ -528,42 +529,6 @@ function collectSceneProductAssetIds(
   return Array.from(found);
 }
 
-function hasProductOptOutReason(scene: Storyboard['scenes'][number]): boolean {
-  for (const key of ['noProductReason', 'productOptOutReason'] as const) {
-    const val = scene.props[key];
-    if (typeof val === 'string' && val.trim().length > 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function estimateSceneDurationSec(
-  scene: Storyboard['scenes'][number],
-  script: Script,
-  defaultMinSec: number,
-): number {
-  const baseWps = script.language === 'en' ? 2.6 : 3.2;
-  const lineMap = new Map(script.lines.map((l) => [l.id, l]));
-  let linesSec = 0;
-
-  for (const lid of scene.lineIds) {
-    const line = lineMap.get(lid);
-    if (!line) continue;
-    const words = countWords(line.text);
-    const rateTag = line.tags.find(
-      (t): t is Extract<(typeof line.tags)[number], { t: 'rate' }> => t.t === 'rate',
-    );
-    const rateFactor = rateTag?.value === 'slow' ? 0.87 : rateTag?.value === 'fast' ? 1.12 : 1.0;
-    const pauseMs = line.tags
-      .filter((t): t is Extract<(typeof line.tags)[number], { t: 'pause' }> => t.t === 'pause')
-      .reduce((sum, p) => sum + p.ms, 0);
-    linesSec += words / (baseWps * rateFactor) + pauseMs / 1000 + 0.25;
-  }
-
-  return linesSec > 0 ? Math.max(scene.minSec ?? 0, linesSec) : (scene.minSec ?? defaultMinSec);
-}
-
 function evaluateProductCoverage(
   storyboard: Storyboard,
   script: Script,
@@ -575,101 +540,50 @@ function evaluateProductCoverage(
 
   const productIdSet = new Set(productAssets.map((a) => a.id));
   const usedProductIds = new Set<string>();
-  const eligibleScenes = storyboard.scenes.filter(
-    (s) => !PRODUCT_DURATION_EXEMPT_SCENES.has(s.sceneType),
-  );
-
-  let totalEligibleSec = 0;
-  let coveredEligibleSec = 0;
-  const uncoveredEligibleIds: string[] = [];
+  // Cảnh phù hợp để đặt ảnh sản phẩm: cảnh nói về sản phẩm/tính năng/giá/CTA.
+  const relevantSceneIds: string[] = [];
+  const issues: ReviewIssue[] = [];
+  const isVi = lang === 'vi';
 
   for (const scene of storyboard.scenes) {
     const sceneProductIds = collectSceneProductAssetIds(scene, productIdSet);
     for (const id of sceneProductIds) {
       usedProductIds.add(id);
     }
-    if (!PRODUCT_DURATION_EXEMPT_SCENES.has(scene.sceneType)) {
-      const meta = SCENE_REGISTRY[scene.sceneType]?.meta;
-      const dur = estimateSceneDurationSec(scene, script, meta?.minSec ?? 3);
-      totalEligibleSec += dur;
-      if (sceneProductIds.length > 0) {
-        coveredEligibleSec += dur;
-      } else {
-        uncoveredEligibleIds.push(scene.id);
-      }
+    if (!PRODUCT_OFF_TOPIC_SCENES.has(scene.sceneType)) {
+      relevantSceneIds.push(scene.id);
+    }
+
+    // Quy tắc "liên quan mới gắn": cảnh vấn đề/số liệu/lời chứng không hiển thị ảnh sản phẩm,
+    // vì lời thoại ở đó không nói về hình dáng sản phẩm.
+    if (sceneProductIds.length > 0 && PRODUCT_OFF_TOPIC_SCENES.has(scene.sceneType)) {
+      issues.push({
+        code: 'PRODUCT_OFF_TOPIC',
+        severity: 'major',
+        sceneId: scene.id,
+        message: isVi
+          ? `Cảnh ${scene.id} (${scene.sceneType}) đang hiển thị ảnh sản phẩm nhưng lời thoại ở cảnh này không nói về sản phẩm.`
+          : `Scene ${scene.id} (${scene.sceneType}) shows a product image, but its narration is not about the product.`,
+        suggestion: isVi
+          ? `Bỏ productAssetId/productAssetIds khỏi cảnh ${scene.id} (và khỏi assetIds); chỉ dùng chữ/biểu tượng minh hoạ đúng nội dung lời thoại.`
+          : `Remove productAssetId/productAssetIds from scene ${scene.id} (and from assetIds); use text/icons that match the narration instead.`,
+      });
     }
   }
 
-  const issues: ReviewIssue[] = [];
-  const isVi = lang === 'vi';
-
-  // (iii) First scene must display a product image unless explicitly opted out
-  const firstScene = storyboard.scenes[0];
-  if (
-    firstScene &&
-    collectSceneProductAssetIds(firstScene, productIdSet).length === 0 &&
-    !hasProductOptOutReason(firstScene)
-  ) {
-    const firstSuggestedId = productAssets[0]!.id;
-    issues.push({
-      code: 'PRODUCT_COVERAGE',
-      severity: 'blocker',
-      sceneId: firstScene.id,
-      message: isVi
-        ? `Cảnh mở đầu (${firstScene.id}) chưa hiển thị ảnh sản phẩm nào.`
-        : `First scene (${firstScene.id}) does not display a product image.`,
-      suggestion: isVi
-        ? `Gắn ảnh sản phẩm "${firstSuggestedId}" vào props.productAssetId (và assetIds) của cảnh ${firstScene.id} với productPlacement="hero" hoặc "backdrop".`
-        : `Attach product image "${firstSuggestedId}" to scene ${firstScene.id} via props.productAssetId (and assetIds) with productPlacement="hero" or "backdrop".`,
-    });
-  }
-
-  // (i) All product images covered + (ii) >= 60% eligible duration coverage
+  // Mọi ảnh sản phẩm người dùng đưa vào phải xuất hiện ít nhất 1 lần, ở cảnh nói về sản phẩm.
   const unusedIds = productAssets.map((a) => a.id).filter((id) => !usedProductIds.has(id));
-  const coverageRatio = totalEligibleSec > 0 ? coveredEligibleSec / totalEligibleSec : 0;
-  const coveragePct = Math.round(coverageRatio * 100);
-  const lowCoverage = eligibleScenes.length > 0 && coverageRatio < 0.6;
-
-  if (unusedIds.length > 0 || lowCoverage) {
-    const msgParts: string[] = [];
-    const suggestionParts: string[] = [];
-
-    if (unusedIds.length > 0) {
-      msgParts.push(
-        isVi
-          ? `Có ${unusedIds.length} ảnh sản phẩm chưa xuất hiện trong video (${unusedIds.join(', ')})`
-          : `${unusedIds.length} product image(s) never appear in any scene (${unusedIds.join(', ')})`,
-      );
-      const targetScenes = uncoveredEligibleIds.length > 0 ? uncoveredEligibleIds.join(', ') : 'sc2';
-      suggestionParts.push(
-        isVi
-          ? `gắn ${unusedIds.join(', ')} vào props.productAssetId/productAssetIds (và assetIds) của các cảnh ${targetScenes}`
-          : `assign ${unusedIds.join(', ')} to props.productAssetId/productAssetIds (and assetIds) on scenes ${targetScenes}`,
-      );
-    }
-
-    if (lowCoverage) {
-      msgParts.push(
-        isVi
-          ? `thời lượng các cảnh nội dung có ảnh sản phẩm mới đạt ${coveragePct}% (tối thiểu 60%)`
-          : `product image duration coverage across content scenes is ${coveragePct}% (minimum 60% required)`,
-      );
-      if (uncoveredEligibleIds.length > 0) {
-        suggestionParts.push(
-          isVi
-            ? `bổ sung productAssetId và productPlacement ("hero", "side", "inset" hoặc "backdrop") cho cảnh ${uncoveredEligibleIds.join(', ')}`
-            : `add productAssetId with productPlacement ("hero", "side", "inset", or "backdrop") to scene(s) ${uncoveredEligibleIds.join(', ')}`,
-        );
-      }
-    }
-
+  if (unusedIds.length > 0) {
+    const targetScenes = relevantSceneIds.length > 0 ? relevantSceneIds.join(', ') : 'sc2';
     issues.push({
       code: 'PRODUCT_COVERAGE',
       severity: 'blocker',
-      message: `${msgParts.join('; ')}.`,
+      message: isVi
+        ? `Có ${unusedIds.length} ảnh sản phẩm chưa xuất hiện trong video (${unusedIds.join(', ')}).`
+        : `${unusedIds.length} product image(s) never appear in any scene (${unusedIds.join(', ')}).`,
       suggestion: isVi
-        ? `Hãy ${suggestionParts.join(' và ')}.`
-        : `Please ${suggestionParts.join(' and ')}.`,
+        ? `Hãy gắn ${unusedIds.join(', ')} vào props.productAssetId/productAssetIds (và assetIds) của một cảnh có lời thoại nói về sản phẩm (${targetScenes}).`
+        : `Please assign ${unusedIds.join(', ')} to props.productAssetId/productAssetIds (and assetIds) on a scene whose narration is about the product (${targetScenes}).`,
     });
   }
 

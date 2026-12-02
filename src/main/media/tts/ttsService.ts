@@ -10,16 +10,13 @@ import { segmentViWithEnglish, type SpokenSegment } from '../englishSegments';
 import { concatVoiceClips, probeAudioDurationMs } from '../mix';
 import { normalizeVi, type NumberStyleOptions, type PronDictEntry } from '../normalizeVi';
 import { alignLineWords, type WhisperCliOptions } from '../whisperAlign';
-import {
-  resolveMatchedEnglishVoice,
-  shouldSegmentCodeSwitch,
-  synthesizeCodeSwitchSegments,
-} from './codeSwitch';
+import { DEFAULT_EN_VOICE, resolveTtsRoute } from './defaults';
 import { edgeTtsProvider } from './edge';
 import { createElevenLabsProvider } from './elevenlabs';
 import { mockTtsProvider } from './mock';
 import type { TtsProvider, TtsProviderId } from './types';
 import { createVieNeuProvider, type VieNeuConfig } from './vieneu';
+import { createDefaultVieNeuConfig } from './vieneuRuntime';
 
 export interface TtsServiceDependencies {
   getElevenLabsKey?: () => string | null;
@@ -162,10 +159,7 @@ export class TtsService {
       edge: edgeTtsProvider,
       elevenlabs: createElevenLabsProvider(deps.getElevenLabsKey ?? (() => null)),
       vieneu: createVieNeuProvider(
-        deps.vieNeuConfig ?? {
-          getEndpointUrl: () => null,
-          isModelInstalled: () => false,
-        },
+        deps.vieNeuConfig ?? createDefaultVieNeuConfig(),
       ),
     };
   }
@@ -243,36 +237,6 @@ export class TtsService {
     words?: WordTiming[];
     warnings?: string[];
   }> {
-    const useCodeSwitch = shouldSegmentCodeSwitch({
-      lang: params.lang,
-      englishMode: params.englishMode,
-      segments: params.norm.segments,
-      providerId: params.provider.id,
-      voice: params.voice,
-    });
-
-    if (useCodeSwitch) {
-      const enProvider = this.getProvider('edge');
-      const enVoice = resolveMatchedEnglishVoice(params.voice, params.provider);
-      const csRes = await synthesizeCodeSwitchSegments({
-        segments: params.norm.segments,
-        viProvider: params.provider,
-        enProvider,
-        viVoice: params.voice,
-        enVoice,
-        rate: params.rate,
-        tags: params.tags,
-        outPath: params.outPath,
-        signal: params.signal,
-      });
-      return {
-        audioPath: csRes.audioPath,
-        durationMs: csRes.durationMs,
-        words: csRes.spokenWords,
-        warnings: csRes.warnings,
-      };
-    }
-
     return await params.provider.synthesize(
       {
         spokenText: params.norm.spokenText,
@@ -303,6 +267,11 @@ export class TtsService {
     provider: TtsProviderId;
   }> {
     const englishMode = params.englishMode ?? 'auto_english';
+    const route = resolveTtsRoute({
+      lang: params.lang,
+      providerId: params.providerId,
+      voice: params.voice,
+    });
     const norm = this.prepareSpokenLine({
       text: params.text,
       lang: params.lang,
@@ -317,31 +286,21 @@ export class TtsService {
     const hash = computeLineTtsHash({
       spokenText: norm.spokenText,
       tags: params.tags ?? [],
-      voice: params.voice,
+      voice: route.voice,
       rate: params.rate,
-      providerId: params.providerId,
+      providerId: route.providerId,
       modelVersion: 'preview',
       englishMode,
     });
 
-    const provider = this.getProvider(params.providerId);
+    const provider = this.getProvider(route.providerId);
     await provider.prepare();
-    const useCodeSwitch = shouldSegmentCodeSwitch({
-      lang: params.lang,
-      englishMode,
-      segments: norm.segments,
-      providerId: params.providerId,
-      voice: params.voice,
-    });
-    const ext =
-      !useCodeSwitch && (params.providerId === 'edge' || params.providerId === 'elevenlabs')
-        ? 'mp3'
-        : 'wav';
+    const ext = route.providerId === 'edge' || route.providerId === 'elevenlabs' ? 'mp3' : 'wav';
     const outPath = path.join(previewDir, `preview-${hash}.${ext}`);
 
     const res = await this.synthesizePreparedLine({
       provider,
-      voice: params.voice,
+      voice: route.voice,
       lang: params.lang,
       englishMode,
       rate: params.rate,
@@ -360,7 +319,7 @@ export class TtsService {
       unresolved: norm.unresolved,
       autoEnglishTerms: norm.autoEnglishTerms,
       segments: norm.segments,
-      provider: params.providerId,
+      provider: route.providerId,
     };
   }
 
@@ -382,19 +341,26 @@ export class TtsService {
 
     const englishMode = params.englishMode ?? 'auto_english';
     const modelVersion = params.modelVersion ?? 'v1';
-    const primaryProvider = this.getProvider(params.providerId);
+    const route = resolveTtsRoute({
+      lang: params.script.language,
+      providerId: params.providerId,
+      voice: params.voice,
+    });
+    const primaryProvider = this.getProvider(route.providerId);
     let activeProvider = primaryProvider;
-    let activeVoice = params.voice;
+    let activeVoice = route.voice;
     let fallbackUsed = false;
+    // Edge has no Vietnamese voices: Vietnamese never falls back to Edge (surface the VieNeu error).
+    const canFallbackToEdge =
+      Boolean(params.autoFallback) && params.script.language !== 'vi' && route.providerId !== 'edge';
 
     try {
       await activeProvider.prepare();
     } catch (err) {
-      if (params.autoFallback && params.providerId !== 'edge') {
+      if (canFallbackToEdge) {
         fallbackUsed = true;
         activeProvider = this.getProvider('edge');
-        activeVoice =
-          params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
+        activeVoice = DEFAULT_EN_VOICE;
         await activeProvider.prepare();
       } else {
         throw err;
@@ -449,17 +415,8 @@ export class TtsService {
         continue;
       }
 
-      const useCodeSwitch = shouldSegmentCodeSwitch({
-        lang: params.script.language,
-        englishMode,
-        segments: norm.segments,
-        providerId: activeProvider.id,
-        voice: activeVoice,
-      });
       const ext =
-        !useCodeSwitch && (activeProvider.id === 'edge' || activeProvider.id === 'elevenlabs')
-          ? 'mp3'
-          : 'wav';
+        activeProvider.id === 'edge' || activeProvider.id === 'elevenlabs' ? 'mp3' : 'wav';
       const targetOut = path.join(versionDir, `${line.id}-${hash}.${ext}`);
       const partOut = path.join(versionDir, `${line.id}-${hash}.part.${ext}`);
       let clipHash = hash;
@@ -483,11 +440,10 @@ export class TtsService {
         if (err instanceof AppError && err.code === 'RENDER_CANCELLED') {
           throw err;
         }
-        if (params.autoFallback && activeProvider.id !== 'edge') {
+        if (canFallbackToEdge && activeProvider.id !== 'edge') {
           fallbackUsed = true;
           activeProvider = this.getProvider('edge');
-          activeVoice =
-            params.script.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural';
+          activeVoice = DEFAULT_EN_VOICE;
           await activeProvider.prepare();
           clipHash = computeLineTtsHash({
             spokenText: norm.spokenText,
@@ -498,14 +454,7 @@ export class TtsService {
             modelVersion,
             englishMode,
           });
-          const fallbackCodeSwitch = shouldSegmentCodeSwitch({
-            lang: params.script.language,
-            englishMode,
-            segments: norm.segments,
-            providerId: activeProvider.id,
-            voice: activeVoice,
-          });
-          const fallbackExt = !fallbackCodeSwitch ? 'mp3' : 'wav';
+          const fallbackExt = 'mp3';
           const fallbackTargetOut = path.join(versionDir, `${line.id}-${clipHash}.${fallbackExt}`);
           synthRes = await this.synthesizePreparedLine({
             provider: activeProvider,

@@ -21,6 +21,9 @@ import type {
   InputExtractBrandKit,
   InputExtractBrandKitResult,
   InputRemoveBg,
+  InputRemove,
+  InputListResult,
+  ProjectUpdateInput,
   InputRemoveBgResult,
   LicenseHooksInfo,
   PersistedWorkflowEvent,
@@ -176,6 +179,21 @@ export const ipc = {
   addDoc: (input: InputAddDoc): Promise<IpcResult<IngestedSourceSummary>> =>
     window.promoStudio
       ? window.promoStudio.addDoc(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  removeInput: (input: InputRemove): Promise<IpcResult<{ removed: boolean }>> =>
+    window.promoStudio
+      ? window.promoStudio.removeInput(input)
+      : Promise.resolve(missingBridgeFailure()),
+
+  listInputs: (projectId: string): Promise<IpcResult<InputListResult>> =>
+    window.promoStudio
+      ? window.promoStudio.listInputs(projectId)
+      : Promise.resolve(missingBridgeFailure()),
+
+  updateProject: (input: ProjectUpdateInput): Promise<IpcResult<{ project: ProjectSummary }>> =>
+    window.promoStudio
+      ? window.promoStudio.updateProject(input)
       : Promise.resolve(missingBridgeFailure()),
 
   removeBg: (input: InputRemoveBg): Promise<IpcResult<InputRemoveBgResult>> =>

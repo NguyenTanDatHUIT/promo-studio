@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IngestedSourceSummary } from '@shared/ipc-contract';
 import type { AssetRef } from '@shared/schemas/common';
 import { Button, ErrorBanner, Stepper, type StepperStep } from '../../components';
@@ -12,8 +12,15 @@ import { WizardStepReview } from './WizardStepReview';
 import { WizardStepStyle } from './WizardStepStyle';
 import { createInitialWizardDraft, type WizardDraft } from './types';
 
-export function ProjectWizard() {
+export interface ProjectWizardProps {
+  /** Có giá trị = chỉnh sửa thông tin dự án đã tạo thay vì tạo mới. */
+  editProjectId?: string | null;
+}
+
+export function ProjectWizard({ editProjectId = null }: ProjectWizardProps) {
   const { t, tError, lang } = useT();
+  const isEdit = Boolean(editProjectId);
+  const [loadingEdit, setLoadingEdit] = useState(isEdit);
   const refreshProjects = useAppStore((s) => s.refreshProjects);
   const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const setActiveView = useAppStore((s) => s.setActiveView);
@@ -66,6 +73,71 @@ export function ProjectWizard() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!editProjectId) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await ipc.listInputs(editProjectId);
+      if (cancelled) return;
+      setLoadingEdit(false);
+      if (!res.ok) {
+        setSubmitError(extractFailure(res));
+        return;
+      }
+      const { project, sources, assets, savedInput } = res.data;
+      const brief = sources.find((s) => s.kind === 'brief');
+      const briefText = savedInput?.userBrief ?? brief?.excerpt ?? '';
+      setDraft((prev) => ({
+        ...prev,
+        projectId: project.id,
+        name: project.name,
+        scriptLanguage: project.language,
+        formats: project.formats,
+        durationSec: ([15, 30, 60, 90] as const).includes(project.durationSec as 15)
+          ? (project.durationSec as WizardDraft['durationSec'])
+          : 30,
+        tone: project.tone as WizardDraft['tone'],
+        themeId: project.themeId as WizardDraft['themeId'],
+        briefText,
+        briefSavedText: briefText,
+        sources,
+        assets,
+        ...(savedInput
+          ? {
+              purpose: savedInput.purpose,
+              audience: savedInput.audience ?? '',
+              brand: savedInput.brand,
+              offer: savedInput.offer,
+            }
+          : {}),
+      }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editProjectId]);
+
+  const handleSourceRemoved = useCallback((inputId: string) => {
+    setDraft((prev) => {
+      const removed = prev.sources.find((s) => s.inputId === inputId);
+      return {
+        ...prev,
+        sources: prev.sources.filter((s) => s.inputId !== inputId),
+        briefText: removed?.kind === 'brief' ? '' : prev.briefText,
+        briefSavedText: removed?.kind === 'brief' ? '' : prev.briefSavedText,
+        // Ảnh chụp thuộc nguồn URL bị xoá cũng được dọn ở main process.
+        assets:
+          removed?.kind === 'url'
+            ? prev.assets.filter((a) => !(a.kind === 'screenshot' && a.source === removed.ref))
+            : prev.assets,
+      };
+    });
+  }, []);
+
+  const handleAssetRemoved = useCallback((assetId: string) => {
+    setDraft((prev) => ({ ...prev, assets: prev.assets.filter((a) => a.id !== assetId) }));
+  }, []);
+
   const handleAssetUpdated = useCallback((updated: AssetRef) => {
     setDraft((prev) => ({
       ...prev,
@@ -100,6 +172,24 @@ export function ProjectWizard() {
           return;
         }
         updateDraft({ projectId: created.data.project.id });
+        void refreshProjects();
+      } else {
+        // Dự án đã tồn tại (quay lại bước 1 hoặc đang sửa): lưu lại các thay đổi.
+        setBusy(true);
+        const updated = await ipc.updateProject({
+          projectId: draft.projectId,
+          name: trimmedName,
+          language: draft.scriptLanguage,
+          formats: draft.formats,
+          durationSec: draft.durationSec,
+          tone: draft.tone,
+          themeId: draft.themeId,
+        });
+        setBusy(false);
+        if (!updated.ok) {
+          setSubmitError(extractFailure(updated));
+          return;
+        }
         void refreshProjects();
       }
       setStepIndex(1);
@@ -136,6 +226,22 @@ export function ProjectWizard() {
         return;
       }
       setFormatError(null);
+      if (draft.projectId) {
+        // Đồng bộ định dạng/thời lượng/giọng điệu/chủ đề đã chọn ở bước 4 vào dự án.
+        const upd = await ipc.updateProject({
+          projectId: draft.projectId,
+          name: draft.name.trim() || 'Project',
+          language: draft.scriptLanguage,
+          formats: draft.formats,
+          durationSec: draft.durationSec,
+          tone: draft.tone,
+          themeId: draft.themeId,
+        });
+        if (!upd.ok) {
+          setSubmitError(extractFailure(upd));
+          return;
+        }
+      }
     }
 
     setStepIndex((prev) => Math.min(steps.length - 1, prev + 1));
@@ -185,7 +291,7 @@ export function ProjectWizard() {
   return (
     <div className="stack-lg">
       <div className="row-between">
-        <h1>{t('wizard.title')}</h1>
+        <h1>{isEdit ? t('wizard.editTitle') : t('wizard.title')}</h1>
         <Button variant="ghost" onClick={() => setActiveView('library')}>
           {t('common.cancel')}
         </Button>
@@ -199,6 +305,13 @@ export function ProjectWizard() {
       />
 
       {submitError && <ErrorBanner code={submitError.code} params={submitError.params} />}
+
+      {isEdit && (
+        <ErrorBanner
+          tone="info"
+          message={loadingEdit ? t('wizard.editLoading') : t('wizard.editHint')}
+        />
+      )}
 
       {stepIndex === 0 && (
         <WizardStepDetails
@@ -219,6 +332,7 @@ export function ProjectWizard() {
           contentError={contentError}
           onChange={updateDraft}
           onSourceAdded={handleSourceAdded}
+          onSourceRemoved={handleSourceRemoved}
         />
       )}
 
@@ -227,6 +341,7 @@ export function ProjectWizard() {
           draft={draft}
           onChange={updateDraft}
           onSourceAdded={handleSourceAdded}
+          onAssetRemoved={handleAssetRemoved}
           onAssetUpdated={handleAssetUpdated}
         />
       )}
@@ -274,7 +389,7 @@ export function ProjectWizard() {
               loading={busy}
               onClick={() => void handleFinish()}
             >
-              {t('wizard.start')}
+              {isEdit ? t('wizard.saveAndRerun') : t('wizard.start')}
             </Button>
           )}
         </div>

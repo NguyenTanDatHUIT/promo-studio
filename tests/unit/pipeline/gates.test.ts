@@ -80,6 +80,7 @@ function setupTestHarness(dirName: string) {
     secretStore,
     logger,
     getWindow: () => null,
+        autoResumeOnApprove: false,
     ttsService: new TtsService(),
   });
 

@@ -143,137 +143,63 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
     expect(cov.some((i) => Boolean(i.suggestion))).toBe(true);
   });
 
-  it('flags PRODUCT_COVERAGE blocker when content scene duration coverage is < 60%', () => {
-    const input = makeInput('p-low-ratio');
-    const script = makeScript('p-low-ratio');
+  it('flags PRODUCT_OFF_TOPIC when a product image is attached to a problem/stat/testimonial scene', () => {
+    const input = makeInput('p-off-topic');
+    const script = makeScript('p-off-topic');
     const sb: Storyboard = {
       schemaVersion: SCHEMA_VERSION,
-      projectId: 'p-low-ratio',
+      projectId: 'p-off-topic',
       scriptVersion: 1,
       themeId: 'clean-blue',
       formats: ['9:16'],
       scenes: [
-        {
-          id: 'sc1',
-          sceneType: 'HookTitle',
-          lineIds: ['s1'],
-          props: { headline: 'Pha cà phê ngon', productAssetId: 'prod-1', productPlacement: 'hero' },
-          assetIds: ['prod-1'],
-          transitionIn: 'cut',
-          minSec: 2,
-        },
+        { id: 'sc1', sceneType: 'HookTitle', lineIds: ['s1'], props: { headline: 'Pha cà phê ngon' }, assetIds: [], transitionIn: 'cut' },
         {
           id: 'sc2',
           sceneType: 'ProblemPain',
           lineIds: ['s2'],
-          props: { title: 'Mất thời gian', points: ['Chờ đợi quán xa'] },
-          assetIds: [],
+          props: { title: 'Mất thời gian', points: ['Chờ đợi quán xa'], productAssetId: 'prod-1', productPlacement: 'backdrop' },
+          assetIds: ['prod-1'],
           transitionIn: 'fade',
-          minSec: 5,
         },
-        {
-          id: 'sc3',
-          sceneType: 'StepsHowItWorks',
-          lineIds: ['s3'],
-          props: {
-            title: 'Cách pha',
-            steps: [
-              { label: 'Bước 1', detail: 'Cho cà phê' },
-              { label: 'Bước 2', detail: 'Nhấn nút pha' },
-            ],
-          },
-          assetIds: [],
-          transitionIn: 'slide',
-          minSec: 5,
-        },
-        {
-          id: 'sc4',
-          sceneType: 'CtaEndcard',
-          lineIds: ['s4'],
-          props: { cta: 'Đặt hàng hôm nay' },
-          assetIds: [],
-          transitionIn: 'zoom',
-        },
+        { id: 'sc3', sceneType: 'ProductHero', lineIds: ['s3'], props: { productName: 'AeroBrew Pro', assetId: 'prod-1' }, assetIds: ['prod-1'], transitionIn: 'slide' },
+        { id: 'sc4', sceneType: 'CtaEndcard', lineIds: ['s4'], props: { cta: 'Đặt hàng hôm nay' }, assetIds: [], transitionIn: 'zoom' },
       ],
     };
 
     const issues = evaluateStoryboardGuard(sb, script, input);
-    const cov = issues.find((i) => i.code === 'PRODUCT_COVERAGE');
-    expect(cov).toBeDefined();
-    expect(cov?.severity).toBe('blocker');
-    expect(cov?.message).toContain('%');
-    expect(cov?.suggestion).toBeTruthy();
+    const off = issues.find((i) => i.code === 'PRODUCT_OFF_TOPIC');
+    expect(off).toBeDefined();
+    expect(off?.sceneId).toBe('sc2');
+    expect(off?.severity).toBe('major');
+    expect(off?.suggestion).toBeTruthy();
+    // Ảnh vẫn được dùng đúng chỗ ở sc3 nên không có lỗi thiếu phủ ảnh.
+    expect(issues.some((i) => i.code === 'PRODUCT_COVERAGE')).toBe(false);
   });
 
-  it('flags PRODUCT_COVERAGE blocker when scene 1 has no product image (unless explicit opt-out reason is provided)', () => {
+  it('does not require a product image on scene 1 or a minimum duration share (relevance-first)', () => {
     const input = makeInput('p-no-sc1');
     const script = makeScript('p-no-sc1');
-    const sbMissingSc1: Storyboard = {
+    const sb: Storyboard = {
       schemaVersion: SCHEMA_VERSION,
       projectId: 'p-no-sc1',
       scriptVersion: 1,
       themeId: 'clean-blue',
       formats: ['9:16'],
       scenes: [
-        {
-          id: 'sc1',
-          sceneType: 'HookTitle',
-          lineIds: ['s1'],
-          props: { headline: 'Pha cà phê ngon' },
-          assetIds: [],
-          transitionIn: 'cut',
-          minSec: 2,
-        },
-        {
-          id: 'sc2',
-          sceneType: 'ProblemPain',
-          lineIds: ['s2'],
-          props: { title: 'Quán xa', points: ['Chờ lâu'], productAssetId: 'prod-1', productPlacement: 'backdrop' },
-          assetIds: ['prod-1'],
-          transitionIn: 'fade',
-          minSec: 4,
-        },
-        {
-          id: 'sc3',
-          sceneType: 'ProductHero',
-          lineIds: ['s3'],
-          props: { productName: 'AeroBrew Pro', assetId: 'prod-1' },
-          assetIds: ['prod-1'],
-          transitionIn: 'slide',
-          minSec: 4,
-        },
-        {
-          id: 'sc4',
-          sceneType: 'CtaEndcard',
-          lineIds: ['s4'],
-          props: { cta: 'Đặt hàng hôm nay' },
-          assetIds: [],
-          transitionIn: 'zoom',
-        },
+        { id: 'sc1', sceneType: 'HookTitle', lineIds: ['s1'], props: { headline: 'Pha cà phê ngon' }, assetIds: [], transitionIn: 'cut', minSec: 2 },
+        { id: 'sc2', sceneType: 'ProblemPain', lineIds: ['s2'], props: { title: 'Quán xa', points: ['Chờ lâu'] }, assetIds: [], transitionIn: 'fade', minSec: 4 },
+        { id: 'sc3', sceneType: 'ProductHero', lineIds: ['s3'], props: { productName: 'AeroBrew Pro', assetId: 'prod-1' }, assetIds: ['prod-1'], transitionIn: 'slide', minSec: 4 },
+        { id: 'sc4', sceneType: 'CtaEndcard', lineIds: ['s4'], props: { cta: 'Đặt hàng hôm nay' }, assetIds: [], transitionIn: 'zoom' },
       ],
     };
 
-    const blocked = evaluateStoryboardGuard(sbMissingSc1, script, input);
-    const sc1Issue = blocked.find((i) => i.code === 'PRODUCT_COVERAGE' && i.sceneId === 'sc1');
-    expect(sc1Issue).toBeDefined();
-    expect(sc1Issue?.severity).toBe('blocker');
-
-    // Explicit opt-out reason on scene 1 allows passing when >= 60% coverage & all products used
-    const sbOptOut: Storyboard = {
-      ...sbMissingSc1,
-      scenes: [
-        {
-          ...sbMissingSc1.scenes[0]!,
-          props: { headline: 'Pha cà phê ngon', noProductReason: 'Suspense reveal before product hero' },
-        },
-        ...sbMissingSc1.scenes.slice(1),
-      ],
-    };
-    const allowed = evaluateStoryboardGuard(sbOptOut, script, input);
-    expect(allowed.some((i) => i.code === 'PRODUCT_COVERAGE')).toBe(false);
+    const issues = evaluateStoryboardGuard(sb, script, input);
+    expect(issues.some((i) => i.code === 'PRODUCT_COVERAGE')).toBe(false);
+    expect(issues.some((i) => i.code === 'PRODUCT_OFF_TOPIC')).toBe(false);
   });
 
-  it('passes PRODUCT_COVERAGE for a product-first storyboard covering all product images including scene 1 and >= 60% duration', () => {
+  it('passes the guard when every product image appears only on scenes that talk about the product', () => {
     const input = makeInput('p-pass', [
       { id: 'prod-1', kind: 'product_image', path: 'assets/p1.png', hasAlpha: true },
       { id: 'prod-2', kind: 'product_image', path: 'assets/p2.jpg' },
@@ -298,8 +224,8 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
           id: 'sc2',
           sceneType: 'ProblemPain',
           lineIds: ['s2'],
-          props: { title: 'Quán xa', points: ['Mất thời gian'], productAssetId: 'prod-2', productPlacement: 'backdrop' },
-          assetIds: ['prod-2'],
+          props: { title: 'Quán xa', points: ['Mất thời gian'] },
+          assetIds: [],
           transitionIn: 'fade',
         },
         {
@@ -322,7 +248,7 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
     };
 
     const issues = evaluateStoryboardGuard(goodSb, script, input);
-    expect(issues.some((i) => i.code === 'PRODUCT_COVERAGE')).toBe(false);
+    expect(issues.some((i) => i.code === 'PRODUCT_COVERAGE' || i.code === 'PRODUCT_OFF_TOPIC')).toBe(false);
     expect(issues.some((i) => i.severity === 'blocker')).toBe(false);
   });
 
@@ -387,7 +313,7 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
         scenes: [
           { id: 'sc1', sceneType: 'HookTitle', lineIds: ['s1'], props: { headline: 'Cà phê tại nhà' }, assetIds: [], transitionIn: 'cut' },
           { id: 'sc2', sceneType: 'ProblemPain', lineIds: ['s2'], props: { title: 'Quán xa', points: ['Chờ lâu'] }, assetIds: [], transitionIn: 'fade' },
-          { id: 'sc3', sceneType: 'ProductHero', lineIds: ['s3'], props: { productName: 'AeroBrew', assetId: 'prod-1' }, assetIds: ['prod-1'], transitionIn: 'slide' },
+          { id: 'sc3', sceneType: 'ProductHero', lineIds: ['s3'], props: { productName: 'AeroBrew' }, assetIds: [], transitionIn: 'slide' },
           { id: 'sc4', sceneType: 'CtaEndcard', lineIds: ['s4'], props: { cta: 'Đặt hàng hôm nay' }, assetIds: [], transitionIn: 'zoom' },
         ],
       };
@@ -407,6 +333,7 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
         secretStore: new SecretStore(TMP_ROOT, fakeSecretBackend),
         logger,
         getWindow: () => null,
+        autoResumeOnApprove: false,
       });
 
       const getRes = await handlers.storyboardGet({ projectId: project.id });
@@ -421,7 +348,7 @@ describe('P1.6 Product-First Guard (PRODUCT_COVERAGE) & IPC Surfacing', () => {
       expect(appRes.ok).toBe(false);
       if (!appRes.ok) {
         expect(appRes.code).toBe('PRODUCT_COVERAGE');
-        expect(String(appRes.params?.reason ?? '')).toContain('sc1');
+        expect(String(appRes.params?.reason ?? '')).toContain('prod-1');
       }
     } finally {
       db.close();

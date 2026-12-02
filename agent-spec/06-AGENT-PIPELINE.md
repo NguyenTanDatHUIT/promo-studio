@@ -52,11 +52,11 @@ Gọi ở đầu `voice`, `align`, `compose`, `render` và ở handler IPC `pipe
 Test bắt buộc: gọi thẳng IPC khi `draft`, `reviewed`, hoặc khi `version` bị sửa sau duyệt → đều bị từ chối.
 
 ## 6. `storyboard` và `storyboard_review`
-- `storyboarder` (`prompts/storyboarder.md`, v4) chỉ chọn `sceneType` có trong `scene-catalog.md` và điền `props`. Mỗi `ScriptLine` thuộc đúng một cảnh; thứ tự giữ nguyên; không sửa lời thoại. Cần sửa lời thoại → trả `needsScriptChange` → quay `script`. Khi `ProjectInput.assets` có ảnh sản phẩm (`kind === 'product_image'`), áp dụng quy tắc **product-first**: cảnh đầu phải có ảnh sản phẩm (trừ khi có `noProductReason`), dùng ảnh ở mọi cảnh phù hợp, phủ đủ mọi ảnh sản phẩm, và chọn `productPlacement` (`hero` | `side` | `inset` | `backdrop`) + `productFit` (`auto` | `cutout` | `photo`) hợp lý.
+- `storyboarder` (`prompts/storyboarder.md`, v5) chỉ chọn `sceneType` có trong `scene-catalog.md` và điền `props`. Mỗi `ScriptLine` thuộc đúng một cảnh; thứ tự giữ nguyên; không sửa lời thoại. Cần sửa lời thoại → trả `needsScriptChange` → quay `script`. Khi `ProjectInput.assets` có ảnh sản phẩm (`kind === 'product_image'`), áp dụng quy tắc **product-first**: cảnh đầu phải có ảnh sản phẩm (trừ khi có `noProductReason`), dùng ảnh ở mọi cảnh phù hợp, phủ đủ mọi ảnh sản phẩm, và chọn `productPlacement` (`hero` | `side` | `inset` | `backdrop`) + `productFit` (`auto` | `cutout` | `photo`) hợp lý.
 - Guard thuần code (`evaluateStoryboardGuard`): parse `props` bằng schema của từng cảnh; giới hạn ký tự từng ô; kiểm `themeId` hợp lệ (`THEME_UNKNOWN` blocker); asset tồn tại (`MISSING_ASSET`); `HookTitle` đứng đầu, `CtaEndcard` đứng cuối; không dùng `Testimonial`/`StatCounter`/`PricingOffer` nếu thiếu dữ kiện thật; không lặp cùng `sceneType` ≥ 3 lần liên tiếp; chuyển cảnh không quá 2 kiểu liền nhau trùng; thời lượng từng cảnh ≥ `minSec` và đủ cho phần lời thoại; và guard **`PRODUCT_COVERAGE`** mức `blocker` khi input có `product_image` mà:
   1. Có bất kỳ ID ảnh sản phẩm nào không được dùng trong cảnh nào (`props.assetId`, `props.productAssetId`, `props.productAssetIds`, `scene.assetIds`).
-  2. Tỷ lệ thời lượng các cảnh nội dung (không tính `CtaEndcard` và `LogoReveal`) có hiển thị ảnh sản phẩm `< 60%`.
-  3. Cảnh đầu tiên không có ảnh sản phẩm và không có lý do miễn trừ (`props.noProductReason` / `props.productOptOutReason`).
+  2. (`PRODUCT_OFF_TOPIC`, major) Ảnh sản phẩm bị gắn vào cảnh `ProblemPain`/`StatCounter`/`Testimonial` — lời thoại ở đó không nói về sản phẩm.
+  Không còn luật bắt buộc ảnh ở cảnh đầu hay tỷ lệ thời lượng tối thiểu: ảnh chỉ đặt ở cảnh có lời thoại liên quan (Relevance-First, prompt storyboarder v5).
 - LLM `critic` (target=storyboard): nhịp, đa dạng hình ảnh, ảnh có hợp nội dung.
 
 ## 7. `visual_qa` (tùy chọn)

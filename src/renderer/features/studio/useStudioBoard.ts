@@ -16,6 +16,7 @@ export function useStudioBoard(activeProjectId: string | null) {
   const { t, tError } = useT();
   const refreshProjects = useAppStore((s) => s.refreshProjects);
   const addToast = useAppStore((s) => s.addToast);
+  const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<StoryboardGetResult | null>(null);
@@ -147,9 +148,10 @@ export function useStudioBoard(activeProjectId: string | null) {
       return;
     }
     addToast({ tone: 'success', title: t('review.scenes.approvedToast') });
-    await loadWorkspace();
     await refreshProjects();
-  }, [activeProjectId, addToast, canApprove, loadWorkspace, refreshProjects, t, version]);
+    // Pipeline tự chạy tiếp (giọng đọc → dựng → xuất); chuyển sang màn Tiến trình.
+    await openProjectWorkspace(activeProjectId, 'workflow');
+  }, [activeProjectId, addToast, canApprove, openProjectWorkspace, refreshProjects, t, version]);
 
   const handleAddImage = async () => {
     if (!activeProjectId) return;

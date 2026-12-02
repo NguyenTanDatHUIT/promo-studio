@@ -49,9 +49,7 @@ export interface StudioInspectorProps {
   onDeleteScene: () => void;
   onToggleAsset: (assetId: string) => void;
   onNoteChange: (val: string) => void;
-  onSaveEdits: () => void;
   onRequestChanges: () => void;
-  onApprove: () => void;
 }
 
 export function StudioInspector({
@@ -74,9 +72,7 @@ export function StudioInspector({
   onDeleteScene,
   onToggleAsset,
   onNoteChange,
-  onSaveEdits,
   onRequestChanges,
-  onApprove,
 }: StudioInspectorProps) {
   const { t } = useT();
 
@@ -90,7 +86,6 @@ export function StudioInspector({
     selectedScene,
     selectedSceneProductIds,
   );
-  const savePreferred = dirty && overflows.length === 0 && !hasBlockingIssues;
 
   return (
     <section className="studio-panel" aria-label={t('studio.inspectorTitle')}>
@@ -310,7 +305,17 @@ export function StudioInspector({
           />
         )}
 
-        <div className="stack-sm">
+        <div
+          className="stack-sm"
+          style={{
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 2,
+            background: 'var(--c-surface)',
+            paddingTop: 'var(--space-2)',
+            borderTop: '1px solid var(--c-border)',
+          }}
+        >
           <div className="field">
             <label htmlFor="scene-rewrite-note" className="field__label">
               {t('review.scenes.note')}
@@ -331,25 +336,6 @@ export function StudioInspector({
               onClick={onRequestChanges}
             >
               {t('review.scenes.requestRewrite')}
-            </Button>
-            <Button
-              size="sm"
-              variant={savePreferred ? 'primary' : 'secondary'}
-              disabled={!dirty}
-              loading={busyAction === 'save'}
-              onClick={onSaveEdits}
-            >
-              {t('review.scenes.saveEdits')}
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!canApprove}
-              loading={busyAction === 'approve'}
-              onClick={onApprove}
-            >
-              <Icon name="check" size={14} />
-              <span>{t('review.scenes.approve')}</span>
             </Button>
           </div>
         </div>

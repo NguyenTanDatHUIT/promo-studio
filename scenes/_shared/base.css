@@ -47,7 +47,7 @@ body {
 .scene {
   position: absolute;
   inset: 0;
-  padding: 160px 72px 380px 72px;
+  padding: 150px 64px 400px 64px;
   display: flex;
   flex-direction: column;
   line-height: 1.28;
@@ -65,4 +65,10 @@ body {
 .scene span,
 .scene div {
   line-height: 1.28;
+}
+
+/* Modern portrait polish: softer cards, consistent rounded surfaces */
+.format-9x16 .scene,
+#stage:not(.format-16x9) .scene {
+  letter-spacing: -0.005em;
 }

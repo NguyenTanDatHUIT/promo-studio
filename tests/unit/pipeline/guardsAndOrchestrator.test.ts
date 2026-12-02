@@ -370,6 +370,7 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
         secretStore: new SecretStore(root, fakeSecretBackend),
         logger,
         getWindow: () => null,
+        autoResumeOnApprove: false,
       });
 
       await orchestrator.start(project.id);
@@ -469,6 +470,7 @@ describe('Phase 4 Guards & Pipeline Orchestrator', () => {
         secretStore: new SecretStore(root, fakeSecretBackend),
         logger,
         getWindow: () => null,
+        autoResumeOnApprove: false,
       });
 
       const manualRes = await handlers.scriptSaveManual({

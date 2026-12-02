@@ -12,7 +12,6 @@ import type { TtsProvider, TtsSynthesizeRequest, TtsSynthesizeResult } from './t
 const TICKS_PER_MS = 10_000;
 const MIN_VALID_MP3_BYTES = 512;
 const EDGE_RETRY_DELAYS_MS = [250, 500, 900, 1400, 2000];
-const EDGE_FALLBACK_RETRY_DELAYS_MS = [300];
 const MAX_SINGLE_EDGE_CHARS = 300;
 
 interface EdgeWordBoundaryItem {
@@ -126,13 +125,6 @@ async function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
     }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
   });
-}
-
-function resolveVietnameseMultilingualFallback(voice: string): string | null {
-  if (!/^vi-VN-/i.test(voice)) {
-    return null;
-  }
-  return /NamMinh/i.test(voice) ? 'en-US-AndrewMultilingualNeural' : 'en-US-AvaMultilingualNeural';
 }
 
 async function synthesizeEdgeToFileOnce(params: {
@@ -257,30 +249,6 @@ async function runSingleEdgeChunk(params: {
     if (primaryErr instanceof AppError && primaryErr.code === 'RENDER_CANCELLED') {
       throw primaryErr;
     }
-    const primaryMsg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-    const fallbackVoice = resolveVietnameseMultilingualFallback(params.voice);
-    if (fallbackVoice && /Stream closed before the synthesis completed/i.test(primaryMsg)) {
-      try {
-        const fbRes = await attemptEdgeVoiceWithRetries({
-          text: params.text,
-          voice: fallbackVoice,
-          ratePercent,
-          dirPrefix: 'fallback',
-          retryDelaysMs: EDGE_FALLBACK_RETRY_DELAYS_MS,
-          tmpDir: params.tmpDir,
-          signal: params.signal,
-        });
-        return {
-          ...fbRes,
-          warning: `Edge voice ${params.voice} unavailable; fell back to ${fallbackVoice}`,
-        };
-      } catch (fallbackErr) {
-        if (fallbackErr instanceof AppError && fallbackErr.code === 'RENDER_CANCELLED') {
-          throw fallbackErr;
-        }
-        throw new AppError('TTS_PROVIDER_FAILED', { provider: 'edge' }, fallbackErr);
-      }
-    }
     throw new AppError('TTS_PROVIDER_FAILED', { provider: 'edge' }, primaryErr);
   }
 }
@@ -291,24 +259,10 @@ export const edgeTtsProvider: TtsProvider = {
     ssml: true,
     wordTimestamps: true,
     offline: false,
+    // Vietnamese narration is VieNeu-TTS only; Edge exposes English voices.
     voices: (lang) =>
       lang === 'vi'
-        ? [
-            { id: 'vi-VN-HoaiMyNeural', name: 'Hoài My (Nữ)', lang: 'vi', gender: 'female' },
-            { id: 'vi-VN-NamMinhNeural', name: 'Nam Minh (Nam)', lang: 'vi', gender: 'male' },
-            {
-              id: 'en-US-AvaMultilingualNeural',
-              name: 'Ava Đa ngôn ngữ (Nữ — VI+EN)',
-              lang: 'vi',
-              gender: 'female',
-            },
-            {
-              id: 'en-US-AndrewMultilingualNeural',
-              name: 'Andrew Đa ngôn ngữ (Nam — VI+EN)',
-              lang: 'vi',
-              gender: 'male',
-            },
-          ]
+        ? []
         : [
             { id: 'en-US-AndrewNeural', name: 'Andrew (Male)', lang: 'en', gender: 'male' },
             { id: 'en-US-AvaNeural', name: 'Ava (Female)', lang: 'en', gender: 'female' },
@@ -332,8 +286,13 @@ export const edgeTtsProvider: TtsProvider = {
   },
 
   async synthesize(req: TtsSynthesizeRequest, signal: AbortSignal): Promise<TtsSynthesizeResult> {
-    const voice =
-      req.voice?.trim() || (req.lang === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural');
+    if (req.lang === 'vi') {
+      throw new AppError('TTS_PROVIDER_FAILED', {
+        provider: 'edge',
+        reason: 'vietnamese_voices_removed_use_vieneu',
+      });
+    }
+    const voice = req.voice?.trim() || 'en-US-AndrewNeural';
     const displayTokens =
       req.displayTokens && req.displayTokens.length > 0
         ? req.displayTokens

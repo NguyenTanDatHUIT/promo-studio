@@ -18,6 +18,7 @@ export interface WizardStepImagesProps {
   onChange: (patch: Partial<WizardDraft>) => void;
   onSourceAdded: (summary: IngestedSourceSummary) => void;
   onAssetUpdated: (asset: AssetRef) => void;
+  onAssetRemoved: (assetId: string) => void;
 }
 
 export function WizardStepImages({
@@ -25,7 +26,9 @@ export function WizardStepImages({
   onChange,
   onSourceAdded,
   onAssetUpdated,
+  onAssetRemoved,
 }: WizardStepImagesProps) {
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const { t } = useT();
   const [addingKind, setAddingKind] = useState<'logo' | 'product_image' | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -65,6 +68,19 @@ export function WizardStepImages({
       onSourceAdded(res.data);
     }
     setAddingKind(null);
+  };
+
+  const handleDeleteAsset = async (assetId: string) => {
+    if (!projectId) return;
+    setActionError(null);
+    setDeletingId(assetId);
+    const res = await ipc.removeInput({ projectId, assetId });
+    setDeletingId(null);
+    if (!res.ok) {
+      setActionError(extractFailure(res));
+      return;
+    }
+    onAssetRemoved(assetId);
   };
 
   const handleRemoveBg = async (assetId: string, confirmDownload = false) => {
@@ -231,20 +247,30 @@ export function WizardStepImages({
                       )}
                     </div>
 
-                    {asset.kind === 'product_image' && (
+                    <div className="row-wrap">
+                      {asset.kind === 'product_image' && (
+                        <Button
+                          size="sm"
+                          loading={removingId === asset.id}
+                          onClick={() => void handleRemoveBg(asset.id, false)}
+                        >
+                          <Icon name="sparkles" size={15} />
+                          <span>
+                            {removingId === asset.id
+                              ? t('wizard.removingBg')
+                              : t('wizard.removeBgBtn')}
+                          </span>
+                        </Button>
+                      )}
                       <Button
                         size="sm"
-                        loading={removingId === asset.id}
-                        onClick={() => void handleRemoveBg(asset.id, false)}
+                        variant="ghost"
+                        loading={deletingId === asset.id}
+                        onClick={() => void handleDeleteAsset(asset.id)}
                       >
-                        <Icon name="sparkles" size={15} />
-                        <span>
-                          {removingId === asset.id
-                            ? t('wizard.removingBg')
-                            : t('wizard.removeBgBtn')}
-                        </span>
+                        {t('wizard.sourceRemove')}
                       </Button>
-                    )}
+                    </div>
                   </div>
                 );
               })}

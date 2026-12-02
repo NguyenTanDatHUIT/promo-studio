@@ -18,16 +18,73 @@ export function distributeCaptionWordsFallback(text, startMs, endMs) {
   }));
 }
 
+const SENTENCE_END = /[.!?…]+["'”’)\]]*$/;
+const CLAUSE_END = /[,;:，；：–—-]+["'”’)\]]*$/;
+
+/**
+ * Chia danh sách từ thành các cụm phụ đề theo dấu câu:
+ * - luôn ngắt sau dấu kết câu (. ! ? …);
+ * - nếu câu dài hơn maxWords thì ưu tiên ngắt ở dấu phẩy/chấm phẩy (cụm >= minWords);
+ * - không có dấu phẩy phù hợp thì ngắt ở maxWords; tránh để cụm cuối chỉ còn 1 từ.
+ */
+export function chunkCaptionWords(words, opts = {}) {
+  const maxWords = Math.max(3, opts.maxWords || 6);
+  const minWords = Math.max(2, Math.min(opts.minWords || 3, maxWords - 1));
+
+  // 1) tách theo câu
+  const sentences = [];
+  let cur = [];
+  for (const w of words) {
+    cur.push(w);
+    if (SENTENCE_END.test(String(w.word || '').trim())) {
+      sentences.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) sentences.push(cur);
+
+  // 2) tách câu dài thành các cụm
+  const chunks = [];
+  for (const sentence of sentences) {
+    let start = 0;
+    while (sentence.length - start > maxWords) {
+      const limit = start + maxWords;
+      let cut = -1;
+      for (let i = limit - 1; i >= start + minWords - 1; i--) {
+        if (CLAUSE_END.test(String(sentence[i].word || '').trim())) {
+          cut = i + 1;
+          break;
+        }
+      }
+      if (cut === -1) {
+        // chia cân bằng để không dư lại 1 từ lẻ
+        const remaining = sentence.length - start;
+        const parts = Math.ceil(remaining / maxWords);
+        cut = start + Math.ceil(remaining / parts);
+      }
+      chunks.push(sentence.slice(start, cut));
+      start = cut;
+    }
+    const tail = sentence.slice(start);
+    if (tail.length === 1 && chunks.length > 0 && chunks[chunks.length - 1].length < maxWords + 1) {
+      const prev = chunks[chunks.length - 1];
+      // chỉ gộp nếu cụm trước cùng câu (không kết thúc bằng dấu kết câu)
+      if (!SENTENCE_END.test(String(prev[prev.length - 1].word || '').trim())) {
+        prev.push(tail[0]);
+        continue;
+      }
+    }
+    if (tail.length) chunks.push(tail);
+  }
+  return chunks;
+}
+
 export function createKaraokeCaption(zoneEl, words = [], opts = {}) {
   if (!zoneEl) {
     return { seek() {} };
   }
 
-  const chunkSize = Math.max(4, Math.min(6, opts.chunkSize || 5));
-  const chunks = [];
-  for (let i = 0; i < words.length; i += chunkSize) {
-    chunks.push(words.slice(i, i + chunkSize));
-  }
+  const chunks = chunkCaptionWords(words, { maxWords: opts.maxWordsVisible || 6 });
 
   zoneEl.textContent = '';
   const pillEl = document.createElement('div');
@@ -79,16 +136,8 @@ export function createKaraokeCaption(zoneEl, words = [], opts = {}) {
         chunkIdx = chunks.length - 1;
       }
 
+      // Phụ đề hiển thị theo cụm từ cố định, không tô sáng chữ đang đọc.
       renderChunk(chunkIdx);
-
-      for (const item of activeItems) {
-        item.el.classList.remove('is-spoken', 'is-past');
-        if (tMs >= item.word.startMs && tMs <= item.word.endMs) {
-          item.el.classList.add('is-spoken');
-        } else if (tMs > item.word.endMs) {
-          item.el.classList.add('is-past');
-        }
-      }
     },
   };
 }

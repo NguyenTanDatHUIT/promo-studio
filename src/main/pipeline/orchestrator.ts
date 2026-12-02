@@ -28,7 +28,7 @@ import { ProjectsRepo } from '../db/repos/projectsRepo';
 import { RendersRepo } from '../db/repos/rendersRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
 import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
-import { mixAudioTracks, TtsService } from '../media';
+import { DEFAULT_EN_VOICE, DEFAULT_VI_VOICE, mixAudioTracks, TtsService } from '../media';
 import type { ComposeRequest, RenderEngine } from '../render/RenderEngine';
 import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
 import { loadThemeById } from '../render/themeResolver';
@@ -39,7 +39,13 @@ import {
   readStepCache,
   writeStepCacheFile,
 } from './cache';
-import { assertApprovedForNode, buildNormalizeContext, isProductionNode } from './gates';
+import { evaluateStoryboardGuard } from '../agents/guards';
+import {
+  assertApprovedForNode,
+  assertCanApproveScript,
+  buildNormalizeContext,
+  isProductionNode,
+} from './gates';
 
 export interface PipelineRunDeps {
   db: DatabaseSync;
@@ -205,6 +211,87 @@ export class PipelineOrchestrator {
     await this.runFrom(projectId, node);
   }
 
+  /**
+   * Chế độ miễn duyệt: tự ghi bản duyệt lời thoại khi KHÔNG có lỗi chặn (blocker/thuật ngữ chưa xử lý).
+   * Trả về false nếu cần người dùng xem lại.
+   */
+  private tryAutoApproveScript(
+    projectId: string,
+    input: ProjectInput,
+    settings: AppSettings,
+  ): boolean {
+    try {
+      const artifacts = new ArtifactsRepo(this.db);
+      const art = artifacts.getLatest<Script>(projectId, 'script');
+      if (!art) return false;
+      const review = artifacts.getLatestReview(projectId, 'script', art.version);
+      assertCanApproveScript({
+        db: this.db,
+        projectId,
+        script: art.data,
+        input,
+        review: (review?.data as ReviewReport | undefined) ?? null,
+        settings,
+      });
+      const approved: Script = { ...art.data, status: 'approved', approvedVersion: art.version };
+      artifacts.updateStatus({
+        projectId,
+        kind: 'script',
+        version: art.version,
+        status: 'approved',
+        data: approved,
+      });
+      new ApprovalsRepo(this.db).record({
+        projectId,
+        gate: 'script_approval',
+        version: art.version,
+        decision: 'approved',
+      });
+      this.emit(projectId, {
+        type: 'node',
+        projectId,
+        node: 'script_approval',
+        state: 'done',
+        at: Date.now(),
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Tự duyệt storyboard khi guard không có blocker và bản review (nếu có) đã đạt. */
+  private tryAutoApproveStoryboard(
+    projectId: string,
+    version: number,
+    input: ProjectInput,
+    settings: AppSettings,
+  ): boolean {
+    try {
+      const artifacts = new ArtifactsRepo(this.db);
+      const sb = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
+      const script = artifacts.getLatest<Script>(projectId, 'script');
+      if (!sb || !script || sb.version !== version) return false;
+      const issues = evaluateStoryboardGuard(sb.data, script.data, input, undefined, settings.uiLanguage);
+      if (issues.some((i) => i.severity === 'blocker')) return false;
+      const review = artifacts.getLatestReview(projectId, 'storyboard', version)?.data as
+        | ReviewReport
+        | undefined;
+      if (review && (!review.passed || review.issues.some((i) => i.severity === 'blocker' || i.severity === 'major'))) {
+        return false;
+      }
+      new ApprovalsRepo(this.db).record({
+        projectId,
+        gate: 'storyboard_approval',
+        version,
+        decision: 'approved',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async runFrom(projectId: string, startNode: NodeId): Promise<void> {
     if (this.activeControllers.has(projectId)) {
       throw new AppError('INTERNAL', { reason: 'Pipeline already running for project' });
@@ -287,6 +374,19 @@ export class PipelineOrchestrator {
           to: 'script_approval',
           active: true,
         });
+
+        if (settings.autoApproveAll && passed && this.tryAutoApproveScript(projectId, input, settings)) {
+          this.emitLog(projectId, 'script_approval', 'info', `Script v${version} auto-approved (auto-approve is on).`);
+          currentNode = 'script_approval';
+        } else {
+          if (settings.autoApproveAll) {
+            this.emitLog(
+              projectId,
+              'script_approval',
+              'warn',
+              'Auto-approve skipped: the script has review issues that need your attention.',
+            );
+          }
         this.emit(projectId, {
           type: 'node',
           projectId,
@@ -309,6 +409,7 @@ export class PipelineOrchestrator {
         });
         projects.updateState(projectId, 'waiting', 'script_approval');
         return;
+        }
       }
 
       if (currentNode === 'script_approval') {
@@ -350,7 +451,36 @@ export class PipelineOrchestrator {
           active: true,
         });
 
-        if (settings.reviewStoryboard) {
+        const sbAutoApproved =
+          settings.reviewStoryboard &&
+          settings.autoApproveAll &&
+          this.tryAutoApproveStoryboard(projectId, sbVersion, input, settings);
+        if (sbAutoApproved) {
+          this.emitLog(projectId, 'storyboard_approval', 'info', `Storyboard v${sbVersion} auto-approved (auto-approve is on).`);
+          this.emit(projectId, {
+            type: 'node',
+            projectId,
+            node: 'storyboard_approval',
+            state: 'done',
+            at: Date.now(),
+          });
+          this.emit(projectId, {
+            type: 'edge',
+            projectId,
+            from: 'storyboard_approval',
+            to: 'voice',
+            active: true,
+          });
+          currentNode = 'voice';
+        } else if (settings.reviewStoryboard) {
+          if (settings.autoApproveAll) {
+            this.emitLog(
+              projectId,
+              'storyboard_approval',
+              'warn',
+              'Auto-approve skipped: the storyboard has issues that need your attention.',
+            );
+          }
           this.emit(projectId, {
             type: 'node',
             projectId,
@@ -374,21 +504,23 @@ export class PipelineOrchestrator {
           return;
         }
 
-        this.emit(projectId, {
-          type: 'node',
-          projectId,
-          node: 'storyboard_approval',
-          state: 'skipped',
-          at: Date.now(),
-        });
-        this.emit(projectId, {
-          type: 'edge',
-          projectId,
-          from: 'storyboard_approval',
-          to: 'voice',
-          active: true,
-        });
-        currentNode = 'voice';
+        if (!sbAutoApproved) {
+          this.emit(projectId, {
+            type: 'node',
+            projectId,
+            node: 'storyboard_approval',
+            state: 'skipped',
+            at: Date.now(),
+          });
+          this.emit(projectId, {
+            type: 'edge',
+            projectId,
+            from: 'storyboard_approval',
+            to: 'voice',
+            active: true,
+          });
+          currentNode = 'voice';
+        }
       }
 
       if (
@@ -878,7 +1010,7 @@ export class PipelineOrchestrator {
     const providerId: VoiceEngineId = settings.voiceEngine;
     const defaultVoice =
       settings.voiceId ||
-      (scriptArt.data.language === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural');
+      (scriptArt.data.language === 'vi' ? DEFAULT_VI_VOICE : DEFAULT_EN_VOICE);
 
     if (providerId === 'mock') {
       this.emitLog(
@@ -940,6 +1072,15 @@ export class PipelineOrchestrator {
 
     eventsRepo.finishNodeRun({ id: voiceRunId, state: 'done' });
     this.emitLog(projectId, 'voice', 'info', `Generated ${ttsOut.clips.length} voice clips.`);
+    const voiceSec = ttsOut.totalDurationMs / 1000;
+    if (input.targetDurationSec > 0 && voiceSec < input.targetDurationSec * 0.75) {
+      this.emitLog(
+        projectId,
+        'voice',
+        'warn',
+        `Voice-over is ${voiceSec.toFixed(1)}s, much shorter than the ${input.targetDurationSec}s target; the video will be ~${(voiceSec + 1.2).toFixed(1)}s. Add more narration if you need the full length.`,
+      );
+    }
     this.emit(projectId, { type: 'node', projectId, node: 'voice', state: 'done', at: Date.now() });
     this.emit(projectId, { type: 'edge', projectId, from: 'voice', to: 'align', active: true });
 

@@ -183,6 +183,34 @@ export class ProjectsRepo {
     return true;
   }
 
+  /** Cập nhật thông tin khai báo ban đầu (giữ nguyên slug/thư mục). */
+  updateDetails(id: string, input: ProjectCreateParsed): ProjectSummary {
+    if (!this.getById(id)) {
+      throw new AppError('INPUT_EMPTY', { projectId: id });
+    }
+    const now = Date.now();
+    withTransaction(this.db, () => {
+      this.db
+        .prepare(
+          `UPDATE projects SET name = ?, language = ?, theme_id = ?, formats_json = ?,
+             duration_sec = ?, tone = ?, updated_at = ? WHERE id = ?`,
+        )
+        .run(
+          input.name,
+          input.language,
+          input.themeId,
+          JSON.stringify(input.formats),
+          input.durationSec,
+          input.tone,
+          now,
+          id,
+        );
+    });
+    const updated = this.getById(id);
+    if (!updated) throw new AppError('DB_ERROR');
+    return updated;
+  }
+
   updateState(id: string, status: ProjectSummary['status'], currentNode?: NodeId | null): void {
     const now = Date.now();
     withTransaction(this.db, () => {

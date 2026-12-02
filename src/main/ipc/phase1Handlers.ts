@@ -10,6 +10,7 @@ import {
   CliTestInputSchema,
   IPC_CHANNELS,
   ProjectCreateInputSchema,
+  ProjectUpdateInputSchema,
   type CliDetectEntry,
 } from '../../shared/ipc-contract';
 import type { ProjectsRepo } from '../db/repos/projectsRepo';
@@ -212,6 +213,17 @@ export function createPhase1Handlers(deps: Phase1IpcDeps): Record<string, (rawPa
       (input) => {
         const settings = settingsRepo.get();
         const project = projectsRepo.create(input, settings.projectsDir);
+        return { project };
+      },
+    ),
+
+    [IPC_CHANNELS.PROJECT_UPDATE]: wrapTypedHandler(
+      IPC_CHANNELS.PROJECT_UPDATE,
+      ProjectUpdateInputSchema,
+      logger,
+      (input) => {
+        const { projectId, ...fields } = input;
+        const project = projectsRepo.updateDetails(projectId, fields);
         return { project };
       },
     ),

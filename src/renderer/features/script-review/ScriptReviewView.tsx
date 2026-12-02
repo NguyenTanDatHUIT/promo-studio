@@ -141,9 +141,10 @@ export function ScriptReviewView() {
       return;
     }
     addToast({ tone: 'success', title: t('review.script.approvedToast') });
-    await loadScript();
     await refreshProjects();
-  }, [activeProjectId, addToast, canApprove, loadScript, refreshProjects, script, t]);
+    // Pipeline tự chạy tiếp sau khi duyệt; chuyển sang màn Tiến trình để theo dõi.
+    await openProjectWorkspace(activeProjectId, 'workflow');
+  }, [activeProjectId, addToast, canApprove, openProjectWorkspace, refreshProjects, script, t]);
 
   useEffect(() => {
     if (!script) return;

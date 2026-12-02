@@ -59,7 +59,8 @@
   padding: 26px 32px;
   border-radius: var(--radius, 24px);
   background: var(--c-surface);
-  border: 2px solid color-mix(in srgb, var(--c-danger) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-danger) 22%, transparent);
+  border-left: 8px solid var(--c-danger);
   box-shadow: var(--shadow);
 }
 

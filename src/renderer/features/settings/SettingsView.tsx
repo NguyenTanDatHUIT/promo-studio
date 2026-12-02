@@ -170,6 +170,25 @@ export function SettingsView() {
                 </button>
               </div>
 
+              <div className="switch-row">
+                <div className="stack-xs">
+                  <strong id="label-auto-approve">{t('settings.video.autoApprove')}</strong>
+                  <span className="field__hint">{t('settings.video.autoApproveHint')}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.autoApproveAll}
+                  aria-labelledby="label-auto-approve"
+                  className="switch"
+                  onClick={() => {
+                    void updateSettings({ autoApproveAll: !settings.autoApproveAll }, true);
+                  }}
+                >
+                  <span className="switch__thumb" />
+                </button>
+              </div>
+
               <ErrorBanner tone="info" message={t('settings.video.reviewScriptLocked')} />
             </div>
           </Card>

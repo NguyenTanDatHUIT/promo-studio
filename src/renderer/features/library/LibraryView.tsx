@@ -13,6 +13,7 @@ export function LibraryView() {
   const { t, tError } = useT();
   const projects = useAppStore((s) => s.projects);
   const setActiveView = useAppStore((s) => s.setActiveView);
+  const startEditProject = useAppStore((s) => s.startEditProject);
   const setOnboardingOpen = useAppStore((s) => s.setOnboardingOpen);
   const openFolder = useAppStore((s) => s.openFolder);
   const deleteProject = useAppStore((s) => s.deleteProject);
@@ -351,6 +352,14 @@ export function LibraryView() {
                         onClick={() => void openProjectWorkspace(project.id, 'workflow')}
                       >
                         {t('library.menu.openWorkflow')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={project.status === 'running'}
+                        onClick={() => startEditProject(project.id)}
+                      >
+                        {t('library.action.editInfo')}
                       </Button>
                       {project.status !== 'done' && (
                         <Button

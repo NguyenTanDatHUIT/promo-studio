@@ -57,6 +57,7 @@ interface AppState {
   liveEvents: WorkflowEvent[];
   streamConnected: boolean;
   activeView: AppView;
+  wizardEditProjectId: string | null;
   settingsTab: SettingsTabId;
   onboardingOpen: boolean;
   sidebarCollapsed: boolean;
@@ -80,6 +81,8 @@ interface AppState {
   openFolder: (folderPath: string) => Promise<void>;
   setActiveProjectId: (projectId: string | null) => void;
   setActiveView: (view: AppView) => void;
+  /** Mở wizard ở chế độ chỉnh sửa thông tin của dự án đã tạo. */
+  startEditProject: (projectId: string) => void;
   setSettingsTab: (tab: SettingsTabId) => void;
   setOnboardingOpen: (open: boolean) => void;
   toggleSidebar: () => void;
@@ -105,6 +108,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   liveEvents: [],
   streamConnected: true,
   activeView: 'library',
+  wizardEditProjectId: null,
   settingsTab: 'general',
   onboardingOpen: false,
   sidebarCollapsed: false,
@@ -358,7 +362,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setActiveProjectId: (projectId) => set({ activeProjectId: projectId }),
-  setActiveView: (view) => set({ activeView: view }),
+  setActiveView: (view) =>
+    set(view === 'wizard' ? { activeView: view, wizardEditProjectId: null } : { activeView: view }),
+  startEditProject: (projectId) =>
+    set({ wizardEditProjectId: projectId, activeProjectId: projectId, activeView: 'wizard' }),
   setSettingsTab: (tab) => set({ settingsTab: tab }),
   setOnboardingOpen: (open) => set({ onboardingOpen: open }),
   toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),

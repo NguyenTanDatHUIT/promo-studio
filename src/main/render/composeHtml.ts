@@ -102,6 +102,9 @@ html, body {
 `;
 }
 
+/** Nhịp kết sau câu thoại cuối (giây) để cảnh CTA không bị cắt đột ngột. */
+export const OUTRO_TAIL_SEC = 1.2;
+
 function collectCaptions(req: ComposeRequest): { words: WordTiming[]; durationSec: number } {
   const words: WordTiming[] = [];
   let maxEndMs = 0;
@@ -117,7 +120,11 @@ function collectCaptions(req: ComposeRequest): { words: WordTiming[]; durationSe
   }
 
   words.sort((a, b) => a.startMs - b.startMs);
-  const durationSec = Math.max(req.script.estimatedSec, maxEndMs / 1000);
+  // Khi đã có giọng đọc thật, thời lượng video = hết lời thoại + một nhịp kết ngắn.
+  // Không dùng estimatedSec (ước tính) vì sẽ kéo dài video với đoạn cuối im lặng.
+  const voiceEndSec = maxEndMs / 1000;
+  const durationSec =
+    voiceEndSec > 0 ? voiceEndSec + OUTRO_TAIL_SEC : req.script.estimatedSec;
   return { words, durationSec };
 }
 

@@ -87,6 +87,41 @@ export class IngestRepo {
       .all(projectId) as unknown as StoredInputRow[];
   }
 
+  deleteInput(projectId: string, inputId: string): boolean {
+    return withTransaction(this.db, () => {
+      const res = this.db
+        .prepare('DELETE FROM inputs WHERE project_id = ? AND id = ?')
+        .run(projectId, inputId);
+      return Number(res.changes) > 0;
+    });
+  }
+
+  /** Xoá asset khỏi DB, trả về đường dẫn tương đối để caller xoá file. */
+  deleteAsset(projectId: string, assetId: string): string | null {
+    return withTransaction(this.db, () => {
+      const row = this.db
+        .prepare('SELECT rel_path FROM assets WHERE project_id = ? AND id = ?')
+        .get(projectId, assetId) as { rel_path: string } | undefined;
+      if (!row) return null;
+      this.db.prepare('DELETE FROM assets WHERE project_id = ? AND id = ?').run(projectId, assetId);
+      return row.rel_path;
+    });
+  }
+
+  getLatestProjectInput(projectId: string): unknown | null {
+    const row = this.db
+      .prepare(
+        "SELECT json FROM artifacts WHERE project_id = ? AND kind = 'project_input' ORDER BY version DESC LIMIT 1",
+      )
+      .get(projectId) as { json: string } | undefined;
+    if (!row) return null;
+    try {
+      return JSON.parse(row.json) as unknown;
+    } catch {
+      return null;
+    }
+  }
+
   findAssetBySha256(projectId: string, sha256: string): AssetRef | null {
     const row = this.db
       .prepare('SELECT * FROM assets WHERE project_id = ? AND sha256 = ?')

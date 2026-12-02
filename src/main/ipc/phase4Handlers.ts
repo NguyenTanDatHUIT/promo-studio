@@ -49,7 +49,7 @@ import { ProjectsRepo } from '../db/repos/projectsRepo';
 import { PronunciationRepo } from '../db/repos/pronunciationRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
 import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
-import { findLinesAffectedByTerm, TtsService } from '../media';
+import { DEFAULT_EN_VOICE, DEFAULT_VI_VOICE, findLinesAffectedByTerm, TtsService } from '../media';
 import { computeStepInputHash } from '../pipeline/cache';
 import {
   assertApprovedForNode,
@@ -69,6 +69,8 @@ export interface Phase4IpcDeps {
   logger: Logger;
   getWindow: () => BrowserWindow | null;
   ttsService?: TtsService;
+  /** Tự chạy tiếp pipeline sau khi duyệt lời thoại/cảnh. Mặc định bật; test tắt để tự điều khiển. */
+  autoResumeOnApprove?: boolean;
 }
 
 function wrapHandler<TOut, TRes>(
@@ -150,6 +152,11 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
   const clipsRepo = new VoiceClipsRepo(db);
   const ttsService =
     deps.ttsService ?? new TtsService({ getElevenLabsKey: () => secretStore.getSecret('elevenlabs') });
+
+  const resumeAfterApproval = (projectId: string): void => {
+    if (deps.autoResumeOnApprove === false || orchestrator.isRunning(projectId)) return;
+    launchAsync(projectId, () => orchestrator.resume(projectId));
+  };
 
   const launchAsync = (projectId: string, fn: () => Promise<void>): void => {
     void fn().catch((err) => {
@@ -389,6 +396,8 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         };
         eventsRepo.appendEvent(projectId, doneEvent);
         deps.getWindow()?.webContents.send(IPC_CHANNELS.WORKFLOW_EVENT, doneEvent);
+        // Duyệt lời thoại xong thì chạy tiếp tạo storyboard.
+        resumeAfterApproval(projectId);
 
         return { script: approvedScript, approval };
       },
@@ -648,6 +657,8 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         };
         eventsRepo.appendEvent(projectId, doneEvent);
         deps.getWindow()?.webContents.send(IPC_CHANNELS.WORKFLOW_EVENT, doneEvent);
+        // Duyệt xong thì chạy tiếp ngay (giọng đọc → dựng → xuất), không cần bấm "Tiếp tục chạy".
+        resumeAfterApproval(projectId);
         return { approval };
       },
     ),
@@ -690,7 +701,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         const voice =
           input.voice ||
           settings.voiceId ||
-          (lang === 'vi' ? 'vi-VN-HoaiMyNeural' : 'en-US-AndrewNeural');
+          (lang === 'vi' ? DEFAULT_VI_VOICE : DEFAULT_EN_VOICE);
         const normCtx = buildNormalizeContext(db, input.projectId, settings);
 
         const res = await ttsService.previewLine({

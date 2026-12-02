@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import dns from 'node:dns/promises';
 import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
@@ -22,6 +23,14 @@ export const MAX_HTML_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 export const MAX_REDIRECTS = 5;
 export const MAX_PAGE_IMAGES = 6;
+/** Giới hạn cứng số trang con được đọc thêm cho mỗi link (không tính trang chính). */
+export const MAX_CRAWL_PAGES = 8;
+export const MAX_COMBINED_TEXT_CHARS = 40_000;
+
+const SKIP_LINK_EXT =
+  /\.(pdf|docx?|xlsx?|pptx?|zip|rar|7z|png|jpe?g|gif|webp|svg|ico|mp4|mp3|webm|css|js|json|xml|exe|msi|dmg|apk)(\?|$)/i;
+const SKIP_LINK_PATH =
+  /(login|log-in|signin|sign-in|signup|sign-up|register|dang-nhap|dang-ky|cart|checkout|gio-hang|thanh-toan|logout|privacy|terms|cookie|chinh-sach|dieu-khoan|\/wp-admin|\/cdn-cgi)/i;
 
 export interface UrlDnsLookupResult {
   address: string;
@@ -33,6 +42,8 @@ export type DnsLookupFn = (hostname: string) => Promise<UrlDnsLookupResult[]>;
 export interface IngestUrlOptions {
   captureScreenshots?: boolean;
   screenshotsDir?: string;
+  /** Số trang tối đa được đọc (gồm trang chính). 1 = chỉ trang được nhập. */
+  crawlMaxPages?: number;
   useHeadlessFallback?: boolean;
   signal?: AbortSignal;
   /** @internal Test hook to verify DNS rebinding without live DNS. */
@@ -65,6 +76,13 @@ export interface IngestUrlResult {
   detectedFonts: string[];
   screenshots: IngestUrlScreenshot[];
   usedHeadless: boolean;
+  /** Các trang đã đọc (trang chính đứng đầu). */
+  pages?: Array<{ url: string; title: string }>;
+}
+
+interface ExtractedLink {
+  href: string;
+  inNav: boolean;
 }
 
 const BLOCKED_HOSTNAMES = new Set(['localhost', 'localhost.localdomain', 'ip6-localhost', 'ip6-loopback']);
@@ -431,8 +449,16 @@ function extractFromHtml(html: string, baseUrl: string): {
   imageUrls: string[];
   themeColor?: string;
   detectedFonts: string[];
+  links: ExtractedLink[];
 } {
   const $ = cheerio.load(html);
+
+  const links: ExtractedLink[] = [];
+  $('a[href]').each((_, el) => {
+    const href = resolveAbsoluteUrl($(el).attr('href'), baseUrl);
+    if (!href) return;
+    links.push({ href, inNav: $(el).closest('nav, header, [role="navigation"]').length > 0 });
+  });
 
   const title = cleanExtractedText($('title').first().text() || $('h1').first().text());
   const description = cleanExtractedText(
@@ -499,12 +525,67 @@ function extractFromHtml(html: string, baseUrl: string): {
     imageUrls: Array.from(imageSet).slice(0, MAX_PAGE_IMAGES),
     themeColor,
     detectedFonts: Array.from(fontSet).slice(0, 6),
+    links,
   };
+}
+
+function sameSite(a: URL, b: URL): boolean {
+  const strip = (h: string): string => h.toLowerCase().replace(/^www\./, '');
+  return strip(a.hostname) === strip(b.hostname);
+}
+
+function normalizeForCompare(u: URL): string {
+  const copy = new URL(u.toString());
+  copy.hash = '';
+  const p = copy.pathname.replace(/\/+$/, '') || '/';
+  return `${copy.protocol}//${copy.host.toLowerCase().replace(/^www\./, '')}${p}${copy.search}`;
+}
+
+/** Chọn các trang con cùng website, ưu tiên link trong menu và đường dẫn ngắn. */
+export function selectCrawlLinks(
+  baseUrl: string,
+  links: readonly ExtractedLink[],
+  limit: number,
+  alreadySeen: ReadonlySet<string> = new Set(),
+): string[] {
+  let base: URL;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    return [];
+  }
+  const seen = new Set<string>([normalizeForCompare(base), ...alreadySeen]);
+  const scored: Array<{ url: string; score: number }> = [];
+  for (const link of links) {
+    let u: URL;
+    try {
+      u = new URL(link.href);
+    } catch {
+      continue;
+    }
+    if (!sameSite(u, base)) continue;
+    if (SKIP_LINK_EXT.test(u.pathname) || SKIP_LINK_PATH.test(u.pathname)) continue;
+    const key = normalizeForCompare(u);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const depth = u.pathname.split('/').filter(Boolean).length;
+    scored.push({ url: u.toString(), score: (link.inNav ? 0 : 10) + depth + (u.search ? 3 : 0) });
+  }
+  scored.sort((x, y) => x.score - y.score);
+  return scored.slice(0, Math.max(0, limit)).map((s) => s.url);
+}
+
+function screenshotPrefix(url: string): string {
+  return createHash('sha1').update(url).digest('hex').slice(0, 8);
 }
 
 async function fetchViaHeadlessBrowser(
   targetUrl: string,
   options: IngestUrlOptions,
+  capture: { screenshots: boolean; mobile: boolean } = {
+    screenshots: Boolean(options.captureScreenshots),
+    mobile: true,
+  },
 ): Promise<{ html: string; finalUrl: string; screenshots: IngestUrlScreenshot[] }> {
   const executablePath = getChromiumHeadlessPath();
   const browser = await chromium.launch({
@@ -552,19 +633,23 @@ async function fetchViaHeadlessBrowser(
       const html = await page.content();
       const finalUrl = page.url();
 
-      if (options.captureScreenshots && options.screenshotsDir) {
+      if (capture.screenshots && options.screenshotsDir) {
         if (!existsSync(options.screenshotsDir)) {
           mkdirSync(options.screenshotsDir, { recursive: true });
         }
-        const desktopPath = path.join(options.screenshotsDir, 'page-desktop.png');
+        // Tên file theo từng URL để nhiều link không ghi đè ảnh chụp của nhau.
+        const prefix = screenshotPrefix(finalUrl);
+        const desktopPath = path.join(options.screenshotsDir, `page-${prefix}-desktop.png`);
         await page.screenshot({ path: desktopPath, fullPage: false });
         screenshots.push({ kind: 'desktop', path: desktopPath, width: 1280, height: 800 });
 
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.waitForTimeout(250);
-        const mobilePath = path.join(options.screenshotsDir, 'page-mobile.png');
-        await page.screenshot({ path: mobilePath, fullPage: false });
-        screenshots.push({ kind: 'mobile', path: mobilePath, width: 390, height: 844 });
+        if (capture.mobile) {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.waitForTimeout(250);
+          const mobilePath = path.join(options.screenshotsDir, `page-${prefix}-mobile.png`);
+          await page.screenshot({ path: mobilePath, fullPage: false });
+          screenshots.push({ kind: 'mobile', path: mobilePath, width: 390, height: 844 });
+        }
       }
 
       return { html, finalUrl, screenshots };
@@ -602,6 +687,7 @@ export async function ingestUrl(
 
   let finalUrl = staticFetch.finalUrl;
   let parsed = extractFromHtml(staticFetch.body.toString('utf8'), finalUrl);
+  const staticLinks = parsed.links;
   let usedHeadless = false;
   let screenshots: IngestUrlScreenshot[] = [];
 
@@ -627,9 +713,75 @@ export async function ingestUrl(
     }
   }
 
-  const combinedText = cleanExtractedText(
-    [parsed.title, parsed.description, parsed.text].filter(Boolean).join('\n'),
-  );
+  const mainSection = [parsed.title, parsed.description, parsed.text].filter(Boolean).join('\n');
+  const pages: Array<{ url: string; title: string }> = [{ url: finalUrl, title: parsed.title }];
+  const sections: string[] = [mainSection];
+  const imageUrls = [...parsed.imageUrls];
+
+  const crawlMax = Math.min(Math.max(1, options.crawlMaxPages ?? 1), MAX_CRAWL_PAGES + 1);
+  if (crawlMax > 1) {
+    const candidates = selectCrawlLinks(
+      finalUrl,
+      [...parsed.links, ...staticLinks],
+      crawlMax - 1,
+    );
+    let subIndex = 0;
+    for (const subUrl of candidates) {
+      if (options.signal?.aborted) break;
+      try {
+        const sub = await safeFetchBytes(subUrl, {
+          maxBytes: MAX_HTML_BYTES,
+          acceptMimePrefixes: ['text/html', 'application/xhtml+xml'],
+          timeoutMs: URL_FETCH_TIMEOUT_MS,
+          maxRedirects: MAX_REDIRECTS,
+          signal: options.signal,
+          dnsLookup: options.dnsLookup,
+          allowPrivateLoopbackForTest: options.allowPrivateLoopbackForTest,
+        });
+        let subParsed = extractFromHtml(sub.body.toString('utf8'), sub.finalUrl);
+        let subFinal = sub.finalUrl;
+        const wantShot = Boolean(options.captureScreenshots) && subIndex < 3;
+        if (
+          options.useHeadlessFallback !== false &&
+          (subParsed.text.length < 120 || wantShot)
+        ) {
+          try {
+            const r = await fetchViaHeadlessBrowser(subUrl, options, {
+              screenshots: wantShot,
+              mobile: false,
+            });
+            usedHeadless = true;
+            subFinal = r.finalUrl;
+            screenshots.push(...r.screenshots);
+            const rp = extractFromHtml(r.html, subFinal);
+            if (rp.text.length >= subParsed.text.length) subParsed = rp;
+          } catch {
+            // Giữ nội dung HTML tĩnh của trang con.
+          }
+        }
+        subIndex += 1;
+        const body = [subParsed.title, subParsed.description, subParsed.text]
+          .filter(Boolean)
+          .join('\n');
+        if (body.length < 40) continue;
+        pages.push({ url: subFinal, title: subParsed.title });
+        sections.push(`\n--- Trang: ${subParsed.title || subFinal} (${subFinal}) ---\n${body}`);
+        for (const img of subParsed.imageUrls) {
+          if (imageUrls.length < MAX_PAGE_IMAGES * 2 && !imageUrls.includes(img)) {
+            imageUrls.push(img);
+          }
+        }
+      } catch (err) {
+        if (err instanceof AppError && err.code === 'RENDER_CANCELLED') throw err;
+        warnings.push(`Không đọc được trang con: ${subUrl}`);
+      }
+    }
+    if (pages.length > 1) {
+      warnings.push(`Đã đọc ${pages.length} trang của website (trang chính + ${pages.length - 1} trang con).`);
+    }
+  }
+
+  const combinedText = cleanExtractedText(sections.join('\n')).slice(0, MAX_COMBINED_TEXT_CHARS);
   if (!combinedText) {
     throw new AppError('INPUT_EMPTY', { url: finalUrl });
   }
@@ -658,10 +810,11 @@ export async function ingestUrl(
     warnings: Array.from(new Set(warnings)),
     piiFindings: pii.findings,
     logoUrl: parsed.logoUrl,
-    imageUrls: parsed.imageUrls,
+    imageUrls,
     themeColor: parsed.themeColor,
     detectedFonts: parsed.detectedFonts,
     screenshots,
     usedHeadless,
+    pages,
   };
 }

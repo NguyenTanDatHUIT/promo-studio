@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Script, Storyboard } from '@shared/schemas';
-import { composeProjectHtml } from '../../src/main/render/composeHtml';
+import { composeProjectHtml, OUTRO_TAIL_SEC } from '../../src/main/render/composeHtml';
 import { buildPhase0SpikeRequest } from '../../src/main/render/spikeFixture';
 
 describe('Phase 0 Spike Compose & Schemas', () => {
@@ -19,7 +19,8 @@ describe('Phase 0 Spike Compose & Schemas', () => {
       const composed = await composeProjectHtml(req);
       expect(composed.width).toBe(1080);
       expect(composed.height).toBe(1920);
-      expect(composed.durationSec).toBe(15);
+      // 15s lời thoại + nhịp kết ngắn (không còn kéo dài theo estimatedSec).
+      expect(composed.durationSec).toBeCloseTo(15 + OUTRO_TAIL_SEC, 2);
       expect(existsSync(composed.indexHtmlPath)).toBe(true);
       expect(existsSync(composed.audioPath)).toBe(true);
       expect(existsSync(path.join(composed.dir, 'fonts', 'BeVietnamPro-Bold.ttf'))).toBe(true);

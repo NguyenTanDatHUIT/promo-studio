@@ -28,6 +28,8 @@ export interface StudioPreviewProps {
   onTogglePlay: () => void;
 }
 
+import { chunkAtWord } from './captionChunks';
+
 export function StudioPreview({
   selectedScene,
   selectedSceneIndex,
@@ -134,15 +136,8 @@ export function StudioPreview({
               {words.length === 0 ? (
                 <span>{t('studio.preview.noCaptions')}</span>
               ) : (
-                words.map((word, idx) => (
-                  <span
-                    key={`${word}-${idx}`}
-                    className={idx === activeWordIdx ? 'studio-karaoke-word--active' : undefined}
-                  >
-                    {word}
-                    {idx < words.length - 1 ? ' ' : ''}
-                  </span>
-                ))
+                // Hiện từng cụm 5 từ theo tiến độ, không tô sáng từ đang đọc (giống video xuất ra).
+                <span>{chunkAtWord(words, activeWordIdx)}</span>
               )}
             </div>
           </div>

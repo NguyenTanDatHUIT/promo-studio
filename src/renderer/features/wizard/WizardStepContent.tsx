@@ -11,6 +11,19 @@ export interface WizardStepContentProps {
   contentError: string | null;
   onChange: (patch: Partial<WizardDraft>) => void;
   onSourceAdded: (summary: IngestedSourceSummary) => void;
+  onSourceRemoved: (inputId: string) => void;
+}
+
+/** Tách nhiều link dán cùng lúc (xuống dòng, khoảng trắng, dấu phẩy, chấm phẩy). */
+export function parseUrlList(raw: string): string[] {
+  const out: string[] = [];
+  for (const part of raw.split(/[\s,;]+/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    if (!out.includes(withScheme)) out.push(withScheme);
+  }
+  return out;
 }
 
 export function WizardStepContent({
@@ -18,10 +31,15 @@ export function WizardStepContent({
   contentError,
   onChange,
   onSourceAdded,
+  onSourceRemoved,
 }: WizardStepContentProps) {
   const { t } = useT();
   const [urlInput, setUrlInput] = useState('');
   const [captureScreenshots, setCaptureScreenshots] = useState(true);
+  const [crawlSubpages, setCrawlSubpages] = useState(true);
+  const [crawlMaxPages, setCrawlMaxPages] = useState(6);
+  const [urlProgress, setUrlProgress] = useState<{ done: number; total: number } | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [savingBrief, setSavingBrief] = useState(false);
   const [addingUrl, setAddingUrl] = useState(false);
   const [addingDoc, setAddingDoc] = useState(false);
@@ -44,21 +62,45 @@ export function WizardStepContent({
   };
 
   const handleAddUrl = async () => {
-    if (!projectId || !urlInput.trim()) return;
+    const urls = parseUrlList(urlInput);
+    if (!projectId || urls.length === 0) return;
     setActionError(null);
     setAddingUrl(true);
-    const res = await ipc.addUrl({
-      projectId,
-      url: urlInput.trim(),
-      captureScreenshots,
-    });
+    const failed: string[] = [];
+    let lastError: UiErrorInfo | null = null;
+    for (let i = 0; i < urls.length; i++) {
+      setUrlProgress({ done: i, total: urls.length });
+      const res = await ipc.addUrl({
+        projectId,
+        url: urls[i]!,
+        captureScreenshots,
+        crawlMaxPages: crawlSubpages ? crawlMaxPages : 1,
+      });
+      if (!res.ok) {
+        failed.push(urls[i]!);
+        lastError = extractFailure(res);
+        continue; // một link lỗi không chặn các link còn lại
+      }
+      onSourceAdded(res.data);
+    }
+    setUrlProgress(null);
     setAddingUrl(false);
+    // Giữ lại các link lỗi trong ô nhập để người dùng sửa/thử lại.
+    setUrlInput(failed.join('\n'));
+    if (lastError) setActionError(lastError);
+  };
+
+  const handleRemoveSource = async (inputId: string) => {
+    if (!projectId) return;
+    setActionError(null);
+    setRemovingId(inputId);
+    const res = await ipc.removeInput({ projectId, inputId });
+    setRemovingId(null);
     if (!res.ok) {
       setActionError(extractFailure(res));
       return;
     }
-    setUrlInput('');
-    onSourceAdded(res.data);
+    onSourceRemoved(inputId);
   };
 
   const handlePickDocs = async () => {
@@ -124,29 +166,51 @@ export function WizardStepContent({
             <label htmlFor="wizard-url" className="field__label">
               {t('wizard.url')}
             </label>
-            <div className="row">
-              <input
-                id="wizard-url"
-                type="url"
-                className="input mono"
-                placeholder={t('wizard.urlPlaceholder')}
-                value={urlInput}
-                onChange={(event) => setUrlInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void handleAddUrl();
-                  }
-                }}
-              />
+            <textarea
+              id="wizard-url"
+              className="textarea mono"
+              rows={3}
+              placeholder={t('wizard.urlPlaceholder')}
+              value={urlInput}
+              onChange={(event) => setUrlInput(event.target.value)}
+            />
+            <div className="row-between">
+              <span className="field__hint">
+                {urlProgress
+                  ? t('wizard.urlProgress', { done: urlProgress.done + 1, total: urlProgress.total })
+                  : t('wizard.urlMultiHint')}
+              </span>
               <Button
                 loading={addingUrl}
-                disabled={!projectId || !urlInput.trim()}
+                disabled={!projectId || parseUrlList(urlInput).length === 0}
                 onClick={() => void handleAddUrl()}
               >
                 {addingUrl ? t('wizard.urlAdding') : t('wizard.urlAdd')}
               </Button>
             </div>
+            <label className="row" htmlFor="wizard-url-crawl">
+              <input
+                id="wizard-url-crawl"
+                type="checkbox"
+                checked={crawlSubpages}
+                onChange={(event) => setCrawlSubpages(event.target.checked)}
+              />
+              <span className="field__hint">{t('wizard.urlCrawl')}</span>
+              {crawlSubpages && (
+                <select
+                  className="select"
+                  aria-label={t('wizard.urlCrawlPages')}
+                  value={crawlMaxPages}
+                  onChange={(event) => setCrawlMaxPages(Number(event.target.value))}
+                >
+                  {[3, 6, 9].map((n) => (
+                    <option key={n} value={n}>
+                      {t('wizard.urlCrawlPagesN', { n })}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </label>
             <label className="row" htmlFor="wizard-url-screenshot">
               <input
                 id="wizard-url-screenshot"
@@ -193,6 +257,14 @@ export function WizardStepContent({
                       {t('wizard.sourcePiiCount', { n: src.piiFindings.length })}
                     </StatusBadge>
                   )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    loading={removingId === src.inputId}
+                    onClick={() => void handleRemoveSource(src.inputId)}
+                  >
+                    {t('wizard.sourceRemove')}
+                  </Button>
                 </div>
               }
             >

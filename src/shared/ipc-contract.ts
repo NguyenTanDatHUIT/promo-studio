@@ -84,6 +84,8 @@ export const AppSettingsSchema = z.object({
     thousand: 'nghin',
   }),
   reviewStoryboard: z.boolean(),
+  /** Tự duyệt lời thoại và cảnh khi không có lỗi chặn; vẫn dừng lại nếu có blocker. */
+  autoApproveAll: z.boolean().default(false),
   reduceMotion: ReduceMotionMode,
   logLevel: z.enum(['info', 'debug']),
   onboardingCompleted: z.boolean(),
@@ -249,8 +251,25 @@ export const InputAddUrlSchema = z.object({
   projectId: z.string().min(1),
   url: z.string().min(1),
   captureScreenshots: z.boolean().optional(),
+  /** Số trang tối đa đọc cho website này (gồm trang chính). 1 = chỉ trang đã nhập. */
+  crawlMaxPages: z.number().int().min(1).max(9).optional(),
 });
 export type InputAddUrl = z.infer<typeof InputAddUrlSchema>;
+
+export const InputRemoveSchema = z.object({
+  projectId: z.string().min(1),
+  inputId: z.string().min(1).optional(),
+  assetId: z.string().min(1).optional(),
+});
+export type InputRemove = z.infer<typeof InputRemoveSchema>;
+
+export const InputListSchema = z.object({ projectId: z.string().min(1) });
+export type InputList = z.infer<typeof InputListSchema>;
+
+export const ProjectUpdateInputSchema = ProjectCreateInputSchema.extend({
+  projectId: z.string().min(1),
+});
+export type ProjectUpdateInput = z.input<typeof ProjectUpdateInputSchema>;
 
 export const InputAddDocSchema = z.object({
   projectId: z.string().min(1),
@@ -308,6 +327,15 @@ export const InputBuildProjectInputResultSchema = z.object({
   piiFindings: z.array(PiiFindingSchema),
 });
 export type InputBuildProjectInputResult = z.infer<typeof InputBuildProjectInputResultSchema>;
+
+export const InputListResultSchema = z.object({
+  project: ProjectSummarySchema,
+  sources: z.array(IngestedSourceSummarySchema),
+  assets: z.array(AssetRef),
+  /** project_input đã lưu gần nhất (null nếu chưa từng hoàn tất wizard). */
+  savedInput: ProjectInput.nullable(),
+});
+export type InputListResult = z.infer<typeof InputListResultSchema>;
 
 export const PickFilesInputSchema = z.object({
   title: z.string().optional(),
@@ -656,6 +684,9 @@ export interface PromoStudioBridge {
   addImage: (input: InputAddImage) => Promise<IpcResult<IngestedSourceSummary>>;
   addUrl: (input: InputAddUrl) => Promise<IpcResult<IngestedSourceSummary>>;
   addDoc: (input: InputAddDoc) => Promise<IpcResult<IngestedSourceSummary>>;
+  removeInput: (input: InputRemove) => Promise<IpcResult<{ removed: boolean }>>;
+  listInputs: (projectId: string) => Promise<IpcResult<InputListResult>>;
+  updateProject: (input: ProjectUpdateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;
   removeBg: (input: InputRemoveBg) => Promise<IpcResult<InputRemoveBgResult>>;
   extractBrandKit: (input: InputExtractBrandKit) => Promise<IpcResult<InputExtractBrandKitResult>>;
   buildProjectInput: (input: InputBuildProjectInput) => Promise<IpcResult<InputBuildProjectInputResult>>;

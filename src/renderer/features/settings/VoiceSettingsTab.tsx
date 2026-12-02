@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { VOICE_LABEL_KEYS } from '../../i18n/keys';
 import { extractFailure, ipc } from '../../lib/ipc';
 import { useAppStore } from '../../store/appStore';
+import { VIENEU_VOICES } from '@shared/vieneuVoices';
 
 const VOICE_ENGINES: readonly VoiceEngineId[] = ['edge', 'vieneu', 'elevenlabs', 'mock'] as const;
 const VOICE_ENGLISH_MODES: readonly VoiceEnglishMode[] = [
@@ -12,12 +13,18 @@ const VOICE_ENGLISH_MODES: readonly VoiceEnglishMode[] = [
   'vietnamese_phonetic',
 ] as const;
 
-const EDGE_VOICE_PRESETS: ReadonlyArray<{ id: string; labelKey: 'settings.voice.preset.hoaiMy' | 'settings.voice.preset.namMinh' | 'settings.voice.preset.avaMultilingual' | 'settings.voice.preset.andrewMultilingual' }> = [
-  { id: 'vi-VN-HoaiMyNeural', labelKey: 'settings.voice.preset.hoaiMy' },
-  { id: 'vi-VN-NamMinhNeural', labelKey: 'settings.voice.preset.namMinh' },
-  { id: 'en-US-AvaMultilingualNeural', labelKey: 'settings.voice.preset.avaMultilingual' },
-  { id: 'en-US-AndrewMultilingualNeural', labelKey: 'settings.voice.preset.andrewMultilingual' },
-] as const;
+interface VoicePreset {
+  id: string;
+  engine: VoiceEngineId;
+  label: string;
+}
+
+/** Vietnamese narration: VieNeu-TTS (bilingual, local). English: Edge Neural multilingual. */
+const VIENEU_PRESETS: readonly VoicePreset[] = VIENEU_VOICES.map((v) => ({
+  id: v.id,
+  engine: 'vieneu' as const,
+  label: `${v.id} (${v.gender === 'male' ? '♂' : '♀'} ${v.region})`,
+}));
 
 export function VoiceSettingsTab() {
   const { t, tError } = useT();
@@ -150,7 +157,19 @@ export function VoiceSettingsTab() {
             <div className="stack-xs" style={{ marginTop: 6 }}>
               <span className="field__hint">{t('settings.voice.presetsLabel')}</span>
               <div className="row-wrap" role="group" aria-label={t('settings.voice.presetsLabel')}>
-                {EDGE_VOICE_PRESETS.map((preset) => (
+                {[
+                  ...VIENEU_PRESETS,
+                  {
+                    id: 'en-US-AvaMultilingualNeural',
+                    engine: 'edge' as const,
+                    label: t('settings.voice.preset.avaMultilingual'),
+                  },
+                  {
+                    id: 'en-US-AndrewMultilingualNeural',
+                    engine: 'edge' as const,
+                    label: t('settings.voice.preset.andrewMultilingual'),
+                  },
+                ].map((preset) => (
                   <Button
                     key={preset.id}
                     size="sm"
@@ -158,10 +177,10 @@ export function VoiceSettingsTab() {
                     aria-pressed={settings.voiceId === preset.id}
                     onClick={() => {
                       setVoiceIdDraft(preset.id);
-                      void updateSettings({ voiceEngine: 'edge', voiceId: preset.id }, true);
+                      void updateSettings({ voiceEngine: preset.engine, voiceId: preset.id }, true);
                     }}
                   >
-                    {t(preset.labelKey)}
+                    {preset.label}
                   </Button>
                 ))}
               </div>

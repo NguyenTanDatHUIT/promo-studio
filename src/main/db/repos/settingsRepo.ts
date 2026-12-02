@@ -37,6 +37,7 @@ export function buildDefaultSettings(systemLocale = 'vi'): AppSettings {
     voiceEnglishMode: 'auto_english',
     voiceNumberStyle: { four: 'tu', zero: 'linh', thousand: 'nghin' },
     reviewStoryboard: true,
+    autoApproveAll: false,
     reduceMotion: 'system',
     logLevel: 'info',
     onboardingCompleted: false,
