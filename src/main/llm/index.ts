@@ -2,6 +2,19 @@ export { agyAdapter } from './cliAdapters/agy';
 export { claudeAdapter } from './cliAdapters/claude';
 export { codexAdapter } from './cliAdapters/codex';
 export {
+  configureOpenAiCompatRuntime,
+  defaultPresetModel,
+  fetchOpenAiCompatModels,
+  isLocalhostUrl,
+  OPENAI_COMPAT_PRESET_MODELS,
+  OPENAI_COMPAT_PRESET_URLS,
+  openaiCompatAdapter,
+  stripThinkBlocks,
+  validateOpenAiCompatBaseUrl,
+  type OpenAiCompatRuntime,
+} from './cliAdapters/openaiCompat';
+export {
+  CLI_PRESET_MODELS,
   clearDetectCache,
   detectClis,
   getAllCliAdapters,

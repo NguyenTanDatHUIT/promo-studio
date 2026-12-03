@@ -7,6 +7,7 @@ import { z, type ZodType, type ZodTypeDef } from 'zod';
 import { AppError, toIpcFailure, type ErrorCode, type IpcResult } from '../../shared/errors';
 import {
   AppSettingsPatchSchema,
+  CliListModelsInputSchema,
   CliTestInputSchema,
   IPC_CHANNELS,
   ProjectCreateInputSchema,
@@ -15,15 +16,24 @@ import {
 } from '../../shared/ipc-contract';
 import type { ProjectsRepo } from '../db/repos/projectsRepo';
 import type { SettingsRepo } from '../db/repos/settingsRepo';
-import { detectClis, LlmCliError, testCliConnection } from '../llm';
+import {
+  CLI_PRESET_MODELS,
+  configureOpenAiCompatRuntime,
+  detectClis,
+  fetchOpenAiCompatModels,
+  LlmCliError,
+  testCliConnection,
+} from '../llm';
 import { runEnvironmentCheck } from '../util/envCheck';
 import type { AppLogLevel } from '../util/log';
+import type { SecretStore } from '../util/safeStorage';
 import { hydrateProjectOpen } from './phase5Handlers';
 
 export interface Phase1IpcDeps {
   db?: DatabaseSync;
   settingsRepo: SettingsRepo;
   projectsRepo: ProjectsRepo;
+  secretStore?: SecretStore;
   logger: Logger;
   setLogLevel: (lvl: AppLogLevel) => void;
   getWindow: () => BrowserWindow | null;
@@ -112,6 +122,7 @@ export function createPhase1Handlers(deps: Phase1IpcDeps): Record<string, (rawPa
   const {
     settingsRepo,
     projectsRepo,
+    secretStore,
     logger,
     setLogLevel,
     getWindow,
@@ -119,6 +130,11 @@ export function createPhase1Handlers(deps: Phase1IpcDeps): Record<string, (rawPa
     testCliConnectionFn = testCliConnection,
     runEnvCheckFn = runEnvironmentCheck,
   } = deps;
+
+  configureOpenAiCompatRuntime({
+    getConfig: () => settingsRepo.get().openAiCompat,
+    getApiKey: () => secretStore?.getSecret('openai_compat') ?? null,
+  });
 
   return {
     [IPC_CHANNELS.APP_INFO]: wrapTypedHandler(IPC_CHANNELS.APP_INFO, EmptySchema, logger, () =>
@@ -176,13 +192,42 @@ export function createPhase1Handlers(deps: Phase1IpcDeps): Record<string, (rawPa
       logger,
       async (input) => {
         const settings = settingsRepo.get();
-        const customPath = input.path ?? settings.cliCustomPaths[input.cliId];
+        const customPath =
+          input.path ??
+          (input.cliId !== 'openai_compat' ? settings.cliCustomPaths[input.cliId] : undefined);
+        const model =
+          input.model?.trim() || settings.defaultModels?.[input.cliId]?.trim() || undefined;
         return await testCliConnectionFn({
           cliId: input.cliId,
           customPath,
-          model: input.model,
+          model,
           timeoutSec: 30,
         });
+      },
+    ),
+
+    [IPC_CHANNELS.CLI_LIST_MODELS]: wrapTypedHandler(
+      IPC_CHANNELS.CLI_LIST_MODELS,
+      CliListModelsInputSchema,
+      logger,
+      async (input) => {
+        const settings = settingsRepo.get();
+        if (input.cliId === 'openai_compat') {
+          const baseUrl = input.baseUrl?.trim() || settings.openAiCompat.baseUrl;
+          const apiKey = secretStore?.getSecret('openai_compat') ?? null;
+          const presetOverride = input.baseUrl?.trim() ? undefined : settings.openAiCompat.preset;
+          const res = await fetchOpenAiCompatModels(baseUrl, apiKey, presetOverride);
+          return {
+            cliId: 'openai_compat' as const,
+            models: res.models,
+            source: res.source,
+          };
+        }
+        return {
+          cliId: input.cliId,
+          models: [...CLI_PRESET_MODELS[input.cliId]],
+          source: 'preset' as const,
+        };
       },
     ),
 

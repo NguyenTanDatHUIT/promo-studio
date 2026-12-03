@@ -5,6 +5,8 @@ import type {
   AppSettingsPatch,
   ArtifactSummary,
   CliDetectEntry,
+  CliListModelsInput,
+  CliListModelsResult,
   CliTestInput,
   CliTestResult,
   DiagnosticItemId,
@@ -97,6 +99,11 @@ export const ipc = {
 
   testCli: (input: CliTestInput): Promise<IpcResult<CliTestResult>> =>
     window.promoStudio ? window.promoStudio.testCli(input) : Promise.resolve(missingBridgeFailure()),
+
+  listCliModels: (input: CliListModelsInput): Promise<IpcResult<CliListModelsResult>> =>
+    window.promoStudio
+      ? window.promoStudio.listCliModels(input)
+      : Promise.resolve(missingBridgeFailure()),
 
   checkEnv: (): Promise<IpcResult<EnvCheckReport>> =>
     window.promoStudio ? window.promoStudio.checkEnv() : Promise.resolve(missingBridgeFailure()),

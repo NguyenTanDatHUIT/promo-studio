@@ -9,8 +9,25 @@ import type { WorkflowEvent } from './workflow';
 
 export { IPC_CHANNELS };
 
-export const CliId = z.enum(['agy', 'claude', 'codex']);
+export const CliId = z.enum(['agy', 'claude', 'codex', 'openai_compat']);
 export type CliId = z.infer<typeof CliId>;
+
+export const OpenAiCompatPresetSchema = z.enum([
+  'deepseek',
+  'openrouter',
+  'gemini',
+  'groq',
+  'ollama',
+  'custom',
+]);
+export type OpenAiCompatPreset = z.infer<typeof OpenAiCompatPresetSchema>;
+
+export const OpenAiCompatConfigSchema = z.object({
+  preset: OpenAiCompatPresetSchema.default('deepseek'),
+  baseUrl: z.string().min(1).max(300).default('https://api.deepseek.com/v1'),
+  supportsImages: z.boolean().default(false),
+});
+export type OpenAiCompatConfig = z.infer<typeof OpenAiCompatConfigSchema>;
 
 export const AgentRoleId = z.enum([
   'strategist',
@@ -72,6 +89,21 @@ export const AppSettingsSchema = z.object({
     claude: z.string().optional(),
     codex: z.string().optional(),
   }),
+  defaultModels: z
+    .object({
+      agy: z.string().max(120).optional(),
+      claude: z.string().max(120).optional(),
+      codex: z.string().max(120).optional(),
+      openai_compat: z.string().max(120).optional(),
+    })
+    .default({}),
+  openAiCompat: OpenAiCompatConfigSchema.default({
+    preset: 'deepseek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    supportsImages: false,
+  }),
+  enableVisualQa: z.boolean().default(true),
+  renderQuality: z.enum(['draft', 'full']).default('full'),
   cliTimeoutSec: z.number().int().min(30).max(900),
   voiceEngine: VoiceEngineId,
   voiceId: z.string().optional(),
@@ -118,6 +150,15 @@ export const AppSettingsPatchSchema = AppSettingsSchema.partial().extend({
       codex: z.string().nullable().optional(),
     })
     .optional(),
+  defaultModels: z
+    .object({
+      agy: z.string().max(120).nullable().optional(),
+      claude: z.string().max(120).nullable().optional(),
+      codex: z.string().max(120).nullable().optional(),
+      openai_compat: z.string().max(120).nullable().optional(),
+    })
+    .optional(),
+  openAiCompat: OpenAiCompatConfigSchema.partial().optional(),
   voiceId: z.string().nullable().optional(),
   voiceEnglishMode: VoiceEnglishMode.optional(),
   voiceNumberStyle: VoiceNumberStyleSchema.partial().optional(),
@@ -150,6 +191,19 @@ export const CliTestResultSchema = z.object({
 });
 export type CliTestResult = z.infer<typeof CliTestResultSchema>;
 
+export const CliListModelsInputSchema = z.object({
+  cliId: CliId,
+  baseUrl: z.string().optional(),
+});
+export type CliListModelsInput = z.infer<typeof CliListModelsInputSchema>;
+
+export const CliListModelsResultSchema = z.object({
+  cliId: CliId,
+  models: z.array(z.string()),
+  source: z.enum(['remote', 'preset']),
+});
+export type CliListModelsResult = z.infer<typeof CliListModelsResultSchema>;
+
 export const EnvCheckItemSchema = z.object({
   id: z.enum(['cli', 'engine', 'voice', 'disk_space', 'projects_dir']),
   status: z.enum(['pass', 'warn', 'fail']),
@@ -173,7 +227,7 @@ export const ProjectCreateInputSchema = z.object({
   formats: z.array(AspectRatio).min(1),
   durationSec: z.union([z.literal(15), z.literal(30), z.literal(60), z.literal(90)]),
   tone: z.enum(['friendly', 'professional', 'energetic', 'luxury', 'playful']).default('friendly'),
-  themeId: z.string().default('midnight-indigo'),
+  themeId: z.string().default('clean-blue'),
 });
 export type ProjectCreateInput = z.input<typeof ProjectCreateInputSchema>;
 export type ProjectCreateParsed = z.infer<typeof ProjectCreateInputSchema>;
@@ -361,7 +415,7 @@ export const PipelineRetryNodeInputSchema = z.object({
   node: NodeId,
 });
 
-export const SecretKeyIdSchema = z.enum(['elevenlabs']);
+export const SecretKeyIdSchema = z.enum(['elevenlabs', 'openai_compat']);
 export type SecretKeyId = z.infer<typeof SecretKeyIdSchema>;
 
 export const SecretSetInputSchema = z.object({
@@ -672,6 +726,7 @@ export interface PromoStudioBridge {
   deleteSecret: (key: SecretKeyId) => Promise<IpcResult<{ deleted: boolean }>>;
   detectClis: (opts?: { refresh?: boolean }) => Promise<IpcResult<{ clis: CliDetectEntry[] }>>;
   testCli: (input: CliTestInput) => Promise<IpcResult<CliTestResult>>;
+  listCliModels: (input: CliListModelsInput) => Promise<IpcResult<CliListModelsResult>>;
   checkEnv: () => Promise<IpcResult<EnvCheckReport>>;
   listProjects: (opts?: { includeDeleted?: boolean }) => Promise<IpcResult<{ projects: ProjectSummary[] }>>;
   createProject: (input: ProjectCreateInput) => Promise<IpcResult<{ project: ProjectSummary }>>;

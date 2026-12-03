@@ -141,7 +141,7 @@ test.describe('Review Gates, Library Management & Render Result', () => {
             formats: ['16:9'],
             durationSec: 30,
             tone: 'professional',
-            themeId: 'midnight-indigo',
+            themeId: 'clean-blue',
           });
           if (!p2.ok) throw new Error(p2.code);
 

@@ -38,7 +38,7 @@ export async function runRoleJson<T>(params: {
     const detected = await detectClis({
       customPaths: params.ctx.settings.cliCustomPaths,
     });
-    const firstReady = detected.find((d) => d.found && d.loggedIn !== false) ?? detected.find((d) => d.found);
+    const firstReady = detected.find((d) => d.found && d.loggedIn !== false);
     cliId = firstReady?.id ?? null;
   }
 
@@ -58,25 +58,35 @@ export async function runRoleJson<T>(params: {
     300;
   const invoke = params.ctx.generateJsonImpl ?? generateJson;
 
+  const effectiveModel =
+    assignment.model?.trim() ||
+    params.ctx.settings.defaultModels?.[effectiveCliId]?.trim() ||
+    undefined;
+  const customPath =
+    effectiveCliId !== 'openai_compat'
+      ? params.ctx.settings.cliCustomPaths[effectiveCliId]
+      : undefined;
+
   const data = (await invoke({
     agent: params.role,
     adapter,
     schema: params.schema as ZodType<T>,
     system: PROMPT_INJECTION_SYSTEM_GUARD,
     prompt: params.prompt,
-    model: assignment.model,
+    model: effectiveModel,
     effort: assignment.effort,
     timeoutSec,
     images: params.images,
+    customPath,
     signal: params.ctx.signal,
     onLog: params.ctx.onLog,
   })) as T;
 
-  const modelLabel = assignment.model || 'default';
+  const modelLabel = effectiveModel || 'default';
   return {
     data,
     producedBy: `${effectiveCliId}:${modelLabel}@promptV${params.promptVersion}`,
     cliId: effectiveCliId,
-    model: assignment.model,
+    model: effectiveModel,
   };
 }

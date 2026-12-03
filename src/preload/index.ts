@@ -14,6 +14,7 @@ const bridge: PromoStudioBridge = {
   deleteSecret: (key) => ipcRenderer.invoke(IPC_CHANNELS.SECRET_DELETE, { key }),
   detectClis: (opts) => ipcRenderer.invoke(IPC_CHANNELS.CLI_DETECT, opts ?? {}),
   testCli: (input) => ipcRenderer.invoke(IPC_CHANNELS.CLI_TEST, input),
+  listCliModels: (input) => ipcRenderer.invoke(IPC_CHANNELS.CLI_LIST_MODELS, input),
   checkEnv: () => ipcRenderer.invoke(IPC_CHANNELS.ENV_CHECK, {}),
   listProjects: (opts) => ipcRenderer.invoke(IPC_CHANNELS.PROJECT_LIST, opts ?? {}),
   createProject: (input) => ipcRenderer.invoke(IPC_CHANNELS.PROJECT_CREATE, input),

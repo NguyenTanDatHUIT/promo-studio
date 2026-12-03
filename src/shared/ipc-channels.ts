@@ -7,6 +7,7 @@ export const IPC_CHANNELS = {
   SECRET_DELETE: 'secret:delete',
   CLI_DETECT: 'cli:detect',
   CLI_TEST: 'cli:test',
+  CLI_LIST_MODELS: 'cli:listModels',
   ENV_CHECK: 'env:check',
   PROJECT_LIST: 'project:list',
   PROJECT_CREATE: 'project:create',

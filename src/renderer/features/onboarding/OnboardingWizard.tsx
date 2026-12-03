@@ -18,6 +18,7 @@ const CLI_DISPLAY_NAME: Record<CliId, string> = {
   agy: 'AGY',
   claude: 'Claude Code',
   codex: 'Codex CLI',
+  openai_compat: 'OpenAI-Compatible API',
 };
 
 const THEME_OPTIONS: readonly ThemeMode[] = ['light', 'dark', 'system'] as const;
@@ -53,7 +54,7 @@ export function OnboardingWizard() {
   }
 
   const foundNames = detectedClis
-    .filter((entry) => entry.found)
+    .filter((entry) => entry.found && entry.loggedIn !== false)
     .map((entry) => CLI_DISPLAY_NAME[entry.id]);
 
   const finishOnboarding = async () => {
@@ -176,7 +177,7 @@ export function OnboardingWizard() {
                 )}
 
                 <div className="stack-md">
-                  {(['agy', 'claude', 'codex'] as const).map((cliId) => {
+                  {(['agy', 'claude', 'codex', 'openai_compat'] as const).map((cliId) => {
                     const detected = detectedClis.find((item) => item.id === cliId);
                     const testState = cliTests[cliId];
                     const isDefault = settings.defaultCli === cliId;
@@ -187,11 +188,17 @@ export function OnboardingWizard() {
                           <div className="row-wrap">
                             <strong>{CLI_DISPLAY_NAME[cliId]}</strong>
                             {detected?.found ? (
-                              <StatusBadge tone="success">
-                                {detected.version
-                                  ? t('onboarding.s2.statusFound', { version: detected.version })
-                                  : t('onboarding.s2.statusFoundNoVer')}
-                              </StatusBadge>
+                              detected.loggedIn === false ? (
+                                <StatusBadge tone="warning">
+                                  {t('settings.ai.statusNeedsKey')}
+                                </StatusBadge>
+                              ) : (
+                                <StatusBadge tone="success">
+                                  {detected.version
+                                    ? t('onboarding.s2.statusFound', { version: detected.version })
+                                    : t('onboarding.s2.statusFoundNoVer')}
+                                </StatusBadge>
+                              )
                             ) : (
                               <StatusBadge tone="danger">
                                 {t('onboarding.s2.statusMissing')}
@@ -217,7 +224,11 @@ export function OnboardingWizard() {
                               onClick={() => {
                                 void testCli({
                                   cliId,
-                                  path: settings.cliCustomPaths[cliId] || detected?.path,
+                                  path:
+                                    cliId !== 'openai_compat'
+                                      ? settings.cliCustomPaths[cliId] || detected?.path
+                                      : undefined,
+                                  model: settings.defaultModels?.[cliId] || undefined,
                                 });
                               }}
                             >

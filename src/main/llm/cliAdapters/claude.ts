@@ -56,6 +56,14 @@ function parseClaudeEnvelope(stdout: string): z.infer<typeof ClaudeJsonEnvelopeS
   });
 }
 
+function isUnsupportedEffortError(text: string): boolean {
+  return (
+    /--effort|effort\s+(is\s+)?not\s+supported|unknown\s+option.*effort|invalid\s+effort|does\s+not\s+support\s+effort/i.test(
+      text,
+    )
+  );
+}
+
 export const claudeAdapter: CliAdapter = {
   id: 'claude',
   supportsImages: false,
@@ -88,52 +96,63 @@ export const claudeAdapter: CliAdapter = {
       await resolveCliExecutable('claude', customPath),
     );
 
-    const args: string[] = [
-      '-p',
-      '--output-format',
-      'json',
-      '--tools',
-      '',
-      '--strict-mcp-config',
-      '--disable-slash-commands',
-      '--no-session-persistence',
-      '--permission-prompts',
-      'none',
-    ];
+    const invokeClaude = async (includeEffort: boolean) => {
+      const args: string[] = [
+        '-p',
+        '--output-format',
+        'json',
+        '--tools',
+        '',
+        '--strict-mcp-config',
+        '--disable-slash-commands',
+        '--no-session-persistence',
+        '--permission-prompts',
+        'none',
+      ];
 
-    if (req.model?.trim()) {
-      args.push('--model', req.model.trim());
-    }
-    if (req.effort) {
-      args.push('--effort', req.effort);
-    }
-
-    const systemText = req.system?.trim();
-    let stdinPrompt = req.prompt;
-    if (systemText) {
-      if (systemText.length <= MAX_INLINE_ARGV_SYSTEM_CHARS) {
-        args.push('--system-prompt', systemText);
-      } else {
-        stdinPrompt = composeCombinedPrompt(systemText, req.prompt);
+      if (req.model?.trim()) {
+        args.push('--model', req.model.trim());
       }
-    }
-
-    const normalizedSchema = normalizeObjectJsonSchema(req.jsonSchema);
-    if (normalizedSchema) {
-      const schemaStr = JSON.stringify(normalizedSchema);
-      if (schemaStr.length <= MAX_INLINE_ARGV_SCHEMA_CHARS) {
-        args.push('--json-schema', schemaStr);
+      if (includeEffort && req.effort) {
+        args.push('--effort', req.effort);
       }
-    }
 
-    const res = await runCliProcess({
-      commandPath,
-      args,
-      cwd: req.cwd,
-      stdinText: stdinPrompt,
-      timeoutMs: computeHardTimeoutMs(req.timeoutSec),
-      signal,
-    });
+      const systemText = req.system?.trim();
+      let stdinPrompt = req.prompt;
+      if (systemText) {
+        if (systemText.length <= MAX_INLINE_ARGV_SYSTEM_CHARS) {
+          args.push('--system-prompt', systemText);
+        } else {
+          stdinPrompt = composeCombinedPrompt(systemText, req.prompt);
+        }
+      }
+
+      const normalizedSchema = normalizeObjectJsonSchema(req.jsonSchema);
+      if (normalizedSchema) {
+        const schemaStr = JSON.stringify(normalizedSchema);
+        if (schemaStr.length <= MAX_INLINE_ARGV_SCHEMA_CHARS) {
+          args.push('--json-schema', schemaStr);
+        }
+      }
+
+      return await runCliProcess({
+        commandPath,
+        args,
+        cwd: req.cwd,
+        stdinText: stdinPrompt,
+        timeoutMs: computeHardTimeoutMs(req.timeoutSec),
+        signal,
+      });
+    };
+
+    let res = await invokeClaude(Boolean(req.effort));
+    if (
+      req.effort &&
+      res.exitCode !== 0 &&
+      isUnsupportedEffortError(`${res.stderr}\n${res.stdout}`)
+    ) {
+      res = await invokeClaude(false);
+    }
 
     if (!res.stdout.trim()) {
       throwIfFailedExit('claude', res.exitCode, res.stdout, res.stderr);

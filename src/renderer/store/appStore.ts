@@ -5,6 +5,8 @@ import type {
   AppSettingsPatch,
   CliDetectEntry,
   CliId,
+  CliListModelsInput,
+  CliListModelsResult,
   CliTestInput,
   CliTestResult,
   EnvCheckReport,
@@ -41,6 +43,12 @@ export interface CliTestState {
   error?: UiErrorInfo;
 }
 
+export interface CliModelsState {
+  models: string[];
+  source: 'remote' | 'preset';
+  loading: boolean;
+}
+
 interface AppState {
   bootstrapping: boolean;
   bootstrapError: UiErrorInfo | null;
@@ -49,6 +57,7 @@ interface AppState {
   detectedClis: CliDetectEntry[];
   detectingClis: boolean;
   cliTests: Partial<Record<CliId, CliTestState>>;
+  cliModels: Partial<Record<CliId, CliModelsState>>;
   envReport: EnvCheckReport | null;
   checkingEnv: boolean;
   projects: ProjectSummary[];
@@ -76,6 +85,7 @@ interface AppState {
   updateSettings: (patch: AppSettingsPatch, showSavedToast?: boolean) => Promise<boolean>;
   detectClis: (refresh?: boolean) => Promise<void>;
   testCli: (input: CliTestInput) => Promise<void>;
+  listCliModels: (input: CliListModelsInput) => Promise<CliListModelsResult | null>;
   checkEnv: () => Promise<void>;
   pickProjectsFolder: () => Promise<string | null>;
   openFolder: (folderPath: string) => Promise<void>;
@@ -100,6 +110,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   detectedClis: [],
   detectingClis: false,
   cliTests: DEFAULT_CLI_TESTS,
+  cliModels: {},
   envReport: null,
   checkingEnv: false,
   projects: [],
@@ -318,6 +329,52 @@ export const useAppStore = create<AppState>((set, get) => ({
         },
       },
     }));
+  },
+
+  listCliModels: async (input) => {
+    set((state) => ({
+      cliModels: {
+        ...state.cliModels,
+        [input.cliId]: {
+          models: state.cliModels[input.cliId]?.models ?? [],
+          source: state.cliModels[input.cliId]?.source ?? 'preset',
+          loading: true,
+        },
+      },
+    }));
+
+    const res = await ipc.listCliModels(input);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      set((state) => ({
+        cliModels: {
+          ...state.cliModels,
+          [input.cliId]: {
+            models: state.cliModels[input.cliId]?.models ?? [],
+            source: state.cliModels[input.cliId]?.source ?? 'preset',
+            loading: false,
+          },
+        },
+      }));
+      get().addToast({
+        tone: 'error',
+        title: translateError(getUiLanguage(), err.code, err.params),
+        description: err.code,
+      });
+      return null;
+    }
+
+    set((state) => ({
+      cliModels: {
+        ...state.cliModels,
+        [input.cliId]: {
+          models: res.data.models,
+          source: res.data.source,
+          loading: false,
+        },
+      },
+    }));
+    return res.data;
   },
 
   checkEnv: async () => {

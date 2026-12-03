@@ -82,7 +82,7 @@ async function runPhase1SmokeTest(outDir: string): Promise<void> {
         formats: ['9:16'],
         durationSec: 15,
         tone: 'friendly',
-        themeId: 'midnight-indigo',
+        themeId: 'clean-blue',
       },
       settings.projectsDir,
     );
@@ -165,11 +165,13 @@ void app.whenReady().then(async () => {
   setLevel(currentSettings.logLevel);
   const projectsRepo = new ProjectsRepo(db);
   const ingestRepo = new IngestRepo(db);
+  const secretStore = new SecretStore(appDataRoot);
 
   registerPhase1Ipc({
     db,
     settingsRepo,
     projectsRepo,
+    secretStore,
     logger,
     setLogLevel: setLevel,
     getWindow: () => mainWindow,
@@ -183,7 +185,6 @@ void app.whenReady().then(async () => {
     getWindow: () => mainWindow,
   });
 
-  const secretStore = new SecretStore(appDataRoot);
   const orchestrator = new PipelineOrchestrator({
     db,
     getElevenLabsKey: () => secretStore.getSecret('elevenlabs'),

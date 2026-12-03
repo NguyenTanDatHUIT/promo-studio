@@ -3,6 +3,7 @@ import type {
   DiagnosticItemId,
   EffortLevel,
   IngestedSourceSummary,
+  OpenAiCompatPreset,
   ProjectStatus,
   ReduceMotionMode,
   ThemeMode,
@@ -49,6 +50,15 @@ export const EFFORT_LABEL_KEYS: Record<EffortLevel, I18nKey> = {
   low: 'settings.ai.effort.low',
   medium: 'settings.ai.effort.medium',
   high: 'settings.ai.effort.high',
+};
+
+export const OPENAI_PRESET_LABEL_KEYS: Record<OpenAiCompatPreset, I18nKey> = {
+  deepseek: 'settings.ai.preset.deepseek',
+  openrouter: 'settings.ai.preset.openrouter',
+  gemini: 'settings.ai.preset.gemini',
+  groq: 'settings.ai.preset.groq',
+  ollama: 'settings.ai.preset.ollama',
+  custom: 'settings.ai.preset.custom',
 };
 
 export const SETTINGS_TAB_KEYS: Record<SettingsTabId, I18nKey> = {
@@ -119,23 +129,23 @@ export const WIZARD_ASSET_KIND_KEYS: Record<AssetRef['kind'], I18nKey> = {
 };
 
 export const VIDEO_THEMES = [
-  'midnight-indigo',
   'clean-blue',
-  'warm-sunset',
-  'editorial-cream',
-  'forest-sage',
-  'bold-coral',
+  'fresh-mint',
+  'midnight-gold',
+  'mono-paper',
+  'vivid-pop',
+  'warm-coral',
 ] as const;
 
 export type VideoThemeId = (typeof VIDEO_THEMES)[number];
 
 export const WIZARD_THEME_KEYS: Record<VideoThemeId, I18nKey> = {
-  'midnight-indigo': 'wizard.theme.midnight-indigo',
   'clean-blue': 'wizard.theme.clean-blue',
-  'warm-sunset': 'wizard.theme.warm-sunset',
-  'editorial-cream': 'wizard.theme.editorial-cream',
-  'forest-sage': 'wizard.theme.forest-sage',
-  'bold-coral': 'wizard.theme.bold-coral',
+  'fresh-mint': 'wizard.theme.fresh-mint',
+  'midnight-gold': 'wizard.theme.midnight-gold',
+  'mono-paper': 'wizard.theme.mono-paper',
+  'vivid-pop': 'wizard.theme.vivid-pop',
+  'warm-coral': 'wizard.theme.warm-coral',
 };
 
 export const SCRIPT_BEAT_KEYS: Record<ScriptLine['beat'], I18nKey> = {

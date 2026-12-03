@@ -19,6 +19,14 @@ import {
   throwIfFailedExit,
 } from './shared';
 
+function isUnsupportedReasoningEffortError(text: string): boolean {
+  return (
+    /model_reasoning_effort|reasoning_effort|reasoning\.effort|effort\s+(is\s+)?not\s+supported|unsupported\s+.*effort/i.test(
+      text,
+    )
+  );
+}
+
 export const codexAdapter: CliAdapter = {
   id: 'codex',
   supportsImages: true,
@@ -55,50 +63,66 @@ export const codexAdapter: CliAdapter = {
     const outPath = path.join(tempDir, 'last-message.txt');
 
     try {
-      const args: string[] = [
-        'exec',
-        '--sandbox',
-        'read-only',
-        '--ephemeral',
-        '--skip-git-repo-check',
-        '--color',
-        'never',
-        '-o',
-        outPath,
-      ];
-
-      if (req.model?.trim()) {
-        args.push('--model', req.model.trim());
-      }
-      if (req.effort) {
-        args.push('-c', `model_reasoning_effort="${req.effort}"`);
-      }
-
       const normalizedSchema = normalizeObjectJsonSchema(req.jsonSchema);
+      let schemaPath: string | null = null;
       if (normalizedSchema) {
-        const schemaPath = path.join(tempDir, 'schema.json');
+        schemaPath = path.join(tempDir, 'schema.json');
         writeFileSync(schemaPath, JSON.stringify(normalizedSchema), 'utf8');
-        args.push('--output-schema', schemaPath);
       }
-
-      for (const imgPath of req.images ?? []) {
-        if (imgPath.trim()) {
-          args.push('-i', imgPath);
-        }
-      }
-
-      // Read prompt from stdin.
-      args.push('-');
 
       const stdinText = composeCombinedPrompt(req.system, req.prompt);
-      const res = await runCliProcess({
-        commandPath,
-        args,
-        cwd: req.cwd,
-        stdinText,
-        timeoutMs: computeHardTimeoutMs(req.timeoutSec),
-        signal,
-      });
+
+      const invokeCodex = async (includeEffort: boolean) => {
+        const args: string[] = [
+          'exec',
+          '--sandbox',
+          'read-only',
+          '--ephemeral',
+          '--skip-git-repo-check',
+          '--color',
+          'never',
+          '-o',
+          outPath,
+        ];
+
+        if (req.model?.trim()) {
+          args.push('--model', req.model.trim());
+        }
+        if (includeEffort && req.effort) {
+          args.push('-c', `model_reasoning_effort="${req.effort}"`);
+        }
+
+        if (schemaPath) {
+          args.push('--output-schema', schemaPath);
+        }
+
+        for (const imgPath of req.images ?? []) {
+          if (imgPath.trim()) {
+            args.push('-i', imgPath);
+          }
+        }
+
+        // Read prompt from stdin.
+        args.push('-');
+
+        return await runCliProcess({
+          commandPath,
+          args,
+          cwd: req.cwd,
+          stdinText,
+          timeoutMs: computeHardTimeoutMs(req.timeoutSec),
+          signal,
+        });
+      };
+
+      let res = await invokeCodex(Boolean(req.effort));
+      if (
+        req.effort &&
+        res.exitCode !== 0 &&
+        isUnsupportedReasoningEffortError(`${res.stderr}\n${res.stdout}`)
+      ) {
+        res = await invokeCodex(false);
+      }
 
       const fileOutput = existsSync(outPath) ? readFileSync(outPath, 'utf8').trim() : '';
       const fallbackStdout = res.stdout.trim();

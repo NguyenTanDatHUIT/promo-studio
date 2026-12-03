@@ -189,6 +189,56 @@ export function SettingsView() {
                 </button>
               </div>
 
+              <div className="switch-row">
+                <div className="stack-xs">
+                  <strong id="label-visual-qa">{t('settings.video.enableVisualQa')}</strong>
+                  <span className="field__hint">{t('settings.video.enableVisualQaHint')}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.enableVisualQa}
+                  aria-labelledby="label-visual-qa"
+                  className="switch"
+                  onClick={() => {
+                    void updateSettings({ enableVisualQa: !settings.enableVisualQa }, true);
+                  }}
+                >
+                  <span className="switch__thumb" />
+                </button>
+              </div>
+
+              <div className="field">
+                <span className="field__label">{t('settings.video.renderQuality')}</span>
+                <div
+                  className="segmented"
+                  role="group"
+                  aria-label={t('settings.video.renderQuality')}
+                >
+                  <button
+                    type="button"
+                    className="segmented__btn"
+                    aria-pressed={settings.renderQuality === 'full'}
+                    onClick={() => {
+                      void updateSettings({ renderQuality: 'full' }, true);
+                    }}
+                  >
+                    {t('settings.video.renderQuality.full')}
+                  </button>
+                  <button
+                    type="button"
+                    className="segmented__btn"
+                    aria-pressed={settings.renderQuality === 'draft'}
+                    onClick={() => {
+                      void updateSettings({ renderQuality: 'draft' }, true);
+                    }}
+                  >
+                    {t('settings.video.renderQuality.draft')}
+                  </button>
+                </div>
+                <span className="field__hint">{t('settings.video.renderQualityHint')}</span>
+              </div>
+
               <ErrorBanner tone="info" message={t('settings.video.reviewScriptLocked')} />
             </div>
           </Card>

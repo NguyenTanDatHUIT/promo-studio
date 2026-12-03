@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -270,5 +270,54 @@ describe('CLI adapters (fake Node runner)', () => {
     expect(logs).toHaveLength(2);
     expect(logs[0]?.argv).toContain('--effort');
     expect(logs[1]?.argv).not.toContain('--effort');
+  });
+
+  it('retries claude once without --effort and codex once without model_reasoning_effort when rejected', async () => {
+    process.env.FAKE_CLI_MODE = 'claude';
+    process.env.FAKE_CLI_SCENARIO = 'unsupported-effort';
+
+    const claudeRes = await claudeAdapter.run(
+      { prompt: 'Build script', effort: 'high', timeoutSec: 15, cwd: emptyCwd },
+      new AbortController().signal,
+      FAKE_CLI_PATH,
+    );
+    expect(JSON.parse(claudeRes.text)).toMatchObject({ ok: true });
+    const claudeLogs = readLogs();
+    expect(claudeLogs).toHaveLength(2);
+    expect(claudeLogs[0]?.argv).toContain('--effort');
+    expect(claudeLogs[1]?.argv).not.toContain('--effort');
+
+    const codexScriptPath = path.join(tempRoot, 'fake-codex-effort.mjs');
+    const codexLogPath = path.join(tempRoot, 'codex-calls.jsonl');
+    writeFileSync(
+      codexScriptPath,
+      [
+        `import { appendFileSync, writeFileSync } from 'node:fs';`,
+        `const args = process.argv.slice(2);`,
+        `appendFileSync(${JSON.stringify(codexLogPath)}, JSON.stringify(args) + '\\n');`,
+        `if (args.some((a) => a.includes('model_reasoning_effort'))) {`,
+        `  process.stderr.write('error: model_reasoning_effort is not supported for this model\\n');`,
+        `  process.exit(1);`,
+        `}`,
+        `const outIdx = args.indexOf('-o');`,
+        `if (outIdx >= 0 && args[outIdx + 1]) writeFileSync(args[outIdx + 1], '{"ok":true}', 'utf8');`,
+        `process.exit(0);`,
+      ].join('\n'),
+      'utf8',
+    );
+
+    const codexRes = await codexAdapter.run(
+      { prompt: 'Build script', effort: 'high', timeoutSec: 15, cwd: emptyCwd },
+      new AbortController().signal,
+      codexScriptPath,
+    );
+    expect(JSON.parse(codexRes.text)).toEqual({ ok: true });
+    const codexCalls = readFileSync(codexLogPath, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line) as string[]);
+    expect(codexCalls).toHaveLength(2);
+    expect(codexCalls[0]?.some((a) => a.includes('model_reasoning_effort'))).toBe(true);
+    expect(codexCalls[1]?.some((a) => a.includes('model_reasoning_effort'))).toBe(false);
   });
 });

@@ -2,12 +2,28 @@ import type { CliTestResult } from '@shared/ipc-contract';
 import { agyAdapter } from './cliAdapters/agy';
 import { claudeAdapter } from './cliAdapters/claude';
 import { codexAdapter } from './cliAdapters/codex';
+import {
+  OPENAI_COMPAT_PRESET_MODELS,
+  openaiCompatAdapter,
+} from './cliAdapters/openaiCompat';
 import { extractJson } from './extractJson';
 import { cleanupTempDir, createIsolatedTempDir } from './spawnCli';
 import { LlmCliError, type CliAdapter, type CliDetectResult, type CliId } from './types';
 
-// Default preference order per 05-LLM-CLI-ADAPTERS.md §5: claude > codex > agy.
-const ORDERED_ADAPTERS: readonly CliAdapter[] = [claudeAdapter, codexAdapter, agyAdapter];
+// Default preference order per 05-LLM-CLI-ADAPTERS.md §5: claude > codex > agy > openai_compat.
+const ORDERED_ADAPTERS: readonly CliAdapter[] = [
+  claudeAdapter,
+  codexAdapter,
+  agyAdapter,
+  openaiCompatAdapter,
+];
+
+export const CLI_PRESET_MODELS: Record<CliId, readonly string[]> = {
+  claude: ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-4-5'],
+  codex: ['gpt-5.3-codex', 'gpt-5.2-codex', 'gpt-5-mini', 'o3'],
+  agy: ['gemini-2.5-pro', 'gemini-2.5-flash', 'claude-sonnet-4-6'],
+  openai_compat: OPENAI_COMPAT_PRESET_MODELS.deepseek,
+};
 
 let cachedDetection: CliDetectResult[] | null = null;
 
@@ -32,7 +48,11 @@ export async function detectClis(options?: {
   customPaths?: Partial<Record<CliId, string>>;
 }): Promise<CliDetectResult[]> {
   if (cachedDetection && !options?.forceRefresh && !options?.customPaths) {
-    return cachedDetection;
+    // Always re-evaluate openai_compat so settings/secret changes take effect immediately.
+    const freshOpenAi = await openaiCompatAdapter.detect();
+    return cachedDetection.map((entry) =>
+      entry.id === 'openai_compat' ? freshOpenAi : entry,
+    );
   }
 
   const results = await Promise.all(

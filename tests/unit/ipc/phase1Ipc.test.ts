@@ -42,11 +42,11 @@ describe('Phase 1 IPC Handlers', () => {
         { id: 'codex', found: false, supportsImages: true },
         { id: 'agy', found: false, supportsImages: false },
       ],
-      testCliConnectionFn: async ({ cliId }) => {
+      testCliConnectionFn: async ({ cliId, model }) => {
         if (cliId === 'codex') {
           throw new LlmCliError('CLI_NOT_LOGGED_IN', 'not logged in', { cli: 'codex' });
         }
-        return { cliId, latencyMs: 42, parsedOk: true, version: '2.1.332' };
+        return { cliId, latencyMs: 42, parsedOk: true, version: '2.1.332', model };
       },
       runEnvCheckFn: async () => ({
         checkedAt: 12345,
@@ -85,6 +85,59 @@ describe('Phase 1 IPC Handlers', () => {
       };
       expect(lic.ok).toBe(true);
       expect(lic.data?.attribution).toContain('Be Vietnam Pro');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('persists defaultModels, openAiCompat, enableVisualQa, renderQuality and lists preset models', async () => {
+    const { db, handlers } = setup();
+    try {
+      const updated = (await handlers[IPC_CHANNELS.SETTINGS_SET]!({
+        defaultModels: { claude: 'claude-sonnet-4-6', openai_compat: 'deepseek-chat' },
+        openAiCompat: { preset: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', supportsImages: true },
+        enableVisualQa: false,
+        renderQuality: 'draft',
+      })) as { ok: boolean; data?: Record<string, unknown> };
+      expect(updated.ok).toBe(true);
+      expect(updated.data).toMatchObject({
+        defaultModels: { claude: 'claude-sonnet-4-6', openai_compat: 'deepseek-chat' },
+        openAiCompat: {
+          preset: 'openrouter',
+          baseUrl: 'https://openrouter.ai/api/v1',
+          supportsImages: true,
+        },
+        enableVisualQa: false,
+        renderQuality: 'draft',
+      });
+
+      const testWithDefault = await handlers[IPC_CHANNELS.CLI_TEST]!({ cliId: 'claude' });
+      expect(testWithDefault).toEqual({
+        ok: true,
+        data: {
+          cliId: 'claude',
+          latencyMs: 42,
+          parsedOk: true,
+          version: '2.1.332',
+          model: 'claude-sonnet-4-6',
+        },
+      });
+
+      const cleared = (await handlers[IPC_CHANNELS.SETTINGS_SET]!({
+        defaultModels: { claude: null },
+      })) as { ok: boolean; data?: { defaultModels: Record<string, string | undefined> } };
+      expect(cleared.ok).toBe(true);
+      expect(cleared.data?.defaultModels.claude).toBeUndefined();
+      expect(cleared.data?.defaultModels.openai_compat).toBe('deepseek-chat');
+
+      const listed = (await handlers[IPC_CHANNELS.CLI_LIST_MODELS]!({ cliId: 'claude' })) as {
+        ok: boolean;
+        data?: { cliId: string; models: string[]; source: string };
+      };
+      expect(listed.ok).toBe(true);
+      expect(listed.data?.cliId).toBe('claude');
+      expect(listed.data?.source).toBe('preset');
+      expect(listed.data?.models.length).toBeGreaterThan(0);
     } finally {
       db.close();
     }

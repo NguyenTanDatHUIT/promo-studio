@@ -143,7 +143,7 @@ test.describe('Dynamic Workflow Visualizer', () => {
           formats: ['9:16'],
           durationSec: 15,
           tone: 'friendly',
-          themeId: 'midnight-indigo',
+          themeId: 'clean-blue',
         });
         if (!created.ok) throw new Error(created.code);
         const id = created.data.project.id;

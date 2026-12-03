@@ -48,7 +48,7 @@ export function createInitialWizardDraft(defaultLang: Lang): WizardDraft {
     formats: ['9:16'],
     durationSec: 30,
     tone: 'friendly',
-    themeId: 'midnight-indigo',
+    themeId: 'clean-blue',
     offer: {},
     stripPii: false,
   };

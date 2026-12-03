@@ -30,6 +30,14 @@ export function buildDefaultSettings(systemLocale = 'vi'): AppSettings {
       visual_qa: { cli: null },
     },
     cliCustomPaths: {},
+    defaultModels: {},
+    openAiCompat: {
+      preset: 'deepseek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      supportsImages: false,
+    },
+    enableVisualQa: true,
+    renderQuality: 'full',
     cliTimeoutSec: 300,
     voiceEngine: 'edge',
     voiceSpeed: 1.0,
@@ -75,6 +83,14 @@ export class SettingsRepo {
         cliCustomPaths: {
           ...this.defaults.cliCustomPaths,
           ...((raw.cliCustomPaths as Record<string, unknown> | undefined) ?? {}),
+        },
+        defaultModels: {
+          ...this.defaults.defaultModels,
+          ...((raw.defaultModels as Record<string, unknown> | undefined) ?? {}),
+        },
+        openAiCompat: {
+          ...this.defaults.openAiCompat,
+          ...((raw.openAiCompat as Record<string, unknown> | undefined) ?? {}),
         },
         voiceNumberStyle: {
           ...this.defaults.voiceNumberStyle,
@@ -130,9 +146,32 @@ export class SettingsRepo {
       }
     }
 
+    const nextDefaultModels = { ...current.defaultModels };
+    if (validPatch.defaultModels) {
+      for (const cliId of ['agy', 'claude', 'codex', 'openai_compat'] as const) {
+        const val = validPatch.defaultModels[cliId];
+        if (val === undefined) continue;
+        if (val === null || val.trim() === '') {
+          delete nextDefaultModels[cliId];
+        } else {
+          nextDefaultModels[cliId] = val.trim();
+        }
+      }
+    }
+
+    const nextOpenAiCompat = {
+      ...current.openAiCompat,
+      ...(validPatch.openAiCompat ?? {}),
+    };
+    if (validPatch.openAiCompat?.baseUrl !== undefined) {
+      nextOpenAiCompat.baseUrl = validPatch.openAiCompat.baseUrl.trim();
+    }
+
     const {
       agentAssignments: _aa,
       cliCustomPaths: _cp,
+      defaultModels: _dm,
+      openAiCompat: _oac,
       voiceId: rawVoiceId,
       voiceNumberStyle: rawNumberStyle,
       ...scalarPatch
@@ -153,6 +192,8 @@ export class SettingsRepo {
       },
       agentAssignments: nextAssignments,
       cliCustomPaths: nextCustomPaths,
+      defaultModels: nextDefaultModels,
+      openAiCompat: nextOpenAiCompat,
     });
 
     const now = Date.now();
