@@ -71,18 +71,27 @@ export async function captureSceneStills(
   mkdirSync(stillsDir, { recursive: true });
 
   const formatSlug = composed.format.replace(':', 'x');
+  const targets = scenes.map((scene) => ({
+    sceneId: scene.sceneId,
+    tSec: scene.tSec,
+    outPath: resolveProjectPath(stillsDir, `${scene.sceneId}-${formatSlug}.png`),
+  }));
+
+  if (typeof engine.stillsBatch === 'function') {
+    return engine.stillsBatch(composed, targets, composed.format);
+  }
+
   const results: CapturedStill[] = [];
 
-  for (const scene of scenes) {
-    const outPath = resolveProjectPath(stillsDir, `${scene.sceneId}-${formatSlug}.png`);
+  for (const target of targets) {
     const meta = await engine.still(
       composed,
-      { sceneId: scene.sceneId, tSec: scene.tSec, format: composed.format },
-      outPath,
+      { sceneId: target.sceneId, tSec: target.tSec, format: composed.format },
+      target.outPath,
     );
     results.push({
-      sceneId: scene.sceneId,
-      path: outPath,
+      sceneId: target.sceneId,
+      path: target.outPath,
       productAreaRatio: meta?.productAreaRatio ?? 0,
       productImages: meta?.productImages ?? [],
     });
