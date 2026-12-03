@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { AppError } from '@shared/errors';
-import type { AppSettings, VoiceEngineId } from '@shared/ipc-contract';
+import type { AppSettings, CliId, VoiceEngineId } from '@shared/ipc-contract';
 import type {
   CreativeBrief,
   NodeId,
@@ -20,7 +20,12 @@ import { runScriptwriter } from '../agents/scriptwriter';
 import { runStoryboardReview } from '../agents/storyboardReview';
 import { runStoryboarder } from '../agents/storyboarder';
 import { runStrategist } from '../agents/strategist';
-import { runVisualQa, supportsVisualQaCli } from '../agents/visualQa';
+import {
+  buildSceneMidTimings,
+  runVisualQa,
+  supportsVisualQaCli,
+  type StillInspectionEntry,
+} from '../agents/visualQa';
 import { ApprovalsRepo } from '../db/repos/approvalsRepo';
 import { ArtifactsRepo, type StoredArtifact } from '../db/repos/artifactsRepo';
 import { EventsRepo } from '../db/repos/eventsRepo';
@@ -29,7 +34,12 @@ import { RendersRepo } from '../db/repos/rendersRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
 import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
 import { DEFAULT_EN_VOICE, DEFAULT_VI_VOICE, mixAudioTracks, TtsService } from '../media';
-import type { ComposeRequest, ComposedProject, RenderEngine } from '../render/RenderEngine';
+import type {
+  ComposeRequest,
+  ComposedProject,
+  RenderEngine,
+  RenderStillTarget,
+} from '../render/RenderEngine';
 import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
 import { loadThemeById } from '../render/themeResolver';
 import { getSfxDir, resolveProjectPath } from '../util/paths';
@@ -64,37 +74,16 @@ export interface PipelineRunDeps {
 
 const MAX_AUTO_RETRIES = 2;
 
-type RenderQualityMode = 'draft' | 'standard' | 'high';
-
-type ExtendedAppSettings = AppSettings & {
-  defaultModels?: Partial<Record<string, string>>;
-  enableVisualQa?: boolean;
-  renderQuality?: RenderQualityMode;
-};
-
-type ExtendedComposeRequest = ComposeRequest & {
-  quality?: RenderQualityMode;
-};
-
 function resolveEffectiveModel(
   settings: AppSettings,
-  cliUsed: string | null | undefined,
+  cliUsed: CliId | null | undefined,
   roleModel?: string | null,
 ): string | null {
   const trimmedRole = roleModel?.trim();
   if (trimmedRole) return trimmedRole;
   if (!cliUsed) return null;
-  const ext = settings as ExtendedAppSettings;
-  const defaultModel = ext.defaultModels?.[cliUsed]?.trim();
+  const defaultModel = settings.defaultModels?.[cliUsed]?.trim();
   return defaultModel || null;
-}
-
-function getRenderQuality(settings: AppSettings): RenderQualityMode | undefined {
-  return (settings as ExtendedAppSettings).renderQuality;
-}
-
-function isVisualQaEnabled(settings: AppSettings): boolean {
-  return (settings as ExtendedAppSettings).enableVisualQa !== false;
 }
 
 /**
@@ -1417,13 +1406,23 @@ export class PipelineOrchestrator {
     const rendersDir = path.join(projectFolder, 'renders');
     mkdirSync(rendersDir, { recursive: true });
     const rendersRepo = new RendersRepo(this.db);
-    const renderQuality = getRenderQuality(settings);
-    const targetFps = (renderQuality === 'draft' ? 24 : 30) as ComposeRequest['fps'];
+    const renderQuality = settings.renderQuality ?? 'full';
+    const targetFps: ComposeRequest['fps'] = 30;
+    const shouldRunQa =
+      this.deps.forceVisualQa === true ||
+      (settings.enableVisualQa !== false &&
+        !this.deps.skipLlmReview &&
+        supportsVisualQaCli(settings).supported);
 
     const composeAndRender = async (
       targetSb: StoredArtifact<Storyboard>,
       attemptNum: number,
-    ): Promise<{ composedList: ComposedProject[]; savedRenderIds: string[] }> => {
+      captureStillsForQa: boolean,
+    ): Promise<{
+      composedList: ComposedProject[];
+      savedRenderIds: string[];
+      capturedStills: StillInspectionEntry[];
+    }> => {
       assertApprovedForNode(this.db, projectId, 'compose', settings);
       const theme = loadThemeById(targetSb.data.themeId, undefined, (msg) => {
         this.emitLog(projectId, 'compose', 'warn', msg);
@@ -1441,7 +1440,7 @@ export class PipelineOrchestrator {
 
       const composedList: ComposedProject[] = [];
       for (const fmt of targetSb.data.formats) {
-        const req: ExtendedComposeRequest = {
+        const req: ComposeRequest = {
           workDir: path.join(projectFolder, 'cache'),
           projectFolder,
           storyboard: targetSb.data,
@@ -1467,7 +1466,7 @@ export class PipelineOrchestrator {
           lang: input.language,
           fps: targetFps,
           format: fmt,
-          ...(renderQuality ? { quality: renderQuality } : {}),
+          quality: renderQuality,
         };
         composedList.push(await engine.compose(req));
       }
@@ -1487,6 +1486,7 @@ export class PipelineOrchestrator {
       );
 
       const savedRenderIds: string[] = [];
+      const capturedStills: StillInspectionEntry[] = [];
       const totalFormats = Math.max(1, composedList.length);
 
       for (let fmtIdx = 0; fmtIdx < composedList.length; fmtIdx++) {
@@ -1494,12 +1494,26 @@ export class PipelineOrchestrator {
         const fmtSlug = composed.format.replace(':', 'x');
         const renderIdx = rendersRepo.nextRenderIndex(projectId, composed.format);
         const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v${renderIdx}.mp4`);
+
+        let stillTargets: RenderStillTarget[] | undefined;
+        if (captureStillsForQa) {
+          const stillsDir = resolveProjectPath(projectFolder, path.join('stills', composed.hash));
+          mkdirSync(stillsDir, { recursive: true });
+          stillTargets = buildSceneMidTimings(targetSb.data, composed.durationSec).map((t) => ({
+            sceneId: t.sceneId,
+            tSec: t.tSec,
+            outPath: resolveProjectPath(stillsDir, `${t.sceneId}-${fmtSlug}.png`),
+          }));
+        }
+
         const res = await engine.render(
           composed,
           {
             format: composed.format,
             fps: targetFps,
             out: outMp4,
+            quality: renderQuality,
+            ...(stillTargets?.length ? { stillTargets } : {}),
             onProgress: (p) => {
               this.emit(projectId, {
                 type: 'node',
@@ -1513,6 +1527,17 @@ export class PipelineOrchestrator {
           },
           signal,
         );
+        if (res.capturedStills?.length) {
+          for (const s of res.capturedStills) {
+            capturedStills.push({
+              sceneId: s.sceneId,
+              format: composed.format,
+              path: s.path,
+              productAreaRatio: s.productAreaRatio,
+              productImages: s.productImages,
+            });
+          }
+        }
         const saved = rendersRepo.save({
           projectId,
           format: composed.format,
@@ -1535,15 +1560,15 @@ export class PipelineOrchestrator {
 
       eventsRepo.finishNodeRun({ id: renderRunId, state: 'done' });
       this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
-      return { composedList, savedRenderIds };
+      return { composedList, savedRenderIds, capturedStills };
     };
 
-    const { composedList, savedRenderIds } = await composeAndRender(sbArt, 1);
+    const { composedList, savedRenderIds, capturedStills } = await composeAndRender(
+      sbArt,
+      1,
+      shouldRunQa,
+    );
     this.emit(projectId, { type: 'edge', projectId, from: 'render', to: 'visual_qa', active: true });
-
-    const shouldRunQa =
-      this.deps.forceVisualQa === true ||
-      (isVisualQaEnabled(settings) && !this.deps.skipLlmReview && supportsVisualQaCli(settings).supported);
 
     if (!shouldRunQa) {
       this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
@@ -1562,6 +1587,7 @@ export class PipelineOrchestrator {
         engine,
         ctx,
         forceSupportCheck: this.deps.forceVisualQa,
+        preCapturedStills: capturedStills.length > 0 ? capturedStills : undefined,
       });
 
       if (qaOut.skipped || !qaOut.report) {
@@ -1644,7 +1670,7 @@ export class PipelineOrchestrator {
                 'info',
                 `Auto-re-rendering with visual QA refined storyboard v${fixedSb.version}.`,
               );
-              await composeAndRender(fixedSb, 2);
+              await composeAndRender(fixedSb, 2, false);
             } else {
               this.emit(projectId, {
                 type: 'node',

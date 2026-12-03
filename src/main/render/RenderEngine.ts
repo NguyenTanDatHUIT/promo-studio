@@ -138,6 +138,7 @@ export interface RenderEngine {
       fps: 30 | 60;
       out: string;
       onProgress(p: number): void;
+      quality?: 'draft' | 'full';
       stillTargets?: Array<{ sceneId: string; tSec: number; outPath: string }>;
     },
     signal: AbortSignal,

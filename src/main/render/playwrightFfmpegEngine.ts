@@ -130,6 +130,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
       fps: 30 | 60;
       out: string;
       onProgress(p: number): void;
+      quality?: 'draft' | 'full';
       stillTargets?: RenderStillTarget[];
     },
     signal: AbortSignal,
@@ -140,6 +141,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
 
     const status = await this.prepare();
     const startedAt = Date.now();
+    const effectiveQuality = opts.quality ?? c.quality;
     const req: WorkerRequest = {
       type: 'render',
       indexHtmlPath: c.indexHtmlPath,
@@ -151,7 +153,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
       outPath: opts.out,
       ffmpegPath: status.ffmpegPath,
       chromiumPath: status.chromiumPath,
-      ...(c.quality ? { quality: c.quality } : {}),
+      ...(effectiveQuality ? { quality: effectiveQuality } : {}),
       ...(opts.stillTargets?.length ? { stillTargets: opts.stillTargets } : {}),
     };
 

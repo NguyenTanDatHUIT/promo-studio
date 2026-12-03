@@ -58,6 +58,7 @@ export async function runVisualQa(params: {
   engine: RenderEngine;
   ctx: AgentRunContext;
   forceSupportCheck?: boolean;
+  preCapturedStills?: StillInspectionEntry[];
 }): Promise<VisualQaResult> {
   const { composedProjects, storyboard, storyboardVersion, projectDir, engine, ctx } = params;
 
@@ -73,17 +74,21 @@ export async function runVisualQa(params: {
   }
 
   const allStills: StillInspectionEntry[] = [];
-  for (const composed of composedProjects) {
-    const targets = buildSceneMidTimings(storyboard, composed.durationSec);
-    const captured = await captureSceneStills(engine, composed, targets, projectDir);
-    for (const s of captured) {
-      allStills.push({
-        sceneId: s.sceneId,
-        format: composed.format,
-        path: s.path,
-        productAreaRatio: s.productAreaRatio,
-        productImages: s.productImages,
-      });
+  if (params.preCapturedStills && params.preCapturedStills.length > 0) {
+    allStills.push(...params.preCapturedStills);
+  } else {
+    for (const composed of composedProjects) {
+      const targets = buildSceneMidTimings(storyboard, composed.durationSec);
+      const captured = await captureSceneStills(engine, composed, targets, projectDir);
+      for (const s of captured) {
+        allStills.push({
+          sceneId: s.sceneId,
+          format: composed.format,
+          path: s.path,
+          productAreaRatio: s.productAreaRatio,
+          productImages: s.productImages,
+        });
+      }
     }
   }
 
