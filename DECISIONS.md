@@ -82,5 +82,23 @@
 - **Decision:** Edge Neural no longer exposes any Vietnamese voice (`vi-VN-HoaiMyNeural`, `vi-VN-NamMinhNeural`, `*Multilingual` as `vi` removed); Edge is English-only. Vietnamese is always synthesized by VieNeu-TTS v3 Turbo (bilingual, local CPU/ONNX), which reads English terms natively, so the per-language segment stitching (`tts/codeSwitch.ts`) was deleted.
   1. `src/main/media/tts/defaults.ts#resolveTtsRoute` maps stale settings (`edge` engine, `vi-VN-*`/`vieneu-*` voice IDs) to `vieneu` + `Hải Đăng` for `vi`; English with `vieneu` routes to Edge `en-US-AndrewNeural`.
   2. Vietnamese never falls back to Edge on failure (the VieNeu error, e.g. `MODEL_DOWNLOAD_FAILED`, is surfaced); English may still fall back to Edge.
-  3. Local server: `resources/vieneu/server.py` (loopback `127.0.0.1:8123`, `GET /health`, `POST /tts`), auto-started by `tts/vieneuRuntime.ts`. One-time setup: `resources/vieneu/setup.bat` (creates `.venv`, gitignored). Not yet added to `forge.config.ts` `extraResource`.
+  3. Local server: `resources/vieneu/server.py` (loopback `127.0.0.1:8123`, `GET /health`, `POST /tts`), auto-started by `tts/vieneuRuntime.ts`. One-time setup: `resources/vieneu/setup.bat` (creates `.venv`, gitignored). Only `server.py`, `setup.bat`, and `start.bat` are packaged via `forge.config.ts` `extraResource` (never `.venv`), and `vieneuRuntime.ts` resolves Python from user-writable `%APPDATA%\PromoStudio\vieneu\.venv` as well as dev `resources/vieneu/.venv`.
   4. `auto_english` normalization still runs before synthesis (numbers, currency, dictionary terms); VieNeu receives the normalized `spokenText` in a single request.
+
+## D-012: OpenAI-Compatible HTTP Provider (DeepSeek / OpenRouter / Gemini / Ollama)
+- **Date:** 2026-12-03
+- **Context:** Users without local agent CLIs (`claude`, `codex`, `agy`) or seeking lower latency/cost need direct HTTP LLM access across cloud APIs (DeepSeek, OpenRouter, Gemini OpenAI-compatible endpoint) and local Ollama servers without adding heavyweight SDKs or leaking API keys.
+- **Decision:** Add a first-class OpenAI-compatible HTTP provider (`src/main/llm/`) selectable alongside CLI backends:
+  1. **Encrypted Credential Storage:** API keys are encrypted at rest via Electron `safeStorage` (never stored in plaintext in SQLite or logs, and redacted from all error/diagnostic payloads).
+  2. **SSRF & URL Validation:** Custom base URLs enforce strict scheme/host validation (`https://` for remote endpoints, with explicit loopback allowlist for local Ollama `http://127.0.0.1` / `http://localhost`), blocking link-local/metadata/private-network SSRF targets.
+  3. **Unified Role Routing:** Role assignments and `defaultModels` route seamlessly through the same JSON-schema validation and retry pipeline as CLI providers.
+
+## D-013: Render & Pipeline Acceleration
+- **Date:** 2026-12-03
+- **Context:** End-to-end video generation spent excessive wall-clock time on sequential LLM reviews, missed script/storyboard step caches, sequential network TTS calls, synchronous FFmpeg probing, redundant post-encode loudness decoding, and single-page CPU-only video frame capture.
+- **Decision:** Accelerate both the agent/audio pipeline and render engine without relaxing quality or LGPL licensing constraints:
+  1. **Multi-Page Deterministic Chromium Frame Capture & Hardware H.264 Probing:** Capture frames across parallel headless Chromium pages driven by `window.__seek(tSec)`, probe available hardware H.264 encoders (`h264_nvenc`, `h264_qsv`, `h264_amf`, `h264_mf`) with automatic fallback to BSD-licensed `libopenh264` (never GPL `libx264`), and capture Visual QA stills inline/in batch.
+  2. **Parallel `scriptReview` & Guard Short-Circuit:** Execute `critic` and `read-aloud-reviewer` concurrently via `Promise.all`, and short-circuit immediately (`<5ms`) when deterministic code guards detect a `blocker` on retryable attempts.
+  3. **Complete Step Caching & Smart Early Exit:** Include effective `model` (role override or `defaultModels[cli]`) and `effort` in `computeStepInputHash` across `strategy`, `script`, and `storyboard`; check `readStepCache` before calling `runScriptwriter` / `runStoryboarder`; and early-accept minor-only drafts when `autoApproveAll` is enabled with acceptable quality scores.
+  4. **Concurrent Network TTS & Async Audio Probing:** Run a bounded worker pool (`concurrency = 3` for network/mock providers after locking fallback on clip 0, `concurrency = 1` for local CPU VieNeu), convert `probeAudioDurationMs` from blocking `spawnSync` to async `spawn`, and make post-encode `measureLoudnessEbur128` verification opt-in (`verifyLoudness?: boolean`, default `false`).
+  5. **Visual QA Auto-Re-Render Loop:** When Visual QA produces a refined storyboard v2 without guard blockers under `autoApproveAll` (or when `reviewStoryboard` is off), automatically re-compose and re-render once; otherwise pause at `storyboard_approval` for manual review.

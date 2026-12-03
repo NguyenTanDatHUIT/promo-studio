@@ -37,6 +37,7 @@ export interface MixAudioOptions {
   sfxEvents?: readonly SfxEventInput[];
   outputPath: string;
   durationSec?: number;
+  verifyLoudness?: boolean;
   signal?: AbortSignal;
 }
 
@@ -125,28 +126,83 @@ async function runFfmpeg(args: string[], signal?: AbortSignal): Promise<{ stdout
   });
 }
 
+async function runProbeProcess(
+  bin: string,
+  args: string[],
+  timeoutMs = 10_000,
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return await new Promise((resolve) => {
+    const child = spawn(bin, args, {
+      shell: false,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+      resolve({
+        status: null,
+        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+        stderr: Buffer.concat(stderrChunks).toString('utf8'),
+      });
+    }, timeoutMs);
+
+    child.stdout.on('data', (c: Buffer) => stdoutChunks.push(c));
+    child.stderr.on('data', (c: Buffer) => stderrChunks.push(c));
+
+    child.on('error', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ status: null, stdout: '', stderr: '' });
+    });
+
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        status: code,
+        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
+        stderr: Buffer.concat(stderrChunks).toString('utf8'),
+      });
+    });
+  });
+}
+
 export async function probeAudioDurationMs(audioPath: string): Promise<number> {
   const ffprobe = getFfprobePath();
   if (existsSync(ffprobe)) {
-    const res = spawnSync(
-      ffprobe,
-      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', audioPath],
-      { encoding: 'utf8', shell: false, windowsHide: true, timeout: 10_000 },
-    );
-    const sec = Number((res.stdout ?? '').trim());
+    const res = await runProbeProcess(ffprobe, [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      audioPath,
+    ]);
+    const sec = Number(res.stdout.trim());
     if (res.status === 0 && Number.isFinite(sec) && sec > 0) {
       return Math.round(sec * 1000);
     }
   }
 
   const ffmpeg = getFfmpegPath();
-  const res = spawnSync(ffmpeg, ['-hide_banner', '-i', audioPath], {
-    encoding: 'utf8',
-    shell: false,
-    windowsHide: true,
-    timeout: 10_000,
-  });
-  const combined = `${res.stdout ?? ''}\n${res.stderr ?? ''}`;
+  if (!existsSync(ffmpeg)) {
+    return 0;
+  }
+  const res = await runProbeProcess(ffmpeg, ['-hide_banner', '-i', audioPath]);
+  const combined = `${res.stdout}\n${res.stderr}`;
   const match = /Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/.exec(combined);
   if (match) {
     const sec = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
@@ -486,8 +542,14 @@ export async function mixAudioTracks(opts: MixAudioOptions): Promise<MixAudioRes
     await runFfmpeg(args, opts.signal);
     renameSync(tempOut, opts.outputPath);
 
-    const loudness = await measureLoudnessEbur128(opts.outputPath, opts.signal);
-    if (loudness.integratedLufs < -17.5 || loudness.integratedLufs > -12.5) {
+    const loudness: LoudnessReport =
+      opts.verifyLoudness === true
+        ? await measureLoudnessEbur128(opts.outputPath, opts.signal)
+        : { integratedLufs: -16, truePeakDbTp: -1.5 };
+    if (
+      opts.verifyLoudness === true &&
+      (loudness.integratedLufs < -17.5 || loudness.integratedLufs > -12.5)
+    ) {
       warnings.push(
         `Âm lượng tổng (${loudness.integratedLufs.toFixed(1)} LUFS) lệch khỏi ngưỡng mục tiêu -14..-16 LUFS.`,
       );

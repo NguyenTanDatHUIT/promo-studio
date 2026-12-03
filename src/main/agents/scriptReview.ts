@@ -39,13 +39,15 @@ export async function runScriptReview(
     input: ProjectInput;
     normCtx: NormalizeViContext;
     skipLlm?: boolean;
+    shortCircuitOnGuardBlocker?: boolean;
   },
   ctx: AgentRunContext,
 ): Promise<ScriptReviewOutput> {
-  const { script, input, normCtx, skipLlm = false } = params;
+  const { script, input, normCtx, skipLlm = false, shortCircuitOnGuardBlocker = false } = params;
   const guard = evaluateScriptGuard(script, input, normCtx);
 
-  if (skipLlm) {
+  const hasGuardBlocker = guard.issues.some((i) => i.severity === 'blocker');
+  if (skipLlm || (shortCircuitOnGuardBlocker && hasGuardBlocker)) {
     const hasCritical = guard.issues.some(
       (i) => i.severity === 'blocker' || i.severity === 'major',
     );
@@ -67,7 +69,7 @@ export async function runScriptReview(
       normalizedLines: guard.normalizedLines,
       estimatedSec: guard.estimatedSec,
       promptVersion: 0,
-      producedBy: 'guard-only',
+      producedBy: skipLlm ? 'guard-only' : 'guard-short-circuit',
     };
   }
 
@@ -90,14 +92,6 @@ export async function runScriptReview(
     scene_catalog_if_storyboard: '',
   });
 
-  const criticRes = await runRoleJson<ReviewReport>({
-    role: 'script_review',
-    schema: ReviewReport,
-    prompt: criticPrompt.text,
-    promptVersion: criticPrompt.version,
-    ctx,
-  });
-
   const readAloudPrompt = renderPrompt('read-aloud-reviewer', {
     language: script.language,
     ui_language: ctx.settings.uiLanguage,
@@ -116,13 +110,22 @@ export async function runScriptReview(
     dict_excerpt: dictExcerpt,
   });
 
-  const readAloudRes = await runRoleJson<ReviewReport>({
-    role: 'script_review',
-    schema: ReviewReport,
-    prompt: readAloudPrompt.text,
-    promptVersion: readAloudPrompt.version,
-    ctx,
-  });
+  const [criticRes, readAloudRes] = await Promise.all([
+    runRoleJson<ReviewReport>({
+      role: 'script_review',
+      schema: ReviewReport,
+      prompt: criticPrompt.text,
+      promptVersion: criticPrompt.version,
+      ctx,
+    }),
+    runRoleJson<ReviewReport>({
+      role: 'script_review',
+      schema: ReviewReport,
+      prompt: readAloudPrompt.text,
+      promptVersion: readAloudPrompt.version,
+      ctx,
+    }),
+  ]);
 
   const combinedIssues = mergeIssues(guard.issues, [
     ...criticRes.data.issues,

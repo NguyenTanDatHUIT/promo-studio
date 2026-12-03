@@ -324,8 +324,8 @@ export class TtsService {
   }
 
   /**
-   * Synthesizes all lines sequentially with SHA-256 caching, word-level alignment,
-   * and optional explicit fallback if `autoFallback === true`.
+   * Synthesizes all lines with bounded concurrency (1 for local VieNeu, 3 for network/mock providers),
+   * SHA-256 caching, word-level alignment, and optional explicit fallback if `autoFallback === true`.
    */
   async synthesizeScriptLines(params: SynthesizeScriptVoiceParams): Promise<{
     clips: SynthesizedLineClip[];
@@ -367,10 +367,11 @@ export class TtsService {
       }
     }
 
-    const clips: SynthesizedLineClip[] = [];
     const total = params.script.lines.length;
+    const clips = new Array<SynthesizedLineClip>(total);
+    let completedCount = 0;
 
-    for (let i = 0; i < total; i++) {
+    const synthesizeAt = async (i: number): Promise<void> => {
       if (params.signal.aborted) {
         throw new AppError('RENDER_CANCELLED');
       }
@@ -397,7 +398,7 @@ export class TtsService {
 
       const cached = params.cachedClips?.[line.id];
       if (cached && cached.hash === hash && isValidCachedAudio(cached.audioPath)) {
-        clips.push({
+        clips[i] = {
           lineId: line.id,
           hash,
           audioPath: cached.audioPath,
@@ -410,9 +411,10 @@ export class TtsService {
           warnings: [],
           autoEnglishTerms: norm.autoEnglishTerms,
           segments: norm.segments,
-        });
-        params.onProgress?.(i + 1, total, line.id);
-        continue;
+        };
+        completedCount += 1;
+        params.onProgress?.(completedCount, total, line.id);
+        return;
       }
 
       const ext =
@@ -505,7 +507,7 @@ export class TtsService {
         );
       }
 
-      clips.push({
+      clips[i] = {
         lineId: line.id,
         hash: clipHash,
         audioPath: synthRes.audioPath,
@@ -518,8 +520,33 @@ export class TtsService {
         warnings,
         autoEnglishTerms: norm.autoEnglishTerms,
         segments: norm.segments,
+      };
+      completedCount += 1;
+      params.onProgress?.(completedCount, total, line.id);
+    };
+
+    let startIdx = 0;
+    if (total > 0 && canFallbackToEdge) {
+      // Lock in any provider fallback on clip 0 before fanning out remaining clips concurrently.
+      await synthesizeAt(0);
+      startIdx = 1;
+    }
+
+    const concurrency = activeProvider.id === 'vieneu' ? 1 : 3;
+    if (startIdx < total) {
+      let nextIdx = startIdx;
+      const workerCount = Math.min(concurrency, total - startIdx);
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (true) {
+          if (params.signal.aborted) {
+            throw new AppError('RENDER_CANCELLED');
+          }
+          const idx = nextIdx++;
+          if (idx >= total) break;
+          await synthesizeAt(idx);
+        }
       });
-      params.onProgress?.(i + 1, total, line.id);
+      await Promise.all(workers);
     }
 
     const voiceTrackPath = path.join(versionDir, 'voice-track.wav');
