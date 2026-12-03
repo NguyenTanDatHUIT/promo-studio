@@ -64,7 +64,7 @@ test.describe('Review Gates, Library Management & Render Result', () => {
       await page.reload();
       await expect(page.locator('.app-shell')).toBeVisible();
       await page.getByRole('button', { name: tE2e('en', 'library.menu.openWorkflow') }).first().click();
-      await navigateSidebar(page, 'en', 'library.action.reviewScript');
+      await navigateSidebar(page, 'en', 'nav.project.script');
 
       await expect(page.getByRole('heading', { name: /Review script/i })).toBeVisible();
 
@@ -105,6 +105,8 @@ test.describe('Review Gates, Library Management & Render Result', () => {
       await expect(approveBtn).toBeEnabled({ timeout: 10_000 });
 
       await approveBtn.click();
+      // Approving auto-advances to Progress; switch back to Script to verify Approved badge
+      await navigateSidebar(page, 'en', 'nav.project.script');
       await expect(
         page.getByText(tE2e('en', 'review.script.approvedBadge'), { exact: true }),
       ).toBeVisible();
@@ -242,7 +244,7 @@ test.describe('Review Gates, Library Management & Render Result', () => {
         .locator('.card', { hasText: 'Alpha Aqua Promo' })
         .getByRole('button', { name: tE2e('en', 'library.menu.openWorkflow') })
         .click();
-      await navigateSidebar(page, 'en', 'library.action.reviewScenes');
+      await navigateSidebar(page, 'en', 'nav.project.scenes');
 
       // Verify CapCut 4-panel Studio layout and timeline scene switching (all 4 panels visible above fold)
       await expect(page.locator('.studio-workbench')).toBeVisible();

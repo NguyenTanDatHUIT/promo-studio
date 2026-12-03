@@ -74,7 +74,7 @@ test.describe('Phase 6 Diagnostics Modal, License Hooks & Script Reason Localiza
       await page.getByRole('button', { name: tE2e('en', 'library.menu.openWorkflow') }).first().click();
 
       // 1. Script Review shows localized reason label instead of raw 'guessed_acronym' enum
-      await navigateSidebar(page, 'en', 'library.action.reviewScript');
+      await navigateSidebar(page, 'en', 'nav.project.script');
       await expect(page.getByText(tE2e('en', 'review.script.reason.guessed_acronym'))).toBeVisible();
       await expect(page.getByText('guessed_acronym', { exact: true })).toHaveCount(0);
       await assertNoHardcodedStrings(page, 'phase6-script-review');

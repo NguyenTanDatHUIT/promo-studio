@@ -102,12 +102,12 @@ test.describe('i18n, Theme, Keyboard, Axe-core A11y & Crash Recovery', () => {
         await checkScreen(`workflow-${lang}-${theme}`);
 
         // Script Review
-        await navigateSidebar(page, lang, 'library.action.reviewScript');
+        await navigateSidebar(page, lang, 'nav.project.script');
         await expect(page.locator('.script-line-grid').first()).toBeVisible();
         await checkScreen(`script-review-${lang}-${theme}`);
 
         // Storyboard Review
-        await navigateSidebar(page, lang, 'library.action.reviewScenes');
+        await navigateSidebar(page, lang, 'nav.project.scenes');
         await expect(page.locator('h1')).toBeVisible();
         await checkScreen(`storyboard-review-${lang}-${theme}`);
 
