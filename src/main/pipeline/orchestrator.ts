@@ -29,7 +29,7 @@ import { RendersRepo } from '../db/repos/rendersRepo';
 import { SettingsRepo } from '../db/repos/settingsRepo';
 import { VoiceClipsRepo } from '../db/repos/voiceClipsRepo';
 import { DEFAULT_EN_VOICE, DEFAULT_VI_VOICE, mixAudioTracks, TtsService } from '../media';
-import type { ComposeRequest, RenderEngine } from '../render/RenderEngine';
+import type { ComposeRequest, ComposedProject, RenderEngine } from '../render/RenderEngine';
 import { PlaywrightFfmpegEngine } from '../render/playwrightFfmpegEngine';
 import { loadThemeById } from '../render/themeResolver';
 import { getSfxDir, resolveProjectPath } from '../util/paths';
@@ -63,6 +63,39 @@ export interface PipelineRunDeps {
 }
 
 const MAX_AUTO_RETRIES = 2;
+
+type RenderQualityMode = 'draft' | 'standard' | 'high';
+
+type ExtendedAppSettings = AppSettings & {
+  defaultModels?: Partial<Record<string, string>>;
+  enableVisualQa?: boolean;
+  renderQuality?: RenderQualityMode;
+};
+
+type ExtendedComposeRequest = ComposeRequest & {
+  quality?: RenderQualityMode;
+};
+
+function resolveEffectiveModel(
+  settings: AppSettings,
+  cliUsed: string | null | undefined,
+  roleModel?: string | null,
+): string | null {
+  const trimmedRole = roleModel?.trim();
+  if (trimmedRole) return trimmedRole;
+  if (!cliUsed) return null;
+  const ext = settings as ExtendedAppSettings;
+  const defaultModel = ext.defaultModels?.[cliUsed]?.trim();
+  return defaultModel || null;
+}
+
+function getRenderQuality(settings: AppSettings): RenderQualityMode | undefined {
+  return (settings as ExtendedAppSettings).renderQuality;
+}
+
+function isVisualQaEnabled(settings: AppSettings): boolean {
+  return (settings as ExtendedAppSettings).enableVisualQa !== false;
+}
 
 /**
  * Điểm "độ nặng" của một bản review: càng nhỏ càng tốt. Blocker/từ chưa có
@@ -575,7 +608,7 @@ export class PipelineOrchestrator {
         currentNode === 'visual_qa'
       ) {
         activeNode = currentNode;
-        await this.executeProductionStage(
+        const outcome = await this.executeProductionStage(
           projectId,
           project.folder,
           project.slug,
@@ -587,7 +620,9 @@ export class PipelineOrchestrator {
             activeNode = node;
           },
         );
-        projects.updateState(projectId, 'done', 'done');
+        if (outcome === 'done') {
+          projects.updateState(projectId, 'done', 'done');
+        }
       }
     } catch (err) {
       const appErr =
@@ -628,12 +663,14 @@ export class PipelineOrchestrator {
 
     const roleCfg = settings.agentAssignments.strategist;
     const cliUsed = roleCfg.cli ?? settings.defaultCli;
+    const modelUsed = resolveEffectiveModel(settings, cliUsed, roleCfg.model);
+    const effortUsed = roleCfg.effort ?? null;
     this.emitLog(projectId, 'strategy', 'info', `Planning creative strategy (${cliUsed})...`);
     const inputHash = computeStepInputHash({
-      input,
+      input: { input, effort: effortUsed },
       promptVersion: getPromptVersion('strategist'),
       cli: cliUsed,
-      model: roleCfg.model,
+      model: modelUsed,
       schemaVersion: SCHEMA_VERSION,
     });
 
@@ -738,48 +775,89 @@ export class PipelineOrchestrator {
         );
 
         try {
-          const nextVer = (scriptArt?.version ?? 0) + 1;
-          const written = await runScriptwriter(
-            {
-              input,
-              brief,
-              previousReview: lastReview,
-              userComment,
-              previousScript: lastReview ? scriptArt?.data : revisedFrom,
-              nextVersion: nextVer,
-            },
-            ctx,
-          );
-          const inputHash = computeStepInputHash({
-            input: { input, brief, lastReview, userComment },
-            promptVersion: written.promptVersion,
-            cli: settings.agentAssignments.scriptwriter.cli ?? settings.defaultCli,
+          const scriptRoleCfg = settings.agentAssignments.scriptwriter;
+          const scriptCli = scriptRoleCfg.cli ?? settings.defaultCli;
+          const scriptModel = resolveEffectiveModel(settings, scriptCli, scriptRoleCfg.model);
+          const scriptEffort = scriptRoleCfg.effort ?? null;
+          const scriptPromptVersion = getPromptVersion('scriptwriter');
+          const lookupHash = computeStepInputHash({
+            input: { input, brief, lastReview, userComment, effort: scriptEffort },
+            promptVersion: scriptPromptVersion,
+            cli: scriptCli,
+            model: scriptModel,
+            schemaVersion: SCHEMA_VERSION,
           });
-          scriptArt = artifacts.saveNext({
-            projectId,
-            kind: 'script',
-            data: written.script,
-            status: 'draft',
-            inputHash,
-            producedBy: written.producedBy,
-          });
-          writeStepCacheFile({
-            projectFolder,
-            node: 'script',
-            inputHash,
-            data: scriptArt.data,
-            status: 'draft',
-            producedBy: written.producedBy,
-          });
-          eventsRepo.finishNodeRun({ id: scriptRunId, state: 'done' });
-          this.emit(projectId, {
-            type: 'artifact',
-            projectId,
-            node: 'script',
-            kind: 'script',
-            ref: `script:v${scriptArt.version}`,
-          });
-          this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'done', at: Date.now() });
+
+          const cachedScript =
+            attempt === 0 && !reviewExistingOnly && !userComment
+              ? readStepCache<Script>({
+                  db: this.db,
+                  projectId,
+                  projectFolder,
+                  kind: 'script',
+                  node: 'script',
+                  inputHash: lookupHash,
+                })
+              : null;
+
+          if (cachedScript) {
+            scriptArt = cachedScript;
+            this.emitLog(projectId, 'script', 'info', `Reused cached script v${scriptArt.version}.`);
+            eventsRepo.finishNodeRun({ id: scriptRunId, state: 'done' });
+            this.emit(projectId, {
+              type: 'artifact',
+              projectId,
+              node: 'script',
+              kind: 'script',
+              ref: `script:v${scriptArt.version}`,
+            });
+            this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'done', at: Date.now() });
+          } else {
+            const nextVer = (scriptArt?.version ?? 0) + 1;
+            const written = await runScriptwriter(
+              {
+                input,
+                brief,
+                previousReview: lastReview,
+                userComment,
+                previousScript: lastReview ? scriptArt?.data : revisedFrom,
+                nextVersion: nextVer,
+              },
+              ctx,
+            );
+            const inputHash = computeStepInputHash({
+              input: { input, brief, lastReview, userComment, effort: scriptEffort },
+              promptVersion: written.promptVersion,
+              cli: scriptCli,
+              model: scriptModel,
+              schemaVersion: SCHEMA_VERSION,
+            });
+            scriptArt = artifacts.saveNext({
+              projectId,
+              kind: 'script',
+              data: written.script,
+              status: 'draft',
+              inputHash,
+              producedBy: written.producedBy,
+            });
+            writeStepCacheFile({
+              projectFolder,
+              node: 'script',
+              inputHash,
+              data: scriptArt.data,
+              status: 'draft',
+              producedBy: written.producedBy,
+            });
+            eventsRepo.finishNodeRun({ id: scriptRunId, state: 'done' });
+            this.emit(projectId, {
+              type: 'artifact',
+              projectId,
+              node: 'script',
+              kind: 'script',
+              ref: `script:v${scriptArt.version}`,
+            });
+            this.emit(projectId, { type: 'node', projectId, node: 'script', state: 'done', at: Date.now() });
+          }
         } catch (err) {
           eventsRepo.finishNodeRun({
             id: scriptRunId,
@@ -812,6 +890,7 @@ export class PipelineOrchestrator {
             input,
             normCtx,
             skipLlm: this.deps.skipLlmReview,
+            shortCircuitOnGuardBlocker: attempt < MAX_AUTO_RETRIES,
           },
           ctx,
         );
@@ -832,7 +911,26 @@ export class PipelineOrchestrator {
         eventsRepo.finishNodeRun({ id: revRunId, state: 'done' });
         this.emit(projectId, { type: 'node', projectId, node: 'script_review', state: 'done', at: Date.now() });
 
-        if (rev.report.passed) {
+        const hasBlockerOrMajor = rev.report.issues.some(
+          (i) => i.severity === 'blocker' || i.severity === 'major',
+        );
+        const autoAcceptMinor =
+          !rev.report.passed &&
+          !hasBlockerOrMajor &&
+          settings.autoApproveAll &&
+          isAutoApprovable(rev.report) &&
+          (rev.report.scores.plainLanguage ?? 7) >= 7 &&
+          (rev.report.scores.readAloud ?? 7) >= 7;
+
+        if (rev.report.passed || autoAcceptMinor) {
+          if (autoAcceptMinor) {
+            this.emitLog(
+              projectId,
+              'script_review',
+              'info',
+              `Auto-accepting script v${scriptArt.version} with minor non-blocking notes (skipping extra retries).`,
+            );
+          }
           const updated: Script = { ...scriptArt.data, status: 'reviewed' };
           artifacts.updateStatus({
             projectId,
@@ -948,53 +1046,94 @@ export class PipelineOrchestrator {
         );
 
         try {
-          const out = await runStoryboarder(
-            {
-              script,
-              input,
-              themeId,
-              previousReview: lastReview,
-              userComment,
-              previousStoryboard: lastReview ? sbArt?.data : revisedFrom,
-            },
-            ctx,
-          );
+          const sbRoleCfg = settings.agentAssignments.storyboarder;
+          const sbCli = sbRoleCfg.cli ?? settings.defaultCli;
+          const sbModel = resolveEffectiveModel(settings, sbCli, sbRoleCfg.model);
+          const sbEffort = sbRoleCfg.effort ?? null;
+          const sbPromptVersion = getPromptVersion('storyboarder');
+          const lookupHash = computeStepInputHash({
+            input: { script, themeId, lastReview, userComment, effort: sbEffort },
+            promptVersion: sbPromptVersion,
+            cli: sbCli,
+            model: sbModel,
+            schemaVersion: SCHEMA_VERSION,
+          });
 
-          if ('needsScriptChange' in out) {
-            eventsRepo.finishNodeRun({ id: runId, state: 'error', errorCode: 'GATE_SCRIPT_NOT_APPROVED' });
-            this.emit(projectId, { type: 'edge', projectId, from: 'storyboard', to: 'script', active: true });
-            throw new AppError('GATE_SCRIPT_NOT_APPROVED', { reason: out.needsScriptChange });
+          const cachedSb =
+            attempt === 0 && !reviewExistingOnly && !userComment
+              ? readStepCache<Storyboard>({
+                  db: this.db,
+                  projectId,
+                  projectFolder,
+                  kind: 'storyboard',
+                  node: 'storyboard',
+                  inputHash: lookupHash,
+                })
+              : null;
+
+          if (cachedSb) {
+            sbArt = cachedSb;
+            this.emitLog(projectId, 'storyboard', 'info', `Reused cached storyboard v${sbArt.version}.`);
+            eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+            this.emit(projectId, {
+              type: 'artifact',
+              projectId,
+              node: 'storyboard',
+              kind: 'storyboard',
+              ref: `storyboard:v${sbArt.version}`,
+            });
+            this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'done', at: Date.now() });
+          } else {
+            const out = await runStoryboarder(
+              {
+                script,
+                input,
+                themeId,
+                previousReview: lastReview,
+                userComment,
+                previousStoryboard: lastReview ? sbArt?.data : revisedFrom,
+              },
+              ctx,
+            );
+
+            if ('needsScriptChange' in out) {
+              eventsRepo.finishNodeRun({ id: runId, state: 'error', errorCode: 'GATE_SCRIPT_NOT_APPROVED' });
+              this.emit(projectId, { type: 'edge', projectId, from: 'storyboard', to: 'script', active: true });
+              throw new AppError('GATE_SCRIPT_NOT_APPROVED', { reason: out.needsScriptChange });
+            }
+
+            const inputHash = computeStepInputHash({
+              input: { script, themeId, lastReview, userComment, effort: sbEffort },
+              promptVersion: out.promptVersion,
+              cli: sbCli,
+              model: sbModel,
+              schemaVersion: SCHEMA_VERSION,
+            });
+            sbArt = artifacts.saveNext({
+              projectId,
+              kind: 'storyboard',
+              data: out.storyboard,
+              status: 'draft',
+              inputHash,
+              producedBy: out.producedBy,
+            });
+            writeStepCacheFile({
+              projectFolder,
+              node: 'storyboard',
+              inputHash,
+              data: out.storyboard,
+              producedBy: out.producedBy,
+            });
+            eventsRepo.finishNodeRun({ id: runId, state: 'done' });
+            this.emit(projectId, {
+              type: 'artifact',
+              projectId,
+              node: 'storyboard',
+              kind: 'storyboard',
+              ref: `storyboard:v${sbArt.version}`,
+            });
+            this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'done', at: Date.now() });
           }
-
-          const inputHash = computeStepInputHash({
-            input: { script, themeId, lastReview, userComment },
-            promptVersion: out.promptVersion,
-            cli: settings.agentAssignments.storyboarder.cli ?? settings.defaultCli,
-          });
-          sbArt = artifacts.saveNext({
-            projectId,
-            kind: 'storyboard',
-            data: out.storyboard,
-            status: 'draft',
-            inputHash,
-            producedBy: out.producedBy,
-          });
-          writeStepCacheFile({
-            projectFolder,
-            node: 'storyboard',
-            inputHash,
-            data: out.storyboard,
-            producedBy: out.producedBy,
-          });
-          eventsRepo.finishNodeRun({ id: runId, state: 'done' });
-          this.emit(projectId, {
-            type: 'artifact',
-            projectId,
-            node: 'storyboard',
-            kind: 'storyboard',
-            ref: `storyboard:v${sbArt.version}`,
-          });
-          this.emit(projectId, { type: 'node', projectId, node: 'storyboard', state: 'done', at: Date.now() });
         } catch (err) {
           eventsRepo.finishNodeRun({
             id: runId,
@@ -1045,7 +1184,26 @@ export class PipelineOrchestrator {
         eventsRepo.finishNodeRun({ id: revRunId, state: 'done' });
         this.emit(projectId, { type: 'node', projectId, node: 'storyboard_review', state: 'done', at: Date.now() });
 
-        if (rev.report.passed) {
+        const hasBlockerOrMajor = rev.report.issues.some(
+          (i) => i.severity === 'blocker' || i.severity === 'major',
+        );
+        const autoAcceptMinor =
+          !rev.report.passed &&
+          !hasBlockerOrMajor &&
+          settings.autoApproveAll &&
+          isAutoApprovable(rev.report) &&
+          (rev.report.scores.plainLanguage ?? 7) >= 7 &&
+          (rev.report.scores.readAloud ?? 7) >= 7;
+
+        if (rev.report.passed || autoAcceptMinor) {
+          if (autoAcceptMinor) {
+            this.emitLog(
+              projectId,
+              'storyboard_review',
+              'info',
+              `Auto-accepting storyboard v${sbArt.version} with minor non-blocking notes (skipping extra retries).`,
+            );
+          }
           return true;
         }
 
@@ -1111,7 +1269,7 @@ export class PipelineOrchestrator {
     signal: AbortSignal,
     eventsRepo: EventsRepo,
     onActiveNode?: (node: NodeId) => void,
-  ): Promise<void> {
+  ): Promise<'done' | 'waiting'> {
     // Hard server-side approval gate right before voice/align/compose/render
     assertApprovedForNode(this.db, projectId, 'voice', settings);
 
@@ -1248,133 +1406,144 @@ export class PipelineOrchestrator {
       this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
       this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
       this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
-      return;
+      return 'done';
     }
 
-    assertApprovedForNode(this.db, projectId, 'compose', settings);
     const engine = this.deps.renderEngine ?? new PlaywrightFfmpegEngine();
-    const theme = loadThemeById(sbArt.data.themeId, undefined, (msg) => {
-      this.emitLog(projectId, 'compose', 'warn', msg);
-    });
-
-    onActiveNode?.('compose');
-    const composeRunId = eventsRepo.startNodeRun({ projectId, node: 'compose', attempt: 1 });
-    this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'running', at: Date.now() });
-    this.emitLog(
-      projectId,
-      'compose',
-      'info',
-      `Composing ${sbArt.data.scenes.length} scenes for ${sbArt.data.formats.join(', ')}...`,
-    );
-
     const resolvedAssets = input.assets.map((asset) => ({
       ...asset,
       path: resolveProjectPath(projectFolder, asset.path),
     }));
-
-    const composedList = [];
-    for (const fmt of sbArt.data.formats) {
-      const req: ComposeRequest = {
-        workDir: path.join(projectFolder, 'cache'),
-        projectFolder,
-        storyboard: sbArt.data,
-        script: scriptArt.data,
-        theme: {
-          id: theme.id,
-          name: theme.name[input.language],
-          primary: theme.vars['--c-primary'],
-          secondary: theme.vars['--c-secondary'],
-          accent: theme.vars['--c-accent'],
-          background: theme.vars['--c-bg'],
-          surface: theme.vars['--c-surface'],
-          text: theme.vars['--c-text'],
-          textMuted: theme.vars['--c-muted'],
-        },
-        brand: input.brand,
-        voice: {
-          perLine: ttsOut.perLine,
-          mixedAudioPath: mixRes.outputPath,
-        },
-        assets: resolvedAssets,
-        captions: { enabled: true, style: theme.caption.style },
-        lang: input.language,
-        fps: 30,
-        format: fmt,
-      };
-      composedList.push(await engine.compose(req));
-    }
-    eventsRepo.finishNodeRun({ id: composeRunId, state: 'done' });
-    this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'done', at: Date.now() });
-    this.emit(projectId, { type: 'edge', projectId, from: 'compose', to: 'render', active: true });
-
-    assertApprovedForNode(this.db, projectId, 'render', settings);
-    onActiveNode?.('render');
-    const renderRunId = eventsRepo.startNodeRun({ projectId, node: 'render', attempt: 1 });
-    this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'running', at: Date.now() });
-    this.emitLog(
-      projectId,
-      'render',
-      'info',
-      `Rendering MP4 for ${composedList.map((c) => c.format).join(', ')}...`,
-    );
-
     const rendersDir = path.join(projectFolder, 'renders');
     mkdirSync(rendersDir, { recursive: true });
     const rendersRepo = new RendersRepo(this.db);
-    const savedRenderIds: string[] = [];
-    const totalFormats = Math.max(1, composedList.length);
+    const renderQuality = getRenderQuality(settings);
+    const targetFps = (renderQuality === 'draft' ? 24 : 30) as ComposeRequest['fps'];
 
-    for (let fmtIdx = 0; fmtIdx < composedList.length; fmtIdx++) {
-      const composed = composedList[fmtIdx]!;
-      const fmtSlug = composed.format.replace(':', 'x');
-      const renderIdx = rendersRepo.nextRenderIndex(projectId, composed.format);
-      const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v${renderIdx}.mp4`);
-      const res = await engine.render(
-        composed,
-        {
-          format: composed.format,
-          fps: 30,
-          out: outMp4,
-          onProgress: (p) => {
-            this.emit(projectId, {
-              type: 'node',
-              projectId,
-              node: 'render',
-              state: 'running',
-              progress: (fmtIdx + p) / totalFormats,
-              at: Date.now(),
-            });
-          },
-        },
-        signal,
+    const composeAndRender = async (
+      targetSb: StoredArtifact<Storyboard>,
+      attemptNum: number,
+    ): Promise<{ composedList: ComposedProject[]; savedRenderIds: string[] }> => {
+      assertApprovedForNode(this.db, projectId, 'compose', settings);
+      const theme = loadThemeById(targetSb.data.themeId, undefined, (msg) => {
+        this.emitLog(projectId, 'compose', 'warn', msg);
+      });
+
+      onActiveNode?.('compose');
+      const composeRunId = eventsRepo.startNodeRun({ projectId, node: 'compose', attempt: attemptNum });
+      this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'running', at: Date.now() });
+      this.emitLog(
+        projectId,
+        'compose',
+        'info',
+        `Composing ${targetSb.data.scenes.length} scenes for ${targetSb.data.formats.join(', ')}...`,
       );
-      const saved = rendersRepo.save({
-        projectId,
-        format: composed.format,
-        scriptVersion: scriptArt.version,
-        storyboardVersion: sbArt.version,
-        relPath: path.relative(projectFolder, res.path),
-        durationMs: res.durationMs,
-        sizeBytes: res.sizeBytes,
-        engine: engine.id,
-      });
-      savedRenderIds.push(saved.id);
-      this.emit(projectId, {
-        type: 'artifact',
-        projectId,
-        node: 'render',
-        kind: 'video',
-        ref: res.path,
-      });
-    }
 
-    eventsRepo.finishNodeRun({ id: renderRunId, state: 'done' });
-    this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
+      const composedList: ComposedProject[] = [];
+      for (const fmt of targetSb.data.formats) {
+        const req: ExtendedComposeRequest = {
+          workDir: path.join(projectFolder, 'cache'),
+          projectFolder,
+          storyboard: targetSb.data,
+          script: scriptArt.data,
+          theme: {
+            id: theme.id,
+            name: theme.name[input.language],
+            primary: theme.vars['--c-primary'],
+            secondary: theme.vars['--c-secondary'],
+            accent: theme.vars['--c-accent'],
+            background: theme.vars['--c-bg'],
+            surface: theme.vars['--c-surface'],
+            text: theme.vars['--c-text'],
+            textMuted: theme.vars['--c-muted'],
+          },
+          brand: input.brand,
+          voice: {
+            perLine: ttsOut.perLine,
+            mixedAudioPath: mixRes.outputPath,
+          },
+          assets: resolvedAssets,
+          captions: { enabled: true, style: theme.caption.style },
+          lang: input.language,
+          fps: targetFps,
+          format: fmt,
+          ...(renderQuality ? { quality: renderQuality } : {}),
+        };
+        composedList.push(await engine.compose(req));
+      }
+      eventsRepo.finishNodeRun({ id: composeRunId, state: 'done' });
+      this.emit(projectId, { type: 'node', projectId, node: 'compose', state: 'done', at: Date.now() });
+      this.emit(projectId, { type: 'edge', projectId, from: 'compose', to: 'render', active: true });
+
+      assertApprovedForNode(this.db, projectId, 'render', settings);
+      onActiveNode?.('render');
+      const renderRunId = eventsRepo.startNodeRun({ projectId, node: 'render', attempt: attemptNum });
+      this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'running', at: Date.now() });
+      this.emitLog(
+        projectId,
+        'render',
+        'info',
+        `Rendering MP4 for ${composedList.map((c) => c.format).join(', ')}...`,
+      );
+
+      const savedRenderIds: string[] = [];
+      const totalFormats = Math.max(1, composedList.length);
+
+      for (let fmtIdx = 0; fmtIdx < composedList.length; fmtIdx++) {
+        const composed = composedList[fmtIdx]!;
+        const fmtSlug = composed.format.replace(':', 'x');
+        const renderIdx = rendersRepo.nextRenderIndex(projectId, composed.format);
+        const outMp4 = path.join(rendersDir, `${projectSlug}-${fmtSlug}-v${renderIdx}.mp4`);
+        const res = await engine.render(
+          composed,
+          {
+            format: composed.format,
+            fps: targetFps,
+            out: outMp4,
+            onProgress: (p) => {
+              this.emit(projectId, {
+                type: 'node',
+                projectId,
+                node: 'render',
+                state: 'running',
+                progress: (fmtIdx + p) / totalFormats,
+                at: Date.now(),
+              });
+            },
+          },
+          signal,
+        );
+        const saved = rendersRepo.save({
+          projectId,
+          format: composed.format,
+          scriptVersion: scriptArt.version,
+          storyboardVersion: targetSb.version,
+          relPath: path.relative(projectFolder, res.path),
+          durationMs: res.durationMs,
+          sizeBytes: res.sizeBytes,
+          engine: engine.id,
+        });
+        savedRenderIds.push(saved.id);
+        this.emit(projectId, {
+          type: 'artifact',
+          projectId,
+          node: 'render',
+          kind: 'video',
+          ref: res.path,
+        });
+      }
+
+      eventsRepo.finishNodeRun({ id: renderRunId, state: 'done' });
+      this.emit(projectId, { type: 'node', projectId, node: 'render', state: 'done', at: Date.now() });
+      return { composedList, savedRenderIds };
+    };
+
+    const { composedList, savedRenderIds } = await composeAndRender(sbArt, 1);
     this.emit(projectId, { type: 'edge', projectId, from: 'render', to: 'visual_qa', active: true });
 
     const shouldRunQa =
       this.deps.forceVisualQa === true ||
-      (!this.deps.skipLlmReview && supportsVisualQaCli(settings).supported);
+      (isVisualQaEnabled(settings) && !this.deps.skipLlmReview && supportsVisualQaCli(settings).supported);
 
     if (!shouldRunQa) {
       this.emit(projectId, { type: 'node', projectId, node: 'visual_qa', state: 'skipped', at: Date.now() });
@@ -1450,6 +1619,55 @@ export class PipelineOrchestrator {
               },
               ctx,
             );
+
+            const guardIssues = evaluateStoryboardGuard(
+              fixedSb.data,
+              scriptArt.data,
+              input,
+              undefined,
+              settings.uiLanguage,
+            );
+            const hasGuardBlocker = guardIssues.some((i) => i.severity === 'blocker');
+
+            if ((settings.autoApproveAll || !settings.reviewStoryboard) && !hasGuardBlocker) {
+              if (settings.reviewStoryboard) {
+                new ApprovalsRepo(this.db).record({
+                  projectId,
+                  gate: 'storyboard_approval',
+                  version: fixedSb.version,
+                  decision: 'approved',
+                });
+              }
+              this.emitLog(
+                projectId,
+                'visual_qa',
+                'info',
+                `Auto-re-rendering with visual QA refined storyboard v${fixedSb.version}.`,
+              );
+              await composeAndRender(fixedSb, 2);
+            } else {
+              this.emit(projectId, {
+                type: 'node',
+                projectId,
+                node: 'storyboard_approval',
+                state: 'waiting',
+                at: Date.now(),
+              });
+              this.emitLog(
+                projectId,
+                'storyboard_approval',
+                'info',
+                `Storyboard v${fixedSb.version} refined after visual QA is ready for your approval.`,
+              );
+              this.emit(projectId, {
+                type: 'gate',
+                projectId,
+                node: 'storyboard_approval',
+                version: fixedSb.version,
+              });
+              new ProjectsRepo(this.db).updateState(projectId, 'waiting', 'storyboard_approval');
+              return 'waiting';
+            }
           }
         }
         this.emit(projectId, { type: 'node', projectId, node: 'done', state: 'done', at: Date.now() });
@@ -1461,5 +1679,6 @@ export class PipelineOrchestrator {
       JSON.stringify({ projectId, scriptVersion: scriptArt.version, at: Date.now() }, null, 2),
       'utf8',
     );
+    return 'done';
   }
 }

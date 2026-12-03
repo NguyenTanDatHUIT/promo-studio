@@ -11,12 +11,18 @@ let serverProc: ChildProcess | null = null;
 let booting: Promise<void> | null = null;
 
 export function getVieNeuDir(): string {
-  const packaged =
-    process.resourcesPath &&
-    !process.resourcesPath.includes(`${path.sep}node_modules${path.sep}electron${path.sep}`)
-      ? path.join(process.resourcesPath, 'vieneu')
-      : null;
-  if (packaged && existsSync(path.join(packaged, 'server.py'))) return packaged;
+  const isPackagedResources =
+    Boolean(process.resourcesPath) &&
+    !process.resourcesPath.includes(`${path.sep}node_modules${path.sep}electron${path.sep}`);
+  if (isPackagedResources) {
+    if (existsSync(path.join(process.resourcesPath, 'server.py'))) {
+      return process.resourcesPath;
+    }
+    const nested = path.join(process.resourcesPath, 'vieneu');
+    if (existsSync(path.join(nested, 'server.py'))) {
+      return nested;
+    }
+  }
   return path.resolve(process.cwd(), 'resources', 'vieneu');
 }
 
@@ -24,12 +30,30 @@ export function getVieNeuEndpoint(): string {
   return (process.env.VIENEU_URL?.trim() || DEFAULT_ENDPOINT).replace(/\/+$/, '');
 }
 
+function getUserVieNeuVenvDir(): string | null {
+  const customDataDir = process.env.PROMO_STUDIO_DATA_DIR?.trim();
+  if (customDataDir) {
+    return path.join(customDataDir, 'vieneu', '.venv');
+  }
+  const appData = process.env.APPDATA?.trim();
+  if (appData) {
+    return path.join(appData, 'PromoStudio', 'vieneu', '.venv');
+  }
+  return null;
+}
+
 function resolvePython(): string | null {
   const dir = getVieNeuDir();
+  const userVenvDir = getUserVieNeuVenvDir();
+  const devVenvDir = path.resolve(process.cwd(), 'resources', 'vieneu', '.venv');
   const candidates = [
     process.env.VIENEU_PYTHON?.trim(),
+    userVenvDir ? path.join(userVenvDir, 'Scripts', 'python.exe') : undefined,
+    userVenvDir ? path.join(userVenvDir, 'bin', 'python') : undefined,
     path.join(dir, '.venv', 'Scripts', 'python.exe'),
     path.join(dir, '.venv', 'bin', 'python'),
+    path.join(devVenvDir, 'Scripts', 'python.exe'),
+    path.join(devVenvDir, 'bin', 'python'),
   ].filter((p): p is string => Boolean(p));
   return candidates.find((p) => existsSync(p)) ?? null;
 }
