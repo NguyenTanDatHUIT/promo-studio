@@ -211,3 +211,13 @@
   border-radius: var(--radius, 24px);
   background: color-mix(in srgb, var(--c-bg) 82%, transparent);
 }
+
+/* 9:16: vùng ảnh co đúng chiều cao ảnh (JS đặt height), tối đa max-height; nhóm
+   tiêu đề + ảnh + thẻ được căn giữa dọc, không còn khoảng trống giữa ảnh và chữ. */
+#stage:not(.format-16x9) .scene-FeatureTriplet.has-product:not(.product-placement-backdrop):not(.product-placement-inset) .triplet-product-stage {
+  --ps-fit-height: 1;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  max-height: 700px;
+}

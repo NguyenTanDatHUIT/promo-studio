@@ -15,6 +15,7 @@ export interface StoredRenderRecord {
   engine: string;
   qaReportJson: string | null;
   createdAt: number;
+  seenAt: number | null;
 }
 
 interface RenderRow {
@@ -29,6 +30,7 @@ interface RenderRow {
   engine: string;
   qa_report_json: string | null;
   created_at: number;
+  seen_at?: number | null;
 }
 
 function rowToRender(row: RenderRow): StoredRenderRecord {
@@ -44,6 +46,7 @@ function rowToRender(row: RenderRow): StoredRenderRecord {
     engine: row.engine,
     qaReportJson: row.qa_report_json,
     createdAt: row.created_at,
+    seenAt: row.seen_at ?? null,
   };
 }
 
@@ -101,7 +104,25 @@ export class RendersRepo {
       engine: params.engine,
       qaReportJson: params.qaReportJson ?? null,
       createdAt: now,
+      seenAt: null,
     };
+  }
+
+  getById(id: string): StoredRenderRecord | null {
+    const row = this.db.prepare('SELECT * FROM renders WHERE id = ?').get(id) as
+      | RenderRow
+      | undefined;
+    return row ? rowToRender(row) : null;
+  }
+
+  markSeen(id: string): void {
+    this.db
+      .prepare('UPDATE renders SET seen_at = ? WHERE id = ? AND seen_at IS NULL')
+      .run(Date.now(), id);
+  }
+
+  deleteById(id: string): void {
+    this.db.prepare('DELETE FROM renders WHERE id = ?').run(id);
   }
 
   listForProject(projectId: string): StoredRenderRecord[] {

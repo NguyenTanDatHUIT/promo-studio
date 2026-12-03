@@ -25,6 +25,8 @@ const bridge: PromoStudioBridge = {
     ipcRenderer.invoke(IPC_CHANNELS.PROJECT_EXPORT, { projectId, ...opts }),
   listRenders: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_LIST, { projectId }),
   openRenderFolder: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_OPEN_FOLDER, { projectId }),
+  markRenderSeen: (input) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_MARK_SEEN, input),
+  deleteRender: (input) => ipcRenderer.invoke(IPC_CHANNELS.RENDER_DELETE, input),
   listArtifacts: (projectId) => ipcRenderer.invoke(IPC_CHANNELS.ARTIFACTS_LIST, { projectId }),
   simulateWorkflowE2e: (input) => ipcRenderer.invoke(IPC_CHANNELS.E2E_SIMULATE_WORKFLOW, input),
   addBrief: (input) => ipcRenderer.invoke(IPC_CHANNELS.INPUT_ADD_BRIEF, input),

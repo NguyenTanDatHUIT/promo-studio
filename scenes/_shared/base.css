@@ -67,8 +67,51 @@ body {
   line-height: 1.28;
 }
 
-/* Modern portrait polish: softer cards, consistent rounded surfaces */
-.format-9x16 .scene,
+/* ---- Bố cục dọc 9:16 -------------------------------------------------------
+   Nội dung căn giữa theo chiều dọc trong vùng an toàn (trên 150px, dưới chừa
+   phụ đề) thay vì dồn hết lên trên; khung ảnh sản phẩm được giãn ra lấp khoảng
+   trống (xem từng scene: .xxx-product-stage { flex: 1 }). */
 #stage:not(.format-16x9) .scene {
+  justify-content: center;
+  align-content: center;
   letter-spacing: -0.005em;
+}
+
+/* Quy tắc thiết kế: thẻ/item KHÔNG dùng viền nhấn một cạnh (border-left/right
+   dày màu). Dùng nền, bóng đổ và icon để phân biệt trạng thái. */
+
+/* ---- Dấu ấn thương hiệu (logo người dùng cung cấp) ------------------------ */
+.brand-badge {
+  position: absolute;
+  top: 52px;
+  left: 56px;
+  z-index: 35;
+  height: 76px;
+  max-width: 300px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--c-surface) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-text) 10%, transparent);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.brand-badge img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+}
+
+.format-16x9 .brand-badge {
+  top: 32px;
+  left: auto;
+  right: 40px;
+  height: 64px;
+  padding: 10px 18px;
 }

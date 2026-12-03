@@ -22,7 +22,7 @@ import { runStoryboarder } from '../agents/storyboarder';
 import { runStrategist } from '../agents/strategist';
 import { runVisualQa, supportsVisualQaCli } from '../agents/visualQa';
 import { ApprovalsRepo } from '../db/repos/approvalsRepo';
-import { ArtifactsRepo } from '../db/repos/artifactsRepo';
+import { ArtifactsRepo, type StoredArtifact } from '../db/repos/artifactsRepo';
 import { EventsRepo } from '../db/repos/eventsRepo';
 import { ProjectsRepo } from '../db/repos/projectsRepo';
 import { RendersRepo } from '../db/repos/rendersRepo';
@@ -43,8 +43,11 @@ import { evaluateStoryboardGuard } from '../agents/guards';
 import {
   assertApprovedForNode,
   assertCanApproveScript,
+  assertScriptApproved,
   buildNormalizeContext,
+  getPendingRevisionNote,
   isProductionNode,
+  withUserRevisionNotes,
 } from './gates';
 
 export interface PipelineRunDeps {
@@ -60,6 +63,32 @@ export interface PipelineRunDeps {
 }
 
 const MAX_AUTO_RETRIES = 2;
+
+/**
+ * Điểm "độ nặng" của một bản review: càng nhỏ càng tốt. Blocker/từ chưa có
+ * cách đọc gần như loại bản đó; major nặng hơn minor nhiều.
+ */
+function reviewRank(report: ReviewReport): number {
+  let rank = (report.unresolvedTerms?.length ?? 0) > 0 ? 500 : 0;
+  for (const issue of report.issues) {
+    if (issue.severity === 'blocker') rank += 1000;
+    else if (issue.severity === 'major') rank += 10;
+    else rank += 1;
+  }
+  return rank;
+}
+
+/** Bản review không có blocker và không còn từ chưa biết cách đọc → được phép tự duyệt. */
+function isAutoApprovable(report: ReviewReport): boolean {
+  return (
+    !report.issues.some((i) => i.severity === 'blocker') &&
+    (report.unresolvedTerms?.length ?? 0) === 0
+  );
+}
+
+function countNonBlocking(report: ReviewReport | null | undefined): number {
+  return report?.issues.filter((i) => i.severity !== 'blocker').length ?? 0;
+}
 
 const AGENT_TO_NODE: Record<string, NodeId> = {
   strategist: 'strategy',
@@ -277,7 +306,8 @@ export class PipelineOrchestrator {
       const review = artifacts.getLatestReview(projectId, 'storyboard', version)?.data as
         | ReviewReport
         | undefined;
-      if (review && (!review.passed || review.issues.some((i) => i.severity === 'blocker' || i.severity === 'major'))) {
+      // Chỉ blocker mới chặn tự duyệt; major/minor được ghi lại trong log.
+      if (review && review.issues.some((i) => i.severity === 'blocker')) {
         return false;
       }
       new ApprovalsRepo(this.db).record({
@@ -308,7 +338,8 @@ export class PipelineOrchestrator {
     if (!inputArtifact) {
       throw new AppError('INPUT_EMPTY', { projectId });
     }
-    const input = inputArtifact.data;
+    // Ghi chú "Yêu cầu sửa" của người dùng được coi là dữ kiện hợp lệ cho cả bước viết lẫn bước kiểm tra.
+    const input = withUserRevisionNotes(this.db, projectId, inputArtifact.data);
 
     const settings = new SettingsRepo(this.db).get();
     const controller = new AbortController();
@@ -375,8 +406,20 @@ export class PipelineOrchestrator {
           active: true,
         });
 
-        if (settings.autoApproveAll && passed && this.tryAutoApproveScript(projectId, input, settings)) {
-          this.emitLog(projectId, 'script_approval', 'info', `Script v${version} auto-approved (auto-approve is on).`);
+        // Tự duyệt: chỉ dừng khi còn blocker (thông tin bịa, từ chưa biết đọc);
+        // lỗi major/minor (vd. lệch thời lượng, câu chữ) không chặn.
+        if (settings.autoApproveAll && this.tryAutoApproveScript(projectId, input, settings)) {
+          const remaining = countNonBlocking(
+            artifacts.getLatestReview(projectId, 'script', version)?.data as ReviewReport | undefined,
+          );
+          this.emitLog(
+            projectId,
+            'script_approval',
+            passed ? 'info' : 'warn',
+            passed
+              ? `Script v${version} auto-approved (auto-approve is on).`
+              : `Script v${version} auto-approved with ${remaining} non-blocking review note(s).`,
+          );
           currentNode = 'script_approval';
         } else {
           if (settings.autoApproveAll) {
@@ -384,7 +427,7 @@ export class PipelineOrchestrator {
               projectId,
               'script_approval',
               'warn',
-              'Auto-approve skipped: the script has review issues that need your attention.',
+              'Auto-approve skipped: the script still has blocking issues (facts not in your input or unknown pronunciations) after all retries.',
             );
           }
         this.emit(projectId, {
@@ -414,7 +457,8 @@ export class PipelineOrchestrator {
 
       if (currentNode === 'script_approval') {
         activeNode = 'script_approval';
-        assertApprovedForNode(this.db, projectId, 'voice', settings);
+        // Chỉ cần lời thoại đã duyệt để sang bước cảnh (storyboard chưa có ở đây).
+        assertScriptApproved(this.db, projectId);
         currentNode = 'storyboard';
       }
 
@@ -478,7 +522,7 @@ export class PipelineOrchestrator {
               projectId,
               'storyboard_approval',
               'warn',
-              'Auto-approve skipped: the storyboard has issues that need your attention.',
+              'Auto-approve skipped: the storyboard still has blocking issues after all retries.',
             );
           }
           this.emit(projectId, {
@@ -665,6 +709,16 @@ export class PipelineOrchestrator {
     const normCtx = buildNormalizeContext(this.db, projectId, settings);
 
     let lastReview: ReviewReport | null = null;
+    let lastVersion = 0;
+    let best: { art: StoredArtifact<Script>; report: ReviewReport; rank: number } | null = null;
+    // Ghi chú "Yêu cầu sửa" người dùng gửi cho bản hiện tại: sửa trên chính bản đó.
+    const userComment = reviewExistingOnly
+      ? undefined
+      : getPendingRevisionNote(this.db, projectId, 'script_approval');
+    const revisedFrom = userComment ? artifacts.getLatest<Script>(projectId, 'script')?.data : undefined;
+    if (userComment) {
+      this.emitLog(projectId, 'script', 'info', `Applying your revision note: "${userComment}"`);
+    }
 
     for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
       let scriptArt = artifacts.getLatest<Script>(projectId, 'script');
@@ -690,12 +744,14 @@ export class PipelineOrchestrator {
               input,
               brief,
               previousReview: lastReview,
+              userComment,
+              previousScript: lastReview ? scriptArt?.data : revisedFrom,
               nextVersion: nextVer,
             },
             ctx,
           );
           const inputHash = computeStepInputHash({
-            input: { input, brief, lastReview },
+            input: { input, brief, lastReview, userComment },
             promptVersion: written.promptVersion,
             cli: settings.agentAssignments.scriptwriter.cli ?? settings.defaultCli,
           });
@@ -760,6 +816,9 @@ export class PipelineOrchestrator {
           ctx,
         );
         lastReview = rev.report;
+        lastVersion = scriptArt.version;
+        const rank = reviewRank(rev.report);
+        if (!best || rank < best.rank) best = { art: scriptArt, report: rev.report, rank };
         artifacts.saveNext({
           projectId,
           kind: 'review',
@@ -812,6 +871,39 @@ export class PipelineOrchestrator {
       }
     }
 
+    // Tự duyệt: lần viết lại sau có thể tệ hơn (vd. thêm thông tin bịa để đủ
+    // thời lượng). Giữ bản ít lỗi nhất nếu bản đó tự duyệt được.
+    if (settings.autoApproveAll && best && best.art.version !== lastVersion && isAutoApprovable(best.report)) {
+      const restored = artifacts.saveNext<Script>({
+        projectId,
+        kind: 'script',
+        data: { ...best.art.data, status: 'reviewed' },
+        status: 'reviewed',
+        inputHash: best.art.inputHash,
+        producedBy: best.art.producedBy,
+      });
+      artifacts.saveNext({
+        projectId,
+        kind: 'review',
+        data: { ...best.report, targetVersion: restored.version },
+        inputHash: computeStepInputHash({ input: restored.data, promptVersion: 0 }),
+        producedBy: 'orchestrator',
+      });
+      this.emit(projectId, {
+        type: 'artifact',
+        projectId,
+        node: 'script',
+        kind: 'script',
+        ref: `script:v${restored.version}`,
+      });
+      this.emitLog(
+        projectId,
+        'script_review',
+        'warn',
+        `Kept script v${best.art.version} (fewest issues) as v${restored.version}; v${lastVersion} had more serious issues.`,
+      );
+    }
+
     return false;
   }
 
@@ -829,6 +921,18 @@ export class PipelineOrchestrator {
   ): Promise<boolean> {
     const artifacts = new ArtifactsRepo(this.db);
     let lastReview: ReviewReport | null = null;
+    let lastVersion = 0;
+    let best: { art: StoredArtifact<Storyboard>; report: ReviewReport; rank: number } | null = null;
+    // Ghi chú "Yêu cầu sửa" cho bản cảnh hiện tại: dựng lại trên chính bản đó theo ghi chú.
+    const userComment = reviewExistingOnly
+      ? undefined
+      : getPendingRevisionNote(this.db, projectId, 'storyboard_approval');
+    const revisedFrom = userComment
+      ? artifacts.getLatest<Storyboard>(projectId, 'storyboard')?.data
+      : undefined;
+    if (userComment) {
+      this.emitLog(projectId, 'storyboard', 'info', `Applying your revision note: "${userComment}"`);
+    }
 
     for (let attempt = 0; attempt <= MAX_AUTO_RETRIES; attempt++) {
       let sbArt = artifacts.getLatest<Storyboard>(projectId, 'storyboard');
@@ -850,6 +954,8 @@ export class PipelineOrchestrator {
               input,
               themeId,
               previousReview: lastReview,
+              userComment,
+              previousStoryboard: lastReview ? sbArt?.data : revisedFrom,
             },
             ctx,
           );
@@ -861,7 +967,7 @@ export class PipelineOrchestrator {
           }
 
           const inputHash = computeStepInputHash({
-            input: { script, themeId, lastReview },
+            input: { script, themeId, lastReview, userComment },
             promptVersion: out.promptVersion,
             cli: settings.agentAssignments.storyboarder.cli ?? settings.defaultCli,
           });
@@ -926,6 +1032,9 @@ export class PipelineOrchestrator {
           ctx,
         );
         lastReview = rev.report;
+        lastVersion = sbArt.version;
+        const rank = reviewRank(rev.report);
+        if (!best || rank < best.rank) best = { art: sbArt, report: rev.report, rank };
         artifacts.saveNext({
           projectId,
           kind: 'review',
@@ -957,6 +1066,37 @@ export class PipelineOrchestrator {
         });
         throw err;
       }
+    }
+
+    if (settings.autoApproveAll && best && best.art.version !== lastVersion && isAutoApprovable(best.report)) {
+      const restored = artifacts.saveNext<Storyboard>({
+        projectId,
+        kind: 'storyboard',
+        data: best.art.data,
+        status: 'draft',
+        inputHash: best.art.inputHash,
+        producedBy: best.art.producedBy,
+      });
+      artifacts.saveNext({
+        projectId,
+        kind: 'review',
+        data: { ...best.report, targetVersion: restored.version },
+        inputHash: computeStepInputHash({ input: restored.data, promptVersion: 0 }),
+        producedBy: 'orchestrator',
+      });
+      this.emit(projectId, {
+        type: 'artifact',
+        projectId,
+        node: 'storyboard',
+        kind: 'storyboard',
+        ref: `storyboard:v${restored.version}`,
+      });
+      this.emitLog(
+        projectId,
+        'storyboard_review',
+        'warn',
+        `Kept storyboard v${best.art.version} (fewest issues) as v${restored.version}; v${lastVersion} had more serious issues.`,
+      );
     }
 
     return false;

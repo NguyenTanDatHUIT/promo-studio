@@ -416,6 +416,24 @@ if (!payload.captionsEnabled && karaokeZone) {
 
 const progressFill = document.getElementById('progress-fill');
 
+// Dấu ấn thương hiệu: logo nhỏ ở góc trên, xuất hiện suốt video (trừ cảnh đã có logo lớn).
+const brandLogoSrc = payload.assets && payload.assets.logo;
+let brandBadge = null;
+if (brandLogoSrc) {
+  brandBadge = document.createElement('div');
+  brandBadge.className = 'brand-badge';
+  const badgeImg = document.createElement('img');
+  badgeImg.setAttribute('src', brandLogoSrc);
+  badgeImg.setAttribute('alt', '');
+  brandBadge.appendChild(badgeImg);
+  document.getElementById('stage')?.appendChild(brandBadge);
+}
+function sceneShowsOwnLogo(meta) {
+  if (!meta) return false;
+  if (meta.sceneType === 'LogoReveal') return true;
+  return meta.sceneType === 'CtaEndcard' && Boolean(meta.props && meta.props.logoAssetId);
+}
+
 function renderAt(tSec) {
   const totalDur = Math.max(0.1, Number(payload.durationSec) || 1);
   const clamped = Math.max(0, Math.min(tSec, totalDur));
@@ -438,6 +456,17 @@ function renderAt(tSec) {
     }
   }
 
+  if (brandBadge) {
+    const active = sceneEntries.find(
+      (e, i) =>
+        clamped >= e.meta.startSec &&
+        (i === sceneEntries.length - 1 ? clamped <= e.meta.endSec + 0.001 : clamped < e.meta.endSec),
+    );
+    const hidden = sceneShowsOwnLogo(active && active.meta);
+    // Hiện dần sau 0.4s đầu video; ẩn mượt khi cảnh có logo lớn.
+    const intro = Math.max(0, Math.min(1, (clamped - 0.4) / 0.5));
+    brandBadge.style.opacity = hidden ? '0' : intro.toFixed(3);
+  }
   if (captionCtrl) {
     captionCtrl.seek(clamped);
   }

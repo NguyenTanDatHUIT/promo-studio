@@ -23,8 +23,10 @@
 }
 
 .shot-frame {
+  /* Khung co theo ảnh: ảnh ngang không còn bị phóng/cắt; ảnh dài thì chạm max-height và cuộn. */
   width: 100%;
-  height: 820px;
+  height: auto;
+  max-height: 1120px;
   display: flex;
   flex-direction: column;
   border-radius: var(--radius, 24px);
@@ -36,7 +38,8 @@
 
 .format-16x9 .shot-frame {
   max-width: 1460px;
-  height: 690px;
+  height: auto;
+  max-height: 760px;
 }
 
 .shot-frame[data-device="phone"] {
@@ -91,7 +94,8 @@
 
 .shot-viewport {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow: hidden;
   background: var(--c-bg);
 }
@@ -99,9 +103,6 @@
 .shot-img {
   width: 100%;
   height: auto;
-  min-height: 100%;
-  object-fit: cover;
-  object-position: top center;
   display: block;
 }
 

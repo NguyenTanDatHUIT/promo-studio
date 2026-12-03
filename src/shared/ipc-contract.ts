@@ -554,6 +554,12 @@ export const RenderOpenFolderInputSchema = z.object({
   projectId: z.string().min(1),
 });
 
+export const RenderItemInputSchema = z.object({
+  projectId: z.string().min(1),
+  renderId: z.string().min(1),
+});
+export type RenderItemInput = z.infer<typeof RenderItemInputSchema>;
+
 export const ArtifactsListInputSchema = z.object({
   projectId: z.string().min(1),
 });
@@ -613,6 +619,8 @@ export interface RenderRecordSummary {
   engine: string;
   qaReportJson: string | null;
   createdAt: number;
+  /** null = video mới, chưa được mở xem. */
+  seenAt: number | null;
 }
 
 export interface ProjectOpenResult {
@@ -676,6 +684,8 @@ export interface PromoStudioBridge {
   ) => Promise<IpcResult<{ zipPath: string; sizeBytes: number }>>;
   listRenders: (projectId: string) => Promise<IpcResult<{ renders: RenderRecordSummary[] }>>;
   openRenderFolder: (projectId: string) => Promise<IpcResult<{ opened: boolean; folder: string }>>;
+  markRenderSeen: (input: RenderItemInput) => Promise<IpcResult<{ seen: true }>>;
+  deleteRender: (input: RenderItemInput) => Promise<IpcResult<{ deleted: true }>>;
   listArtifacts: (projectId: string) => Promise<IpcResult<{ artifacts: ArtifactSummary[] }>>;
   simulateWorkflowE2e: (
     input: E2eSimulateWorkflowInput,

@@ -183,6 +183,31 @@
   justify-self: center;
 }
 
+/* 9:16: vùng ảnh co theo tỉ lệ ảnh (JS đặt height); cả nhóm chữ + ảnh căn giữa dọc. */
+#stage:not(.format-16x9) .scene-HookTitle.has-product.product-placement-hero,
+#stage:not(.format-16x9) .scene-HookTitle.has-product.product-placement-side {
+  grid-template-rows: auto auto;
+  align-content: center;
+  padding-top: 150px;
+  gap: 32px;
+}
+
+#stage:not(.format-16x9) .scene-HookTitle.has-product.product-placement-hero .hook-product-stage,
+#stage:not(.format-16x9) .scene-HookTitle.has-product.product-placement-side .hook-product-stage {
+  --ps-fit-height: 1;
+  height: auto;
+  min-height: 0;
+  max-height: 820px;
+}
+
+#stage:not(.format-16x9) .scene-HookTitle.has-product.product-placement-inset .hook-product-stage {
+  --ps-fit-height: 1;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  max-height: 620px;
+}
+
 .scene-HookTitle.has-product.product-placement-backdrop .hook-product-stage {
   display: flex;
   position: absolute;

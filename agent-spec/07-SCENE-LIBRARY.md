@@ -18,7 +18,9 @@ scenes/<SceneName>/
 - Chèn chữ bằng `textContent`. Ảnh qua `<img src>` đường dẫn cục bộ đã chuẩn hóa.
 
 ## 2. Quy ước chung cho mọi cảnh & Thiết kế "Product-First"
-- **Khung:** 9:16 = 1080×1920; 16:9 = 1920×1080. Lề an toàn: 9:16 → trên 160px, dưới **380px** (vùng nút mạng xã hội), trái/phải 72px; 16:9 → mọi phía 96px.
+- **Khung:** 9:16 = 1080×1920; 16:9 = 1920×1080. Lề an toàn: 9:16 → trên 150px, dưới **400px** (vùng phụ đề + nút mạng xã hội), trái/phải 64px; 16:9 → mọi phía 96px.
+- **Bố cục dọc 9:16:** nội dung cảnh **căn giữa theo chiều dọc** trong vùng an toàn, không dồn lên nửa trên để lại khoảng trống lớn; khung ảnh sản phẩm giãn (`flex: 1`) lấp phần còn lại.
+- **Quy tắc thẻ/item:** **không** vẽ viền nhấn một cạnh (`border-left`/`border-right` dày có màu) cho thẻ, danh sách, ô thông tin. Phân biệt bằng nền, bóng đổ, icon, màu chữ.
 - **Vùng phụ đề:** 9:16 → y từ 62% đến 80% chiều cao; 16:9 → đáy 12%. Nội dung chính **không** chiếm vùng này khi bật phụ đề (xem từng cảnh).
 - **Quy tắc Product-First (`scenes/_shared/product-stage`):**
   - Props dùng chung tùy chọn trên các cảnh hỗ trợ sản phẩm:
@@ -28,8 +30,9 @@ scenes/<SceneName>/
     - `productFit?`: `'auto' | 'cutout' | 'photo'` (mặc định `'auto'`).
   - Xử lý theo loại ảnh:
     - **Ảnh tách nền / PNG có alpha (`cutout`):** hiển thị mở với bóng đổ (`drop-shadow`) và vầng sáng mềm co giãn theo theme.
-    - **Ảnh chụp có nền (`photo`):** khung bo góc có lớp nền là chính ảnh đó phóng to và làm mờ (`cover`, không tạo dải trống) + ảnh nét ở trên (`contain`); giới hạn phóng đại **≤ 1,6×** kích thước gốc; ảnh có cạnh lớn **< 800px** dùng khung nhỏ hơn có viền mềm để tránh vỡ hạt.
-  - **Chuyển động xác định:** Ken Burns `1.00 → 1.08` + trôi nhẹ qua WAAPI (`tl.animate`) và `tl.onSeek` / `window.__seek(tSec)`.
+    - **Ảnh chụp có nền (`photo`):** khung bo góc **ôm sát tỉ lệ ảnh** (không dải trống, không nền mờ), ảnh giữ nguyên tỉ lệ, **không zoom/cắt**; giới hạn phóng đại **≤ 1,6×** kích thước gốc. Ảnh dài (cao hơn khung > 25%, ví dụ landing page chụp dài) giữ full chiều rộng và **cuộn dọc** trong khung.
+  - **Chuyển động xác định:** khung trượt/mờ vào; ảnh không Ken Burns. Cuộn ảnh dài qua `tl.onSeek` / `window.__seek(tSec)`.
+- **Logo thương hiệu (`brand.logoAssetId`):** khi người dùng cung cấp logo, hệ thống tự gắn **huy hiệu logo** (viên thuốc nền sáng, góc trên-trái 9:16 / trên-phải 16:9) suốt video như dấu ấn thương hiệu, tự ẩn ở cảnh đã có logo lớn (`LogoReveal`, `CtaEndcard` có `logoAssetId`). Storyboard nên kết thúc bằng `CtaEndcard` có `logoAssetId`, và có thể dùng `LogoReveal` ngay sau hook cho video ≥ 20s.
   - **Gắn thẻ kiểm tra DOM:** mọi `<img>` sản phẩm chính phải gắn `data-product-img="true"` và `data-asset="<id>"` để Visual QA đo diện tích DOM và kiểm tra nạp ảnh sau dựng.
   - **Bố cục vùng ảnh chính (`hero`):** 9:16 chiếm **≥ 45%** chiều cao khung (trong dải ~8–60%, tránh vùng phụ đề 62–80% và đáy 380px); 16:9 chiếm **≥ 50%** chiều rộng khung.
   - **Nhiều ảnh sản phẩm:** luân phiên qua các cảnh để mỗi ảnh xuất hiện ít nhất 1 lần; cảnh có nhiều ảnh dùng `productAssetIds` để chuyển mờ chéo.

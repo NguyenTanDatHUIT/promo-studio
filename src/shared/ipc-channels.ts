@@ -16,6 +16,8 @@ export const IPC_CHANNELS = {
   PROJECT_EXPORT: 'project:export',
   RENDER_LIST: 'render:list',
   RENDER_OPEN_FOLDER: 'render:openFolder',
+  RENDER_MARK_SEEN: 'render:markSeen',
+  RENDER_DELETE: 'render:delete',
   ARTIFACTS_LIST: 'artifacts:list',
   E2E_SIMULATE_WORKFLOW: 'e2e:simulateWorkflow',
   INPUT_ADD_BRIEF: 'input:addBrief',

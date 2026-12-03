@@ -26,7 +26,7 @@ describe('Phase 1 SQLite DB, Migrations & Repos', () => {
       // Idempotent re-run
       runMigrations(db);
       const migs = db.prepare('SELECT version FROM schema_migrations').all() as Array<{ version: number }>;
-      expect(migs.map((m) => m.version)).toEqual([1]);
+      expect(migs.map((m) => m.version)).toEqual([1, 2]);
 
       // CHECK & FOREIGN KEY constraints
       expect(() =>

@@ -15,11 +15,13 @@ export async function runScriptwriter(
     brief: CreativeBrief;
     previousReview?: ReviewReport | null;
     userComment?: string;
+    /** Bản lời thoại trước (khi viết lại): sửa trên bản này thay vì viết mới hoàn toàn. */
+    previousScript?: Script | null;
     nextVersion?: number;
   },
   ctx: AgentRunContext,
 ): Promise<ScriptwriterOutput> {
-  const { input, brief, previousReview, userComment, nextVersion = 1 } = params;
+  const { input, brief, previousReview, userComment, previousScript, nextVersion = 1 } = params;
 
   const userPayload = JSON.stringify(
     {
@@ -27,6 +29,16 @@ export async function runScriptwriter(
       facts: input.facts.map((f) => f.text),
       offer: input.offer,
       ...(userComment ? { userRevisionComment: userComment } : {}),
+      ...(previousScript
+        ? {
+            previousScriptLines: previousScript.lines.map((l) => ({
+              id: l.id,
+              beat: l.beat,
+              text: l.text,
+              ...(l.onScreenHint ? { onScreenHint: l.onScreenHint } : {}),
+            })),
+          }
+        : {}),
     },
     null,
     2,

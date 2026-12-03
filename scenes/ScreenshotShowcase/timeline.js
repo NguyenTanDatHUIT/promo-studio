@@ -52,7 +52,8 @@ export function build(tl, ctx) {
     const raw = (t - scrollStart) / (scrollEnd - scrollStart);
     const p = easeInOutCubic(raw);
     const extraHeight = Math.max(0, imgEl.offsetHeight - viewportEl.clientHeight);
-    const maxShift = extraHeight > 0 ? Math.min(extraHeight, viewportEl.clientHeight * 0.45) : 0;
+    // Ảnh dài (landing page) cuộn xa hơn, tối đa 2.5 lần chiều cao khung để vẫn đọc được.
+    const maxShift = extraHeight > 0 ? Math.min(extraHeight, viewportEl.clientHeight * 2.5) : 0;
     imgEl.style.transform = `translate3d(0, -${(maxShift * p).toFixed(2)}px, 0)`;
   });
 }

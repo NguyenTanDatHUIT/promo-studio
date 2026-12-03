@@ -116,11 +116,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   bootstrap: async () => {
     set({ bootstrapping: true, bootstrapError: null });
-    const [infoRes, settingsRes, cliRes, envRes, projectsRes] = await Promise.all([
+    // Chỉ chờ phần tối thiểu để vào giao diện (cài đặt, thông tin app, danh sách dự án).
+    // Dò CLI và kiểm tra môi trường có thể chậm (khởi chạy tiến trình con) → chạy nền, cập nhật sau.
+    const [infoRes, settingsRes, projectsRes] = await Promise.all([
       ipc.getAppInfo(),
       ipc.getSettings(),
-      ipc.detectClis(false),
-      ipc.checkEnv(),
       ipc.listProjects(),
     ]);
 
@@ -143,11 +143,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       bootstrapping: false,
       appInfo,
       settings,
-      detectedClis: cliRes.ok ? cliRes.data.clis : [],
-      envReport: envRes.ok ? envRes.data : null,
       projects,
-      activeProjectId: get().activeProjectId ?? projects[0]?.id ?? null,
+      activeProjectId: get().activeProjectId,
       onboardingOpen: !settings.onboardingCompleted,
+    });
+
+    set({ detectingClis: true, checkingEnv: true });
+    void ipc.detectClis(false).then((res) => {
+      set({ detectedClis: res.ok ? res.data.clis : get().detectedClis, detectingClis: false });
+    });
+    void ipc.checkEnv().then((res) => {
+      set({ envReport: res.ok ? res.data : get().envReport, checkingEnv: false });
     });
   },
 

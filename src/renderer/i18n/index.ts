@@ -130,6 +130,14 @@ export function translateError(
 ): string {
   const candidate = errorCodeToI18nKey(code);
   const dict = DICTS[lang];
+  // Thông báo cụ thể theo nguyên nhân, vd. error.urlFetchFailed.rateLimited.
+  const reason = params?.reason;
+  if (typeof reason === 'string' && /^[a-zA-Z]+$/.test(reason)) {
+    const specific = `${candidate}.${reason}`;
+    if (specific in dict || specific in DICTS.en) {
+      return translate(lang, specific as I18nKey, params);
+    }
+  }
   if (candidate in dict || candidate in DICTS.en) {
     return translate(lang, candidate as I18nKey, params);
   }

@@ -154,22 +154,36 @@
   will-change: transform;
 }
 
-/* Small (< 800px) photo safeguard: smaller soft-bordered inner frame over blurred backdrop */
-.ps-slide.ps-is-photo.ps-is-small .ps-fg-wrap {
-  width: auto;
-  height: auto;
-  max-width: min(86%, var(--ps-max-w, 86%));
-  max-height: min(86%, var(--ps-max-h, 86%));
-  border-radius: calc(var(--radius, 24px) * 0.85);
-  border: 2px solid color-mix(in srgb, #ffffff 42%, var(--c-primary) 26%);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.30);
-  background: color-mix(in srgb, var(--c-surface) 72%, transparent);
-}
-
-.ps-slide.ps-is-photo.ps-is-small .ps-fg-img {
+/* Khung ôm sát ảnh (kích thước đặt bằng JS theo tỉ lệ ảnh) → không còn dải trống/mờ,
+   ảnh hiển thị đúng tỉ lệ gốc, không zoom. Ảnh dài (.ps-is-tall) cuộn dọc trong khung. */
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo .ps-frame {
+  flex: none;
   max-width: 100%;
   max-height: 100%;
-  border-radius: inherit;
+}
+
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo .ps-backdrop-img,
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo .ps-scrim {
+  display: none;
+}
+
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo .ps-fg-wrap {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo .ps-fg-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+}
+
+.ps-stage:not(.ps-placement-backdrop) .ps-slide.ps-is-photo.ps-is-tall .ps-fg-img {
+  height: auto;
 }
 
 /* Placement refinements */

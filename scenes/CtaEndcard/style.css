@@ -232,3 +232,20 @@
   inset: 0;
   z-index: 0;
 }
+
+/* 9:16: vùng ảnh co theo tỉ lệ ảnh (JS đặt height), không còn khung thấp cắt ảnh + khoảng trống. */
+#stage:not(.format-16x9) .scene-CtaEndcard.has-product:not(.product-placement-backdrop):not(.product-placement-inset) .cta-product-stage {
+  --ps-fit-height: 1;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  max-height: 760px;
+}
+
+#stage:not(.format-16x9) .scene-CtaEndcard.has-product.product-placement-inset .cta-product-stage {
+  --ps-fit-height: 1;
+  flex: none;
+  height: auto;
+  max-width: 760px;
+  max-height: 560px;
+}

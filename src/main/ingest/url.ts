@@ -229,11 +229,11 @@ export async function validateSafePublicUrl(
   try {
     records = await lookupFn(hostname);
   } catch (err) {
-    throw new AppError('URL_FETCH_FAILED', { url: rawUrl }, err);
+    throw new AppError('URL_FETCH_FAILED', { url: rawUrl, reason: 'network' }, err);
   }
 
   if (records.length === 0) {
-    throw new AppError('URL_FETCH_FAILED', { url: rawUrl });
+    throw new AppError('URL_FETCH_FAILED', { url: rawUrl, reason: 'network' });
   }
 
   for (const record of records) {
@@ -315,6 +315,7 @@ export async function safeFetchBytes(
   const maxRedirects = opts.maxRedirects ?? MAX_REDIRECTS;
   const timeoutMs = opts.timeoutMs ?? URL_FETCH_TIMEOUT_MS;
   let currentUrl = rawUrl;
+  let retriedTransient = false;
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     const { parsed, pinnedIp } = await validateSafePublicUrl(currentUrl, opts);
@@ -340,7 +341,11 @@ export async function safeFetchBytes(
         const location = response.headers.get('location');
         await response.body?.cancel();
         if (!location) {
-          throw new AppError('URL_FETCH_FAILED', { url: currentUrl });
+          throw new AppError('URL_FETCH_FAILED', {
+            url: currentUrl,
+            status: response.status,
+            reason: 'http',
+          });
         }
         currentUrl = new URL(location, parsed).toString();
         continue;
@@ -348,9 +353,20 @@ export async function safeFetchBytes(
 
       if (response.status < 200 || response.status >= 300) {
         await response.body?.cancel();
+        // 429/503 thường là chặn tạm thời (giới hạn lượt truy cập, chống bot): thử lại một lần.
+        if (RETRYABLE_HTTP_STATUSES.has(response.status) && !retriedTransient) {
+          retriedTransient = true;
+          await sleepWithSignal(
+            parseRetryAfterMs(response.headers.get('retry-after')),
+            opts.signal,
+          );
+          hop -= 1; // thử lại đúng bước này, không tính là một lần chuyển hướng
+          continue;
+        }
         throw new AppError('URL_FETCH_FAILED', {
           url: currentUrl,
           status: response.status,
+          reason: classifyHttpStatus(response.status),
         });
       }
 
@@ -374,7 +390,8 @@ export async function safeFetchBytes(
       if (opts.signal?.aborted) {
         throw new AppError('RENDER_CANCELLED', undefined, err);
       }
-      throw new AppError('URL_FETCH_FAILED', { url: currentUrl }, err);
+      const reason: UrlFetchFailReason = controller.signal.aborted ? 'timeout' : 'network';
+      throw new AppError('URL_FETCH_FAILED', { url: currentUrl, reason }, err);
     } finally {
       clearTimeout(timer);
       opts.signal?.removeEventListener('abort', forwardAbort);
@@ -382,7 +399,66 @@ export async function safeFetchBytes(
     }
   }
 
-  throw new AppError('URL_FETCH_FAILED', { url: currentUrl, reason: 'too_many_redirects' });
+  throw new AppError('URL_FETCH_FAILED', { url: currentUrl, reason: 'redirects' });
+}
+
+/**
+ * Lý do tải trang thất bại, gửi kèm lỗi URL_FETCH_FAILED (params.reason) để giao diện
+ * hiển thị thông báo đúng nguyên nhân (khoá i18n `error.urlFetchFailed.<reason>`).
+ */
+export type UrlFetchFailReason =
+  | 'blocked'
+  | 'rateLimited'
+  | 'unavailable'
+  | 'notFound'
+  | 'http'
+  | 'network'
+  | 'timeout'
+  | 'redirects'
+  | 'render';
+
+const RETRYABLE_HTTP_STATUSES: ReadonlySet<number> = new Set([429, 503]);
+const DEFAULT_RETRY_DELAY_MS = 3_000;
+const MAX_RETRY_DELAY_MS = 8_000;
+
+export function classifyHttpStatus(status: number): UrlFetchFailReason {
+  if (status === 429) return 'rateLimited';
+  if (status === 401 || status === 403 || status === 451) return 'blocked';
+  if (status === 404 || status === 410) return 'notFound';
+  if (status >= 500) return 'unavailable';
+  return 'http';
+}
+
+/** Retry-After: số giây hoặc ngày giờ HTTP; giới hạn tối đa vài giây để không treo app. */
+export function parseRetryAfterMs(header: string | null): number {
+  if (!header) return DEFAULT_RETRY_DELAY_MS;
+  const trimmed = header.trim();
+  let ms: number;
+  if (/^\d+$/.test(trimmed)) {
+    ms = Number(trimmed) * 1000;
+  } else {
+    const at = Date.parse(trimmed);
+    ms = Number.isNaN(at) ? DEFAULT_RETRY_DELAY_MS : at - Date.now();
+  }
+  return Math.min(Math.max(ms, 500), MAX_RETRY_DELAY_MS);
+}
+
+function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new AppError('RENDER_CANCELLED'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(new AppError('RENDER_CANCELLED'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 async function checkRobotsTxtWarning(
@@ -579,6 +655,73 @@ function screenshotPrefix(url: string): string {
   return createHash('sha1').update(url).digest('hex').slice(0, 8);
 }
 
+/**
+ * Quy tắc chụp ảnh web (chung cho mọi URL): chụp dài hơn 1 màn hình để cảnh video có
+ * nội dung cuộn; trang chủ/landing page (đường dẫn gốc) được chụp dài hơn nữa.
+ * Giá trị là chiều cao tối đa theo CSS px.
+ */
+export const SCREENSHOT_MAX_HEIGHT = {
+  desktop: { page: 2000, landing: 3600 },
+  mobile: { page: 1800, landing: 3200 },
+} as const;
+
+export function isLandingPageUrl(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    const clean = pathname.replace(/\/+$/, '').toLowerCase();
+    return (
+      clean === '' ||
+      /^\/(index(\.html?)?|home|landing|trang-chu|[a-z]{2}(-[a-z]{2})?)$/.test(clean)
+    );
+  } catch {
+    return false;
+  }
+}
+
+type ShotPage = {
+  evaluate<R>(fn: () => R | Promise<R>): Promise<R>;
+  waitForTimeout(ms: number): Promise<void>;
+  screenshot(opts: {
+    path: string;
+    fullPage?: boolean;
+    clip?: { x: number; y: number; width: number; height: number };
+  }): Promise<unknown>;
+};
+
+/** Cuộn hết trang để kích hoạt ảnh lazy-load, rồi chụp từ đầu trang với chiều cao giới hạn. */
+async function captureTallScreenshot(
+  page: ShotPage,
+  filePath: string,
+  width: number,
+  maxHeight: number,
+  minHeight: number,
+): Promise<number> {
+  let fullHeight = minHeight;
+  try {
+    fullHeight = await page.evaluate(async () => {
+      const total = () =>
+        Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0);
+      const step = Math.max(400, Math.floor(window.innerHeight * 0.8));
+      for (let y = 0; y < Math.min(total(), 6000); y += step) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      window.scrollTo(0, 0);
+      return total();
+    });
+    await page.waitForTimeout(300);
+  } catch {
+    // Trang chặn script → vẫn chụp được khung đầu tiên.
+  }
+  const height = Math.max(minHeight, Math.min(Math.floor(fullHeight), maxHeight));
+  await page.screenshot({
+    path: filePath,
+    fullPage: true,
+    clip: { x: 0, y: 0, width, height },
+  });
+  return height;
+}
+
 async function fetchViaHeadlessBrowser(
   targetUrl: string,
   options: IngestUrlOptions,
@@ -639,16 +782,29 @@ async function fetchViaHeadlessBrowser(
         }
         // Tên file theo từng URL để nhiều link không ghi đè ảnh chụp của nhau.
         const prefix = screenshotPrefix(finalUrl);
+        const kind = isLandingPageUrl(finalUrl) ? 'landing' : 'page';
         const desktopPath = path.join(options.screenshotsDir, `page-${prefix}-desktop.png`);
-        await page.screenshot({ path: desktopPath, fullPage: false });
-        screenshots.push({ kind: 'desktop', path: desktopPath, width: 1280, height: 800 });
+        const desktopH = await captureTallScreenshot(
+          page,
+          desktopPath,
+          1280,
+          SCREENSHOT_MAX_HEIGHT.desktop[kind],
+          800,
+        );
+        screenshots.push({ kind: 'desktop', path: desktopPath, width: 1280, height: desktopH });
 
         if (capture.mobile) {
           await page.setViewportSize({ width: 390, height: 844 });
           await page.waitForTimeout(250);
           const mobilePath = path.join(options.screenshotsDir, `page-${prefix}-mobile.png`);
-          await page.screenshot({ path: mobilePath, fullPage: false });
-          screenshots.push({ kind: 'mobile', path: mobilePath, width: 390, height: 844 });
+          const mobileH = await captureTallScreenshot(
+            page,
+            mobilePath,
+            390,
+            SCREENSHOT_MAX_HEIGHT.mobile[kind],
+            844,
+          );
+          screenshots.push({ kind: 'mobile', path: mobilePath, width: 390, height: mobileH });
         }
       }
 
@@ -707,7 +863,7 @@ export async function ingestUrl(
       }
     } catch (err) {
       if (parsed.text.length < 40) {
-        throw new AppError('URL_FETCH_FAILED', { url: finalUrl }, err);
+        throw new AppError('URL_FETCH_FAILED', { url: finalUrl, reason: 'render' }, err);
       }
       warnings.push('Không thể dựng trang bằng trình duyệt phụ; đang dùng nội dung HTML tĩnh.');
     }

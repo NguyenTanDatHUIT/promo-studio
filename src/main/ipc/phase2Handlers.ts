@@ -89,10 +89,16 @@ function wrapHandler<TIn, TOut>(
       return { ok: true, data };
     } catch (err) {
       const appErr = err instanceof AppError ? err : new AppError('INTERNAL', undefined, err);
+      const cause =
+        appErr.cause instanceof Error ? appErr.cause.message : appErr.cause ? String(appErr.cause) : undefined;
       logger.error({
         scope: 'ipc',
         channel,
         code: appErr.code,
+        // Mã HTTP / nguyên nhân để chẩn đoán (không ghi URL người dùng).
+        ...(appErr.params?.status !== undefined ? { status: appErr.params.status } : {}),
+        ...(appErr.params?.reason !== undefined ? { reason: appErr.params.reason } : {}),
+        ...(cause ? { cause } : {}),
         durationMs: Date.now() - startedAt,
         msg: appErr.message,
       });

@@ -5,7 +5,12 @@ export const PRODUCT_FITS = ['auto', 'cutout', 'photo'];
 
 const SMALL_IMAGE_THRESHOLD_PX = 800;
 const MAX_UPSCALE_RATIO = 1.6;
-const KEN_BURNS_END_SCALE = 1.08;
+/** Ảnh cao hơn khung quá ngưỡng này → giữ full chiều rộng và cuộn dọc thay vì thu nhỏ. */
+const TALL_SCROLL_THRESHOLD = 1.25;
+/** Ảnh vừa-khung phải rộng ≥ tỉ lệ này của vùng chứa thì hiện nguyên ảnh thay vì cuộn. */
+const MIN_CONTAIN_WIDTH_RATIO = 0.5;
+/** Giới hạn quãng cuộn (theo bội số chiều cao khung) để tốc độ cuộn vẫn dễ đọc. */
+const MAX_SCROLL_SCREENS = 2.5;
 
 /**
  * Resolves ordered unique product asset IDs from props (`productAssetIds`, `productAssetId`,
@@ -133,9 +138,9 @@ function applySlideImageMetrics(slideEl, fgImg, requestedFit, src) {
   slideEl.classList.add(resolvedFit === 'cutout' ? 'ps-is-cutout' : 'ps-is-photo');
 
   if (natW > 0 && natH > 0) {
-    // Divide by KEN_BURNS_END_SCALE so even at peak 1.08x zoom, total upscale remains <= 1.6x native.
-    const maxBaseW = Math.max(1, Math.floor((natW * MAX_UPSCALE_RATIO) / KEN_BURNS_END_SCALE));
-    const maxBaseH = Math.max(1, Math.floor((natH * MAX_UPSCALE_RATIO) / KEN_BURNS_END_SCALE));
+    // Ảnh giữ nguyên tỉ lệ, không zoom; chỉ cho phép phóng tối đa 1.6x kích thước gốc.
+    const maxBaseW = Math.max(1, Math.floor(natW * MAX_UPSCALE_RATIO));
+    const maxBaseH = Math.max(1, Math.floor(natH * MAX_UPSCALE_RATIO));
     slideEl.style.setProperty('--ps-max-w', `${maxBaseW}px`);
     slideEl.style.setProperty('--ps-max-h', `${maxBaseH}px`);
 
@@ -145,6 +150,56 @@ function applySlideImageMetrics(slideEl, fgImg, requestedFit, src) {
   }
 
   return natW > 0 && natH > 0;
+}
+
+/**
+ * Khung ảnh (photo) ôm đúng tỉ lệ ảnh → không còn dải trống/mờ phía trên-dưới.
+ * Ảnh quá dài (landing page chụp full) giữ chiều rộng khung và được cuộn dọc.
+ * Trả về quãng cuộn (px) hoặc 0; null nếu chưa đo được.
+ */
+function layoutPhotoFrame(slideEl, frameEl, fgImg, box = null) {
+  const natW = Number(fgImg.naturalWidth) || 0;
+  const natH = Number(fgImg.naturalHeight) || 0;
+  const boxW = box ? box.w : Number(slideEl.clientWidth) || 0;
+  const boxH = box ? box.h : Number(slideEl.clientHeight) || 0;
+  if (!natW || !natH || !boxW || !boxH) return null;
+
+  const widthScale = Math.min(boxW / natW, MAX_UPSCALE_RATIO);
+  const fullH = natH * widthScale;
+
+  // Ảnh dọc/vuông (ảnh app, màn hình điện thoại): hiện NGUYÊN ảnh, khung ôm theo tỉ lệ ảnh.
+  // Chỉ cuộn khi ảnh quá dài (landing page) đến mức vừa-khung sẽ hẹp hơn nửa bề ngang.
+  const containScale = Math.min(boxW / natW, boxH / natH, MAX_UPSCALE_RATIO);
+  const containsWell = natW * containScale >= boxW * MIN_CONTAIN_WIDTH_RATIO;
+
+  if (!containsWell && fullH > boxH * TALL_SCROLL_THRESHOLD) {
+    const frameW = Math.round(natW * widthScale);
+    frameEl.style.width = `${frameW}px`;
+    frameEl.style.height = `${Math.round(boxH)}px`;
+    slideEl.classList.add('ps-is-tall');
+    return { scroll: Math.min(fullH - boxH, boxH * MAX_SCROLL_SCREENS), frameH: Math.round(boxH) };
+  }
+
+  const scale = Math.min(boxW / natW, boxH / natH, MAX_UPSCALE_RATIO);
+  const frameH = Math.round(natH * scale);
+  frameEl.style.width = `${Math.round(natW * scale)}px`;
+  frameEl.style.height = `${frameH}px`;
+  slideEl.classList.remove('ps-is-tall');
+  return { scroll: 0, frameH };
+}
+
+/**
+ * Chế độ "co theo ảnh" (CSS `--ps-fit-height: 1` trên stage): vùng ảnh cao đúng bằng ảnh
+ * (tối đa `max-height` của stage) → không còn khoảng trống giữa ảnh và chữ ở bố cục dọc.
+ */
+function readFitHeightBox(stageEl) {
+  if (typeof getComputedStyle !== 'function' || !stageEl) return null;
+  const cs = getComputedStyle(stageEl);
+  if (cs.getPropertyValue('--ps-fit-height').trim() !== '1') return null;
+  const maxH = parseFloat(cs.maxHeight);
+  const w = Number(stageEl.clientWidth) || 0;
+  if (!(maxH > 0) || !w) return null;
+  return { w, h: maxH };
 }
 
 function resolveAssetSrc(assetId, assetsMap) {
@@ -298,10 +353,12 @@ export function mountProductStage(tl, ctx, options = {}) {
 
     const state = {
       slideEl,
+      frameEl,
       fgImg,
       id: item.id,
       src: item.src,
       metricsApplied: false,
+      scrollPx: null,
     };
 
     const syncMetrics = () => {
@@ -315,18 +372,6 @@ export function mountProductStage(tl, ctx, options = {}) {
     if (typeof fgImg.addEventListener === 'function') {
       fgImg.addEventListener('load', syncMetrics, { once: true });
     }
-
-    // Deterministic Ken Burns (1.00 -> 1.08) + gentle float
-    const floatOffset = idx % 2 === 0 ? -8 : 8;
-    tl.animate(
-      fgImg,
-      [
-        { transform: `translate3d(0, 6px, 0) scale(1)` },
-        { transform: `translate3d(0, ${floatOffset}px, 0) scale(1.04)`, offset: 0.5 },
-        { transform: `translate3d(0, 0, 0) scale(${KEN_BURNS_END_SCALE})` },
-      ],
-      { duration: motionDurMs, delay: 0, easing: 'ease-in-out' },
-    );
 
     tl.animate(
       haloEl,
@@ -344,11 +389,43 @@ export function mountProductStage(tl, ctx, options = {}) {
   const activeDur = Math.max(0.6, tl.duration - 0.2);
   const crossfadeSec = Number(options.crossfadeSec) || 0.45;
 
+  const n0 = Math.max(1, slides.length);
+  const sliceDur = activeDur / n0;
+
   tl.onSeek((localT) => {
-    for (const s of slides) {
+    const fitBox = placement !== 'backdrop' ? readFitHeightBox(stageEl) : null;
+    let fitStageH = 0;
+    slides.forEach((s, idx) => {
       if (!s.metricsApplied && s.fgImg.complete && Number(s.fgImg.naturalWidth) > 0) {
         s.metricsApplied = applySlideImageMetrics(s.slideEl, s.fgImg, fit, s.src);
       }
+
+      const isPhoto =
+        placement !== 'backdrop' && s.slideEl.classList.contains('ps-is-photo');
+      if (isPhoto && s.metricsApplied) {
+        // Đo lại mỗi lần seek: rẻ và an toàn khi layout thay đổi (font, ảnh load muộn).
+        const res = layoutPhotoFrame(s.slideEl, s.frameEl, s.fgImg, fitBox);
+        if (res !== null) {
+          s.scrollPx = res.scroll;
+          fitStageH = Math.max(fitStageH, res.frameH);
+        }
+      } else if (fitBox) {
+        // Ảnh tách nền (cutout) không có khung → giữ vùng hiển thị cố định.
+        fitStageH = Math.max(fitStageH, Math.round(fitBox.h * 0.8));
+      }
+
+      if (isPhoto && s.scrollPx > 0) {
+        // Cuộn ảnh dài trong khoảng thời gian slide này hiển thị (như ScreenshotShowcase).
+        const start = idx * sliceDur + 0.5;
+        const end = Math.max(start + 0.8, (idx + 1) * sliceDur - 0.35);
+        const p = easeInOutCubic(clamp01((localT - start) / (end - start)));
+        s.fgImg.style.transform = `translate3d(0, -${(s.scrollPx * p).toFixed(2)}px, 0)`;
+      } else {
+        s.fgImg.style.transform = 'none';
+      }
+    });
+    if (fitBox && fitStageH > 0) {
+      stageEl.style.height = `${fitStageH}px`;
     }
 
     if (slides.length <= 1) {

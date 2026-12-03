@@ -4,7 +4,7 @@ import type { AppSettings, NormalizedScriptLine } from '@shared/ipc-contract';
 import type { Approval, NodeId, ProjectInput, ReviewReport, Script, Storyboard } from '@shared/schemas';
 import { evaluateScriptGuard } from '../agents/guards';
 import { ApprovalsRepo } from '../db/repos/approvalsRepo';
-import { ArtifactsRepo } from '../db/repos/artifactsRepo';
+import { ArtifactsRepo, type StoredArtifact } from '../db/repos/artifactsRepo';
 import { PronunciationRepo } from '../db/repos/pronunciationRepo';
 import type { NormalizeViContext } from '../media/normalizeVi';
 
@@ -53,6 +53,70 @@ export function buildNormalizeContext(
       thousand: settings.voiceNumberStyle.thousand,
     },
   };
+}
+
+const MAX_USER_NOTES = 10;
+const USER_NOTE_PREFIX = 'Người dùng yêu cầu: ';
+
+/**
+ * Các ghi chú "Yêu cầu sửa" người dùng đã gửi (lời thoại + cảnh). Đây là thông tin
+ * do chính người dùng cung cấp nên được coi như dữ kiện hợp lệ, vd. "đổi tên công
+ * dụng thành X" thì X không bị báo là thông tin bịa.
+ */
+export function listUserRevisionNotes(db: DatabaseSync, projectId: string): string[] {
+  const notes = new ApprovalsRepo(db)
+    .listForProject(projectId)
+    .filter((a) => a.decision === 'changes_requested')
+    .map((a) => a.comment?.trim() ?? '')
+    .filter((c) => c.length > 0);
+  return Array.from(new Set(notes)).slice(-MAX_USER_NOTES);
+}
+
+export function withUserRevisionNotes(
+  db: DatabaseSync,
+  projectId: string,
+  input: ProjectInput,
+): ProjectInput {
+  const notes = listUserRevisionNotes(db, projectId);
+  if (notes.length === 0) return input;
+  return {
+    ...input,
+    facts: [
+      ...input.facts,
+      ...notes.map((note) => ({
+        text: (USER_NOTE_PREFIX + note).slice(0, 400),
+        source: 'brief' as const,
+        sourceRef: 'user_revision_note',
+      })),
+    ],
+  };
+}
+
+/** project_input mới nhất, đã gộp ghi chú yêu cầu sửa của người dùng vào facts. */
+export function loadProjectInputWithNotes(
+  db: DatabaseSync,
+  projectId: string,
+): StoredArtifact<ProjectInput> | null {
+  const art = new ArtifactsRepo(db).getLatest<ProjectInput>(projectId, 'project_input');
+  return art ? { ...art, data: withUserRevisionNotes(db, projectId, art.data) } : null;
+}
+
+/**
+ * Ghi chú "Yêu cầu sửa" đang chờ áp dụng cho bản mới nhất của lời thoại/cảnh
+ * (chỉ khi người dùng gửi cho đúng bản hiện tại).
+ */
+export function getPendingRevisionNote(
+  db: DatabaseSync,
+  projectId: string,
+  gate: 'script_approval' | 'storyboard_approval',
+): string | undefined {
+  const kind = gate === 'script_approval' ? 'script' : 'storyboard';
+  const latest = new ArtifactsRepo(db).getLatest(projectId, kind);
+  const approval = new ApprovalsRepo(db).getLatest(projectId, gate);
+  if (!latest || approval?.decision !== 'changes_requested') return undefined;
+  if (approval.version !== latest.version) return undefined;
+  const note = approval.comment?.trim();
+  return note ? note : undefined;
 }
 
 export function assertCanApproveScript(params: {

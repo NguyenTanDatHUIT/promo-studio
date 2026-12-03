@@ -1,0 +1,12 @@
+  • Chạy chế độ phát triển (dev):
+    cd C:\CongViec\video\promo-studio
+    npm start
+
+  • Chạy kiểm tra toàn bộ trước khi build:
+    npm run check
+    npm test
+    npm run e2e
+
+  • Build bản đóng gói & installer Windows (out/make/):
+    npm run make
+    npm run e2e:packaged

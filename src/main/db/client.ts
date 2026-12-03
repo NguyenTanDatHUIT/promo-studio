@@ -10,6 +10,12 @@ export interface MigrationDef {
 
 const MIGRATIONS: readonly MigrationDef[] = [
   { version: 1, sql: initMigrationSql },
+  {
+    // Nhãn "Mới" cho video: seen_at = NULL nghĩa là chưa xem. Video cũ coi như đã xem.
+    version: 2,
+    sql: `ALTER TABLE renders ADD COLUMN seen_at INTEGER;
+          UPDATE renders SET seen_at = created_at WHERE seen_at IS NULL;`,
+  },
 ];
 
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {

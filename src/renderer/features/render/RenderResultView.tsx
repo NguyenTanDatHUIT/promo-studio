@@ -21,6 +21,20 @@ function formatDurationSec(ms: number | null): string {
   return `${min}:${String(sec).padStart(2, '0')}`;
 }
 
+function formatCreatedAt(ms: number, lang: string): string {
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toLocaleString();
+  }
+}
+
 function parseQaIssues(qaJson: string | null): string[] | null {
   if (!qaJson) return null;
   try {
@@ -52,6 +66,9 @@ export function RenderResultView() {
   const [videoPlaybackFailed, setVideoPlaybackFailed] = useState<Record<string, boolean>>({});
   const [formatFilter, setFormatFilter] = useState<'all' | AspectRatio>('all');
   const [diagOpen, setDiagOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const uiLang = settings?.uiLanguage ?? 'vi';
 
   const visibleRenders = useMemo(
     () => (formatFilter === 'all' ? renders : renders.filter((r) => r.format === formatFilter)),
@@ -122,6 +139,28 @@ export function RenderResultView() {
     } catch {
       addToast({ tone: 'info', title: filePath });
     }
+  };
+
+  // Bấm xem video lần đầu → bỏ nhãn "Mới" (lưu trong DB nên giữ sau khi mở lại app).
+  const handleMarkSeen = (renderId: string) => {
+    const target = renders.find((r) => r.id === renderId);
+    if (!target || target.seenAt !== null) return;
+    setRenders((prev) => prev.map((r) => (r.id === renderId ? { ...r, seenAt: Date.now() } : r)));
+    void ipc.markRenderSeen(activeProjectId, renderId);
+  };
+
+  const handleDeleteRender = async (renderId: string) => {
+    setDeletingId(renderId);
+    const res = await ipc.deleteRender(activeProjectId, renderId);
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+    if (!res.ok) {
+      const err = extractFailure(res);
+      addToast({ tone: 'error', title: tError(err.code, err.params), description: err.code });
+      return;
+    }
+    setRenders((prev) => prev.filter((r) => r.id !== renderId));
+    addToast({ tone: 'success', title: t('result.deletedToast') });
   };
 
   const handleRetryRender = async () => {
@@ -274,11 +313,16 @@ export function RenderResultView() {
               <Card
                 key={render.id}
                 title={
-                  render.format === '9:16'
-                    ? t('result.vertical')
-                    : t('result.horizontal')
+                  <span className="row" style={{ gap: 8, alignItems: 'center' }}>
+                    <span>
+                      {render.format === '9:16' ? t('result.vertical') : t('result.horizontal')}
+                    </span>
+                    {render.seenAt === null && (
+                      <StatusBadge tone="success">{t('result.newBadge')}</StatusBadge>
+                    )}
+                  </span>
                 }
-                subtitle={`${formatDurationSec(render.durationMs)} · ${t('result.sizeMb', { mb: sizeMb })} · ${t('result.engineLabel', { engine: render.engine })}`}
+                subtitle={`${t('result.createdAt', { time: formatCreatedAt(render.createdAt, uiLang) })} · ${formatDurationSec(render.durationMs)} · ${t('result.sizeMb', { mb: sizeMb })} · ${t('result.engineLabel', { engine: render.engine })}`}
               >
                 <div className="stack-md">
                   {videoPlaybackFailed[render.id] ? (
@@ -289,6 +333,7 @@ export function RenderResultView() {
                       controls
                       preload="metadata"
                       src={toFileUrl(render.filePath)}
+                      onPlay={() => handleMarkSeen(render.id)}
                       onError={() =>
                         setVideoPlaybackFailed((prev) => ({ ...prev, [render.id]: true }))
                       }
@@ -313,7 +358,37 @@ export function RenderResultView() {
                     >
                       {t('result.copyPath')}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setConfirmDeleteId(render.id)}
+                    >
+                      <Icon name="trash" size={15} />
+                      <span>{t('result.deleteVideo')}</span>
+                    </Button>
                   </div>
+
+                  {confirmDeleteId === render.id && (
+                    <ErrorBanner
+                      tone="danger"
+                      message={t('result.deleteConfirm')}
+                      action={
+                        <div className="row">
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            loading={deletingId === render.id}
+                            onClick={() => void handleDeleteRender(render.id)}
+                          >
+                            {t('common.delete')}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(null)}>
+                            {t('common.cancel')}
+                          </Button>
+                        </div>
+                      }
+                    />
+                  )}
 
                   <div className="stack-xs">
                     <strong>{t('result.qaTitle')}</strong>

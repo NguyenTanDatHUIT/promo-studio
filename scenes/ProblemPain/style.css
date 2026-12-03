@@ -59,8 +59,7 @@
   padding: 26px 32px;
   border-radius: var(--radius, 24px);
   background: var(--c-surface);
-  border: 1px solid color-mix(in srgb, var(--c-danger) 22%, transparent);
-  border-left: 8px solid var(--c-danger);
+  border: 1px solid color-mix(in srgb, var(--c-danger) 18%, transparent);
   box-shadow: var(--shadow);
 }
 
@@ -167,6 +166,23 @@
   max-width: 560px;
   height: 500px;
   justify-self: center;
+}
+
+/* 9:16: vùng ảnh co theo tỉ lệ ảnh (JS đặt height), không còn khung nhỏ + khoảng trống. */
+#stage:not(.format-16x9) .scene-ProblemPain.has-product:not(.product-placement-backdrop):not(.product-placement-inset) .problem-product-stage {
+  --ps-fit-height: 1;
+  flex: none;
+  height: auto;
+  min-height: 0;
+  max-height: 720px;
+}
+
+#stage:not(.format-16x9) .scene-ProblemPain.has-product.product-placement-inset .problem-product-stage {
+  --ps-fit-height: 1;
+  flex: none;
+  height: auto;
+  max-height: 560px;
+  max-width: 760px;
 }
 
 .scene-ProblemPain.has-product.product-placement-backdrop .problem-product-stage {

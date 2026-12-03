@@ -155,3 +155,25 @@
   text-align: center;
   max-width: 1180px;
 }
+
+/* 9:16 hero/side: nhóm chữ + ảnh căn giữa dọc; vùng ảnh co theo ảnh (tối đa 1040px). */
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-hero,
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-side {
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 40px;
+}
+
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-hero .hero-visual,
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-side .hero-visual {
+  min-height: 0;
+  height: auto;
+  padding-bottom: 0;
+}
+
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-hero .hero-product-stage,
+#stage:not(.format-16x9) .scene-ProductHero.product-placement-side .hero-product-stage {
+  --ps-fit-height: 1;
+  height: auto;
+  max-height: 1040px;
+}

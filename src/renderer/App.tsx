@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { ThemeMode } from '@shared/ipc-contract';
-import { Button, Card, ErrorBanner, Icon, ToastRegion, type IconName } from './components';
+import { Button, ErrorBanner, Icon, Splash, StatusBadge, ToastRegion, type IconName } from './components';
 import { AboutView } from './features/about/AboutView';
 import { LibraryView } from './features/library/LibraryView';
 import { OnboardingWizard } from './features/onboarding/OnboardingWizard';
@@ -11,12 +11,24 @@ import { StudioWorkspace } from './features/studio/StudioWorkspace';
 import { ProjectWizard } from './features/wizard/ProjectWizard';
 import { WorkflowView } from './features/workflow/WorkflowView';
 import { useT } from './i18n';
-import { THEME_LABEL_KEYS } from './i18n/keys';
+import { PROJECT_STATUS_KEYS, THEME_LABEL_KEYS } from './i18n/keys';
 import { extractFailure, ipc } from './lib/ipc';
 import { initThemeController } from './lib/theme';
 import { useAppStore, type AppView } from './store/appStore';
 
 const THEME_CYCLE: readonly ThemeMode[] = ['light', 'dark', 'system'] as const;
+
+function projectBadgeTone(status: string): 'success' | 'danger' | 'warning' | 'info' | 'neutral' {
+  return status === 'done'
+    ? 'success'
+    : status === 'error'
+      ? 'danger'
+      : status === 'waiting'
+        ? 'warning'
+        : status === 'running'
+          ? 'info'
+          : 'neutral';
+}
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -46,6 +58,8 @@ export function App() {
   const wizardEditProjectId = useAppStore((s) => s.wizardEditProjectId);
   const openProjectWorkspace = useAppStore((s) => s.openProjectWorkspace);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const startEditProject = useAppStore((s) => s.startEditProject);
+  const setActiveProjectId = useAppStore((s) => s.setActiveProjectId);
   const addToast = useAppStore((s) => s.addToast);
   const dismissToast = useAppStore((s) => s.dismissToast);
 
@@ -92,11 +106,7 @@ export function App() {
 
   if (bootstrapping) {
     return (
-      <div className="onboarding-shell">
-        <Card>
-          <p className="muted">{t('common.loading')}</p>
-        </Card>
-      </div>
+      <Splash />
     );
   }
 
@@ -166,41 +176,61 @@ export function App() {
     await openProjectWorkspace(activeProject.id, 'render');
   };
 
-  const navItems: ReadonlyArray<{ id: AppView; icon: IconName; label: string }> = [
+  type NavItem = { id: AppView; icon: IconName; label: string; active?: boolean; onClick?: () => void };
+
+  const generalItems: NavItem[] = [
     { id: 'library', icon: 'library', label: t('nav.library') },
-    { id: 'wizard', icon: 'sparkles', label: t('nav.newProject') },
-    ...(activeProjectId
-      ? [
-          {
-            id: 'studio' as const,
-            icon: 'film' as const,
-            label: t('nav.studio'),
-          },
-          {
-            id: 'workflow' as const,
-            icon: 'refresh' as const,
-            label: t('nav.workflow'),
-          },
-          {
-            id: 'script_review' as const,
-            icon: 'volume' as const,
-            label: t('library.action.reviewScript'),
-          },
-          {
-            id: 'storyboard_review' as const,
-            icon: 'monitor' as const,
-            label: t('library.action.reviewScenes'),
-          },
-          {
-            id: 'render' as const,
-            icon: 'sparkles' as const,
-            label: t('nav.result'),
-          },
-        ]
-      : []),
+    { id: 'wizard', icon: 'plus', label: t('nav.newProject'), active: activeView === 'wizard' && !wizardEditProjectId },
+  ];
+
+  // Các bước của dự án đang mở, theo thứ tự làm việc: thông tin → lời thoại → cảnh → tiến trình → kết quả.
+  const projectItems: NavItem[] = activeProject
+    ? [
+        {
+          id: 'wizard',
+          icon: 'sliders',
+          label: t('nav.project.info'),
+          active: activeView === 'wizard' && wizardEditProjectId === activeProject.id,
+          onClick: () => startEditProject(activeProject.id),
+        },
+        { id: 'script_review', icon: 'volume', label: t('nav.project.script') },
+        {
+          id: 'studio',
+          icon: 'film',
+          label: t('nav.project.scenes'),
+          active: activeView === 'studio' || activeView === 'storyboard_review',
+        },
+        { id: 'workflow', icon: 'refresh', label: t('nav.workflow') },
+        { id: 'render', icon: 'sparkles', label: t('nav.result') },
+      ]
+    : [];
+
+  const footerItems: NavItem[] = [
     { id: 'settings', icon: 'settings', label: t('nav.settings') },
     { id: 'about', icon: 'info', label: t('nav.about') },
   ];
+
+  const renderNavItem = (item: NavItem, key: string) => (
+    <button
+      key={key}
+      type="button"
+      className="sidebar__item"
+      aria-current={(item.active ?? activeView === item.id) ? 'page' : undefined}
+      title={item.label}
+      onClick={item.onClick ?? (() => setActiveView(item.id))}
+    >
+      <Icon name={item.icon} size={18} />
+      <span className="sidebar__label">{item.label}</span>
+    </button>
+  );
+
+  const handleCloseProject = () => {
+    setActiveProjectId(null);
+    const projectViews: AppView[] = ['studio', 'workflow', 'script_review', 'storyboard_review', 'render'];
+    if (projectViews.includes(activeView) || (activeView === 'wizard' && wizardEditProjectId)) {
+      setActiveView('library');
+    }
+  };
 
   const isStudioMode = activeView === 'studio' || activeView === 'storyboard_review';
 
@@ -299,19 +329,44 @@ export function App() {
               className={`sidebar ${sidebarCollapsed ? 'sidebar--collapsed' : ''}`.trim()}
               aria-label={t('app.name')}
             >
-              <nav className="sidebar__nav">
-                {navItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="sidebar__item"
-                    aria-current={activeView === item.id ? 'page' : undefined}
-                    onClick={() => setActiveView(item.id)}
-                  >
-                    <Icon name={item.icon} size={18} />
-                    <span className="sidebar__label">{item.label}</span>
-                  </button>
-                ))}
+              <div className="sidebar__main">
+                <nav className="sidebar__nav" aria-label={t('app.name')}>
+                  {generalItems.map((item) => renderNavItem(item, `g-${item.label}`))}
+                </nav>
+
+                {activeProject && (
+                  <section className="sidebar__project" aria-label={t('nav.section.project')}>
+                    <div className="sidebar__section-title">{t('nav.section.project')}</div>
+                    <div className="sidebar__project-card">
+                      <div className="sidebar__project-name" title={activeProject.name}>
+                        {activeProject.name}
+                      </div>
+                      <div className="sidebar__project-meta">
+                        {'status' in activeProject && (
+                          <StatusBadge tone={projectBadgeTone(activeProject.status)}>
+                            {t(PROJECT_STATUS_KEYS[activeProject.status])}
+                          </StatusBadge>
+                        )}
+                        <button
+                          type="button"
+                          className="sidebar__project-close"
+                          aria-label={t('nav.closeProject')}
+                          title={t('nav.closeProject')}
+                          onClick={handleCloseProject}
+                        >
+                          <Icon name="close" size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <nav className="sidebar__nav" aria-label={t('nav.section.project')}>
+                      {projectItems.map((item) => renderNavItem(item, `p-${item.label}`))}
+                    </nav>
+                  </section>
+                )}
+              </div>
+
+              <nav className="sidebar__nav sidebar__nav--footer">
+                {footerItems.map((item) => renderNavItem(item, `f-${item.label}`))}
               </nav>
             </aside>
 

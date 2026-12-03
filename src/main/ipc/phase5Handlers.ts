@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { ipcMain, shell, type BrowserWindow } from 'electron';
@@ -12,6 +12,7 @@ import {
   IPC_CHANNELS,
   ProjectDuplicateInputSchema,
   ProjectExportInputSchema,
+  RenderItemInputSchema,
   RenderListInputSchema,
   RenderOpenFolderInputSchema,
   type ArtifactSummary,
@@ -328,6 +329,42 @@ export function createPhase5Handlers(deps: Phase5IpcDeps) {
       },
     ),
 
+    renderMarkSeen: wrapHandler(
+      IPC_CHANNELS.RENDER_MARK_SEEN,
+      RenderItemInputSchema,
+      logger,
+      ({ projectId, renderId }): { seen: true } => {
+        const render = rendersRepo.getById(renderId);
+        if (!render || render.projectId !== projectId) {
+          throw new AppError('INPUT_EMPTY', { renderId });
+        }
+        rendersRepo.markSeen(renderId);
+        return { seen: true };
+      },
+    ),
+
+    renderDelete: wrapHandler(
+      IPC_CHANNELS.RENDER_DELETE,
+      RenderItemInputSchema,
+      logger,
+      ({ projectId, renderId }): { deleted: true } => {
+        const project = projectsRepo.getById(projectId);
+        const render = rendersRepo.getById(renderId);
+        if (!project || !render || render.projectId !== projectId) {
+          throw new AppError('INPUT_EMPTY', { renderId });
+        }
+        const filePath = toRenderSummary(project.folder, render).filePath;
+        // Chỉ xoá file nằm trong thư mục dự án (không bao giờ xoá file bên ngoài).
+        const rel = path.relative(path.resolve(project.folder), path.resolve(filePath));
+        if (rel && !rel.startsWith('..') && !path.isAbsolute(rel) && existsSync(filePath)) {
+          rmSync(filePath, { force: true });
+        }
+        rendersRepo.deleteById(renderId);
+        logger.info({ scope: 'render', projectId, renderId, msg: 'render deleted by user' });
+        return { deleted: true };
+      },
+    ),
+
     artifactsList: wrapHandler(
       IPC_CHANNELS.ARTIFACTS_LIST,
       ArtifactsListInputSchema,
@@ -404,6 +441,8 @@ export function registerPhase5Ipc(deps: Phase5IpcDeps): void {
   ipcMain.handle(IPC_CHANNELS.PROJECT_EXPORT, (_e, p) => h.projectExport(p));
   ipcMain.handle(IPC_CHANNELS.RENDER_LIST, (_e, p) => h.renderList(p));
   ipcMain.handle(IPC_CHANNELS.RENDER_OPEN_FOLDER, (_e, p) => h.renderOpenFolder(p));
+  ipcMain.handle(IPC_CHANNELS.RENDER_MARK_SEEN, (_e, p) => h.renderMarkSeen(p));
+  ipcMain.handle(IPC_CHANNELS.RENDER_DELETE, (_e, p) => h.renderDelete(p));
   ipcMain.handle(IPC_CHANNELS.ARTIFACTS_LIST, (_e, p) => h.artifactsList(p));
   ipcMain.handle(IPC_CHANNELS.E2E_SIMULATE_WORKFLOW, (_e, p) => h.e2eSimulateWorkflow(p));
 }

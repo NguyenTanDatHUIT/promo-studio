@@ -57,6 +57,7 @@ import {
   assertScriptApproved,
   buildNormalizeContext,
   isProductionNode,
+  loadProjectInputWithNotes,
 } from '../pipeline/gates';
 import type { PipelineOrchestrator } from '../pipeline/orchestrator';
 import { resolveProjectPath } from '../util/paths';
@@ -276,7 +277,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         const latest = artifactsRepo.getLatest<Script>(projectId, 'script');
         const project = projectsRepo.getById(projectId);
         if (!project) throw new AppError('INPUT_EMPTY', { projectId });
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
         const nextVersion = (latest?.version ?? 0) + 1;
         const estimatedSec = latest?.data.estimatedSec ?? project.durationSec;
 
@@ -356,7 +357,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
             latestVersion: art?.version ?? 0,
           });
         }
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
         const revArt = artifactsRepo.getLatestReview(projectId, 'script', version);
 
         assertCanApproveScript({
@@ -438,7 +439,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
         const project = projectsRepo.getById(projectId);
         if (!project) throw new AppError('INPUT_EMPTY', { projectId });
         const latest = artifactsRepo.getLatest<Script>(projectId, 'script');
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
         const nextVersion = (latest?.version ?? 0) + 1;
 
         const manualScript: Script = {
@@ -515,7 +516,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           : artifactsRepo.getLatest<Storyboard>(projectId, 'storyboard');
         const scriptArt = artifactsRepo.getLatest<Script>(projectId, 'script');
         const project = projectsRepo.getById(projectId);
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
         const assets = buildStoryboardAssetPreviews(project?.folder, inputArt?.data);
         if (!art) {
           return {
@@ -547,7 +548,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
       async ({ projectId, storyboard }): Promise<StoryboardUpdateResult> => {
         const settings = settingsRepo.get();
         const scriptArt = artifactsRepo.getLatest<Script>(projectId, 'script');
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
 
         const saved = artifactsRepo.saveNext({
           projectId,
@@ -614,7 +615,7 @@ export function createPhase4Handlers(deps: Phase4IpcDeps) {
           });
         }
         const settings = settingsRepo.get();
-        const inputArt = artifactsRepo.getLatest<ProjectInput>(projectId, 'project_input');
+        const inputArt = loadProjectInputWithNotes(db, projectId);
         if (inputArt) {
           const issues = evaluateStoryboardGuard(
             sbArt.data,

@@ -149,6 +149,16 @@ export const ipc = {
       ? window.promoStudio.openRenderFolder(projectId)
       : Promise.resolve(missingBridgeFailure()),
 
+  markRenderSeen: (projectId: string, renderId: string): Promise<IpcResult<{ seen: true }>> =>
+    window.promoStudio
+      ? window.promoStudio.markRenderSeen({ projectId, renderId })
+      : Promise.resolve(missingBridgeFailure()),
+
+  deleteRender: (projectId: string, renderId: string): Promise<IpcResult<{ deleted: true }>> =>
+    window.promoStudio
+      ? window.promoStudio.deleteRender({ projectId, renderId })
+      : Promise.resolve(missingBridgeFailure()),
+
   listArtifacts: (projectId: string): Promise<IpcResult<{ artifacts: ArtifactSummary[] }>> =>
     window.promoStudio
       ? window.promoStudio.listArtifacts(projectId)

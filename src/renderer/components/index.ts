@@ -7,3 +7,4 @@ export { Icon, type IconName, type IconProps } from './Icon';
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from './StatusBadge';
 export { Stepper, type StepperProps, type StepperStep } from './Stepper';
 export { ToastRegion, type ToastRegionProps } from './Toast';
+export { Splash } from './Splash';
