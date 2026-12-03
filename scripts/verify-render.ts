@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, openSync, readSync, closeSync } from 'node:fs';
 import path from 'node:path';
+import { OUTRO_TAIL_SEC } from '../src/main/render/composeHtml';
 import { PlaywrightFfmpegEngine } from '../src/main/render/playwrightFfmpegEngine';
 import { buildPhase0SpikeRequest } from '../src/main/render/spikeFixture';
 import { getFfmpegPath, getFfprobePath } from '../src/main/util/paths';
@@ -82,8 +83,9 @@ function runFfprobeCheck(mp4Path: string) {
   if (audio.codec_name !== 'aac') {
     throw new Error(`Unexpected audio codec: ${audio.codec_name}`);
   }
-  if (Math.abs(durationSec - 15.0) > 0.1) {
-    throw new Error(`Duration out of tolerance (15.0 +- 0.1s): ${durationSec}`);
+  const expectedDurationSec = 15.0 + OUTRO_TAIL_SEC;
+  if (Math.abs(durationSec - expectedDurationSec) > 0.1) {
+    throw new Error(`Duration out of tolerance (${expectedDurationSec.toFixed(1)} +- 0.1s): ${durationSec}`);
   }
   if (!faststart) {
     throw new Error('MP4 does not have moov atom before mdat (faststart missing)');
