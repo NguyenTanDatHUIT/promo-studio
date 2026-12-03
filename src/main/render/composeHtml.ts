@@ -79,12 +79,17 @@ export function buildThemeCss(
   format: AspectRatio,
   width: number,
   height: number,
+  quality: 'draft' | 'full' = 'full',
 ): string {
   const varLines = Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
     .join('\n');
   const captionSize =
     format === '16:9' ? theme.caption.fontSize16x9 : theme.caption.fontSize9x16;
+  const draftScaleCss =
+    quality === 'draft'
+      ? `\n#stage {\n  transform: scale(0.5);\n  transform-origin: top left;\n}\n`
+      : '';
 
   return `:root {
 ${varLines}
@@ -99,7 +104,7 @@ html, body {
   margin: 0;
   padding: 0;
 }
-`;
+${draftScaleCss}`;
 }
 
 /** Nhịp kết sau câu thoại cuối (giây) để cảnh CTA không bị cắt đột ngột. */
@@ -510,8 +515,11 @@ renderAt(0);
 
 export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedProject> {
   const format: AspectRatio = req.format ?? req.storyboard.formats[0] ?? '9:16';
-  const width = format === '16:9' ? 1920 : 1080;
-  const height = format === '16:9' ? 1080 : 1920;
+  const quality: 'draft' | 'full' = req.quality ?? 'full';
+  const logicalWidth = format === '16:9' ? 1920 : 1080;
+  const logicalHeight = format === '16:9' ? 1080 : 1920;
+  const width = quality === 'draft' ? logicalWidth / 2 : logicalWidth;
+  const height = quality === 'draft' ? logicalHeight / 2 : logicalHeight;
 
   const { words, durationSec } = collectCaptions(req);
   const scheduled = scheduleScenes(req, durationSec);
@@ -529,6 +537,7 @@ export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedP
         words,
         format,
         fps: req.fps,
+        quality,
       }),
     )
     .digest('hex')
@@ -566,7 +575,7 @@ export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedP
   writeFileSync(path.join(stylesDir, 'fonts.css'), buildFontsCss(), 'utf8');
   writeFileSync(
     path.join(stylesDir, 'theme.css'),
-    buildThemeCss(resolvedTheme.vars, videoTheme, format, width, height),
+    buildThemeCss(resolvedTheme.vars, videoTheme, format, width, height, quality),
     'utf8',
   );
   writeFileSync(
@@ -656,5 +665,6 @@ ${styleLinks}
     width,
     height,
     fps: req.fps,
+    quality,
   };
 }

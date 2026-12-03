@@ -12,11 +12,13 @@ import {
 } from '../util/paths';
 import { composeProjectHtml } from './composeHtml';
 import type {
+  CapturedStillResult,
   ComposeRequest,
   ComposedProject,
   EngineStatus,
   RenderEngine,
   RenderResult,
+  RenderStillTarget,
   StillCaptureMetadata,
 } from './RenderEngine';
 import type { WorkerRequest, WorkerResponse } from './renderWorker';
@@ -97,9 +99,39 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
     return { productAreaRatio: 0, productImages: [] };
   }
 
+  async stillsBatch(
+    c: ComposedProject,
+    targets: RenderStillTarget[],
+    _format: AspectRatio,
+  ): Promise<CapturedStillResult[]> {
+    if (targets.length === 0) {
+      return [];
+    }
+    const status = await this.prepare();
+    const req: WorkerRequest = {
+      type: 'stills-batch',
+      indexHtmlPath: c.indexHtmlPath,
+      width: c.width,
+      height: c.height,
+      targets,
+      chromiumPath: status.chromiumPath,
+    };
+    const res = await this.runWorker(req);
+    if (res.type === 'stills-batch-done') {
+      return res.stills;
+    }
+    return [];
+  }
+
   async render(
     c: ComposedProject,
-    opts: { format: AspectRatio; fps: 30 | 60; out: string; onProgress(p: number): void },
+    opts: {
+      format: AspectRatio;
+      fps: 30 | 60;
+      out: string;
+      onProgress(p: number): void;
+      stillTargets?: RenderStillTarget[];
+    },
     signal: AbortSignal,
   ): Promise<RenderResult> {
     if (signal.aborted) {
@@ -119,6 +151,8 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
       outPath: opts.out,
       ffmpegPath: status.ffmpegPath,
       chromiumPath: status.chromiumPath,
+      ...(c.quality ? { quality: c.quality } : {}),
+      ...(opts.stillTargets?.length ? { stillTargets: opts.stillTargets } : {}),
     };
 
     const res = await this.runWorker(req, opts.onProgress, signal);
@@ -131,6 +165,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
       durationMs: res.durationMs,
       sizeBytes: res.sizeBytes,
       elapsedMs: Date.now() - startedAt,
+      ...(res.capturedStills ? { capturedStills: res.capturedStills } : {}),
     };
   }
 
@@ -231,7 +266,7 @@ export class PlaywrightFfmpegEngine implements RenderEngine {
         resolve(msg);
       });
 
-      child.on('exit', (code) => {
+      child.on('close', (code) => {
         if (settled) return;
         settled = true;
         cleanupCancel();

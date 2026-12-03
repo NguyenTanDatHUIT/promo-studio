@@ -47,6 +47,7 @@ export interface ComposeRequest {
   lang: Lang;
   fps: 30 | 60;
   format?: AspectRatio;
+  quality?: 'draft' | 'full';
 }
 
 export interface ComposedProject {
@@ -60,6 +61,7 @@ export interface ComposedProject {
   width: number;
   height: number;
   fps: 30 | 60;
+  quality?: 'draft' | 'full';
 }
 
 export interface EngineStatus {
@@ -71,11 +73,25 @@ export interface EngineStatus {
   fontsReady: boolean;
 }
 
+export interface RenderStillTarget {
+  sceneId: string;
+  tSec: number;
+  outPath: string;
+}
+
+export interface CapturedStillResult {
+  sceneId: string;
+  path: string;
+  productAreaRatio: number;
+  productImages: ProductImageMetric[];
+}
+
 export interface RenderResult {
   path: string;
   durationMs: number;
   sizeBytes: number;
   elapsedMs: number;
+  capturedStills?: CapturedStillResult[];
 }
 
 export interface ProductImageMetric {
@@ -103,9 +119,27 @@ export interface RenderEngine {
     at: { sceneId: string; tSec: number; format: AspectRatio },
     out: string,
   ): Promise<StillCaptureMetadata | void>;
+  stillsBatch?(
+    c: ComposedProject,
+    targets: Array<{ sceneId: string; tSec: number; outPath: string }>,
+    format: AspectRatio,
+  ): Promise<
+    Array<{
+      sceneId: string;
+      path: string;
+      productAreaRatio: number;
+      productImages: ProductImageMetric[];
+    }>
+  >;
   render(
     c: ComposedProject,
-    opts: { format: AspectRatio; fps: 30 | 60; out: string; onProgress(p: number): void },
+    opts: {
+      format: AspectRatio;
+      fps: 30 | 60;
+      out: string;
+      onProgress(p: number): void;
+      stillTargets?: Array<{ sceneId: string; tSec: number; outPath: string }>;
+    },
     signal: AbortSignal,
   ): Promise<RenderResult>;
 }
