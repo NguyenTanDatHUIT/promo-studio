@@ -1,5 +1,11 @@
 import type { ZodType } from 'zod';
 import type { SceneTypeId } from '@shared/schemas';
+import { PropsSchema as AlgoArrayTraceSchema, SCENE_META as AlgoArrayTraceMeta } from '../../../scenes/AlgoArrayTrace/schema';
+import { PropsSchema as AlgoCodeTraceSchema, SCENE_META as AlgoCodeTraceMeta } from '../../../scenes/AlgoCodeTrace/schema';
+import { PropsSchema as AlgoComplexitySummarySchema, SCENE_META as AlgoComplexitySummaryMeta } from '../../../scenes/AlgoComplexitySummary/schema';
+import { PropsSchema as AlgoConceptIntroSchema, SCENE_META as AlgoConceptIntroMeta } from '../../../scenes/AlgoConceptIntro/schema';
+import { PropsSchema as AlgoDpTableSchema, SCENE_META as AlgoDpTableMeta } from '../../../scenes/AlgoDpTable/schema';
+import { PropsSchema as AlgoGraphTraceSchema, SCENE_META as AlgoGraphTraceMeta } from '../../../scenes/AlgoGraphTrace/schema';
 import { PropsSchema as BeforeAfterSchema, SCENE_META as BeforeAfterMeta } from '../../../scenes/BeforeAfter/schema';
 import { PropsSchema as CtaEndcardSchema, SCENE_META as CtaEndcardMeta } from '../../../scenes/CtaEndcard/schema';
 import { PropsSchema as FeatureTripletSchema, SCENE_META as FeatureTripletMeta } from '../../../scenes/FeatureTriplet/schema';
@@ -32,4 +38,10 @@ export const SCENE_REGISTRY: Record<SceneTypeId, SceneRegistryEntry> = {
   StepsHowItWorks: { schema: StepsHowItWorksSchema, meta: StepsHowItWorksMeta },
   LogoReveal: { schema: LogoRevealSchema, meta: LogoRevealMeta },
   CtaEndcard: { schema: CtaEndcardSchema, meta: CtaEndcardMeta },
+  AlgoConceptIntro: { schema: AlgoConceptIntroSchema, meta: AlgoConceptIntroMeta },
+  AlgoArrayTrace: { schema: AlgoArrayTraceSchema, meta: AlgoArrayTraceMeta },
+  AlgoCodeTrace: { schema: AlgoCodeTraceSchema, meta: AlgoCodeTraceMeta },
+  AlgoGraphTrace: { schema: AlgoGraphTraceSchema, meta: AlgoGraphTraceMeta },
+  AlgoDpTable: { schema: AlgoDpTableSchema, meta: AlgoDpTableMeta },
+  AlgoComplexitySummary: { schema: AlgoComplexitySummarySchema, meta: AlgoComplexitySummaryMeta },
 };

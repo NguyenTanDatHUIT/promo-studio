@@ -223,7 +223,14 @@ export function WizardStepImages({
           </div>
 
           {draft.assets.length === 0 ? (
-            <ErrorBanner tone="info" message={t('wizard.assetsEmpty')} />
+            <ErrorBanner
+              tone="info"
+              message={
+                draft.purpose === 'algorithm'
+                  ? t('wizard.algo.imagesOptionalHint')
+                  : t('wizard.assetsEmpty')
+              }
+            />
           ) : (
             <div className="stack-sm">
               {draft.assets.map((asset) => {

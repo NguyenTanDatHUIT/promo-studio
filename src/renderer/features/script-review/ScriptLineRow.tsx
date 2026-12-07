@@ -83,11 +83,14 @@ export function ScriptLineRow({
       <div className="script-line-grid">
         <div className="stack-sm">
           <div className="row-between">
-            <div className="row">
+            <div className="row-wrap">
               <StatusBadge tone="info">
                 #{index + 1} · {t(SCRIPT_BEAT_KEYS[line.beat])}
               </StatusBadge>
               <span className="field__hint mono">{line.id}</span>
+              {line.onScreenHint && (
+                <span className="field__hint mono">· {line.onScreenHint}</span>
+              )}
             </div>
           </div>
 

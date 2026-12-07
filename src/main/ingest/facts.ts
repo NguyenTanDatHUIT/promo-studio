@@ -292,7 +292,9 @@ function normalizePriceComparable(price: string): string {
  */
 export function mergeFactsAndDetectConflicts(
   bundles: readonly SourceFactBundle[],
+  options?: { includePricingWarnings?: boolean },
 ): MergedFactsResult {
+  const includePricingWarnings = options?.includePricingWarnings ?? true;
   const ordered = [...bundles].sort(
     (a, b) => SOURCE_PRIORITY[b.source] - SOURCE_PRIORITY[a.source],
   );
@@ -345,24 +347,26 @@ export function mergeFactsAndDetectConflicts(
     if (!mergedOffer.contact && offer.contact) mergedOffer.contact = offer.contact;
   }
 
-  if (priceEntries.length > 1) {
-    const summary = priceEntries.map((p) => `"${p.raw}" (${p.label})`).join(' vs ');
-    warnings.push(
-      `Phát hiện mâu thuẫn giá giữa các nguồn: ${summary}. Vui lòng kiểm tra và chọn giá đúng.`,
-    );
-  }
+  if (includePricingWarnings) {
+    if (priceEntries.length > 1) {
+      const summary = priceEntries.map((p) => `"${p.raw}" (${p.label})`).join(' vs ');
+      warnings.push(
+        `Phát hiện mâu thuẫn giá giữa các nguồn: ${summary}. Vui lòng kiểm tra và chọn giá đúng.`,
+      );
+    }
 
-  if (discountEntries.length > 1) {
-    const summary = discountEntries.map((d) => `"${d.raw}" (${d.label})`).join(' vs ');
-    warnings.push(
-      `Phát hiện mâu thuẫn khuyến mãi giữa các nguồn: ${summary}. Vui lòng kiểm tra lại.`,
-    );
-  }
+    if (discountEntries.length > 1) {
+      const summary = discountEntries.map((d) => `"${d.raw}" (${d.label})`).join(' vs ');
+      warnings.push(
+        `Phát hiện mâu thuẫn khuyến mãi giữa các nguồn: ${summary}. Vui lòng kiểm tra lại.`,
+      );
+    }
 
-  if (!mergedOffer.price) {
-    warnings.push(
-      'Không tìm thấy thông tin giá trong các nguồn đã nhập; cảnh bảng giá sẽ cần bổ sung thủ công.',
-    );
+    if (!mergedOffer.price) {
+      warnings.push(
+        'Không tìm thấy thông tin giá trong các nguồn đã nhập; cảnh bảng giá sẽ cần bổ sung thủ công.',
+      );
+    }
   }
 
   return { facts, offer: mergedOffer, warnings };

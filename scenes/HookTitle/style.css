@@ -269,6 +269,7 @@
 
 .hook-word {
   display: inline-block;
+  color: var(--c-text);
   will-change: transform, opacity;
 }
 

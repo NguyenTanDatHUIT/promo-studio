@@ -3,7 +3,9 @@ import type { AspectRatio, AssetRef, BrandKit, Lang } from '@shared/schemas/comm
 import type { ProjectInput } from '@shared/schemas/input-brief';
 import type { VideoThemeId } from '../../i18n/keys';
 
-export type WizardDuration = 15 | 30 | 60 | 90;
+export type WizardDuration = 15 | 30 | 60 | 90 | 120 | 180;
+
+export const WIZARD_DURATIONS: readonly WizardDuration[] = [15, 30, 60, 90, 120, 180] as const;
 
 export interface WizardDraft {
   projectId: string | null;
@@ -20,6 +22,7 @@ export interface WizardDraft {
   brandAdjusted: boolean;
   formats: AspectRatio[];
   durationSec: WizardDuration;
+  durationTouched?: boolean;
   tone: ProjectInput['tone'];
   themeId: VideoThemeId;
   offer: ProjectInput['offer'];
@@ -47,6 +50,7 @@ export function createInitialWizardDraft(defaultLang: Lang): WizardDraft {
     brandAdjusted: false,
     formats: ['9:16'],
     durationSec: 30,
+    durationTouched: false,
     tone: 'friendly',
     themeId: 'clean-blue',
     offer: {},

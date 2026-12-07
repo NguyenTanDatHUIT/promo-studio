@@ -12,6 +12,11 @@ const BEATS: readonly ScriptLine['beat'][] = [
   'proof',
   'offer',
   'cta',
+  'concept',
+  'trace',
+  'code',
+  'complexity',
+  'summary',
 ] as const;
 
 export interface ManualScriptEditorProps {
@@ -68,7 +73,7 @@ export function ManualScriptEditor({
               aria-label={`${t(SCRIPT_BEAT_KEYS[line.beat])} ${idx + 1}`}
               className="input"
               style={{ flex: 1, minWidth: 260 }}
-              maxLength={220}
+              maxLength={260}
               value={line.text}
               onChange={(event) => {
                 const text = event.target.value;

@@ -1,0 +1,39 @@
+{
+  "vi": {
+    "title": "Tổng kết Độ phức tạp Big-O",
+    "algorithmName": "Binary Search (Vòng lặp)",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "curveHighlight": "O(log n)",
+    "takeaways": [
+      "Với 1 triệu phần tử, chỉ cần tối đa khoảng 20 phép so sánh",
+      "Bắt buộc mảng đầu vào đã được sắp xếp trước khi tra cứu",
+      "Ưu tiên bản vòng lặp để tiết kiệm bộ nhớ ngăn xếp O(1)"
+    ]
+  },
+  "en": {
+    "title": "Big-O Complexity & Key Takeaways",
+    "algorithmName": "Iterative Binary Search",
+    "timeComplexity": "O(log n)",
+    "spaceComplexity": "O(1)",
+    "curveHighlight": "O(log n)",
+    "takeaways": [
+      "1,000,000 sorted items require at most ~20 comparisons",
+      "Requires random-access memory and pre-sorted input data",
+      "Iterative form avoids recursion call-stack overhead"
+    ]
+  },
+  "stressVi": {
+    "title": "Đánh giá hiệu năng thực tế trên hệ thống lớn",
+    "algorithmName": "Quy hoạch động Cái túi 0/1",
+    "timeComplexity": "O(n × W)",
+    "spaceComplexity": "O(W) tối ưu",
+    "curveHighlight": "O(n^2)",
+    "takeaways": [
+      "Độ phức tạp giả đa thức phụ thuộc trực tiếp vào giới hạn W",
+      "Có thể nén mảng 2 chiều xuống 1 chiều khi duyệt ngược w",
+      "Không phù hợp nếu sức chứa W lên tới hàng tỷ đơn vị lớn",
+      "Luôn kiểm tra tràn số nguyên 64-bit khi cộng dồn giá trị"
+    ]
+  }
+}

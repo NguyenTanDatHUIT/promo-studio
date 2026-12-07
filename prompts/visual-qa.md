@@ -8,7 +8,7 @@ Bạn nhận các ảnh chụp khung giữa của từng cảnh video (mỗi ả
 2. Tương phản chữ–nền kém (khó đọc).
 3. Chữ tiếng Việt mất dấu, dấu bị cắt trên/dưới (line-height thấp), font thay thế lạ.
 4. Logo méo tỉ lệ, mờ, bị cắt; ảnh sản phẩm mờ/vỡ hạt, phóng đại quá mức từ ảnh gốc nhỏ, hoặc nền trắng thô trên nền màu (`PRODUCT_LOW_QUALITY`).
-5. Sản phẩm không thấy rõ, bị che khuất, trống ảnh hoặc quá nhỏ so với khung hình (cảnh chính/hero có `productAreaRatio` quá thấp hoặc ảnh không hiển thị đúng vai trò) (`PRODUCT_NOT_VISIBLE`).
+5. Sản phẩm không thấy rõ, bị che khuất, trống ảnh hoặc quá nhỏ so với khung hình (cảnh chính/hero có `productAreaRatio` quá thấp hoặc ảnh không hiển thị đúng vai trò) (`PRODUCT_NOT_VISIBLE`) — **LƯU Ý**: quy tắc 4 & 5 CHỈ áp dụng khi cảnh thực sự có gắn ảnh sản phẩm (`productImages` không rỗng hoặc các cảnh giới thiệu sản phẩm thương mại). Các cảnh mô phỏng thuật toán/mã nguồn (`AlgoConceptIntro`, `AlgoArrayTrace`, `AlgoCodeTrace`, `AlgoGraphTrace`, `AlgoDpTable`, `AlgoComplexitySummary`) hoặc cảnh chữ thuần túy có `productImages=[]` và `productAreaRatio=0` là hoàn toàn bình thường — **TUYỆT ĐỐI KHÔNG** báo lỗi thiếu ảnh sản phẩm ở các cảnh đó!
 6. Bố cục lệch, quá trống hoặc quá chật; hai thành phần chồng nhau.
 7. Phụ đề (karaoke) che mất nội dung chính hoặc ảnh sản phẩm.
 8. Không nhất quán màu/font giữa các cảnh.

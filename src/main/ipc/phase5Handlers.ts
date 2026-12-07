@@ -167,7 +167,9 @@ export function createPhase5Handlers(deps: Phase5IpcDeps) {
           src.durationSec === 15 ||
           src.durationSec === 30 ||
           src.durationSec === 60 ||
-          src.durationSec === 90
+          src.durationSec === 90 ||
+          src.durationSec === 120 ||
+          src.durationSec === 180
             ? src.durationSec
             : 30;
         const tone =

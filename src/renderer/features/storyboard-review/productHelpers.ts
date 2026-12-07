@@ -2,12 +2,26 @@ import type { StoryboardAssetPreview } from '@shared/ipc-contract';
 import type { SceneTypeId, StoryboardScene } from '@shared/schemas/script-storyboard';
 import { PRODUCT_PLACEMENTS, type ProductPlacement } from '../../i18n/keys';
 
+export const ALGO_SCENES = new Set<SceneTypeId>([
+  'AlgoConceptIntro',
+  'AlgoArrayTrace',
+  'AlgoCodeTrace',
+  'AlgoGraphTrace',
+  'AlgoDpTable',
+  'AlgoComplexitySummary',
+]);
+
 const NON_PRODUCT_STAGE_SCENES = new Set<SceneTypeId>([
   'LogoReveal',
   'Testimonial',
   'BeforeAfter',
   'ScreenshotShowcase',
+  ...ALGO_SCENES,
 ]);
+
+export function usesProductStage(sceneType: SceneTypeId): boolean {
+  return !NON_PRODUCT_STAGE_SCENES.has(sceneType);
+}
 
 /**
  * Extracts ordered, unique product asset IDs referenced by a storyboard scene.
@@ -16,6 +30,9 @@ export function getSceneProductAssetIds(
   scene: StoryboardScene,
   assets?: StoryboardAssetPreview[],
 ): string[] {
+  if (ALGO_SCENES.has(scene.sceneType)) {
+    return [];
+  }
   const hasCatalog = Boolean(assets && assets.length > 0);
   const productSet = new Set(
     (assets ?? []).filter((a) => a.kind === 'product_image').map((a) => a.id),

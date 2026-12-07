@@ -136,6 +136,7 @@ function buildCaseHtml(params: {
       rootEl,
       props: data.props,
       duration: data.durationSec,
+      lineTimings: [],
       format: data.format,
       lang: data.lang,
       theme: data.theme,
@@ -184,8 +185,9 @@ async function verifyFullStoryboardCompose(
 ): Promise<void> {
   const composeRoot = path.join(runtimeTmp, 'compose-smoke');
   mkdirSync(composeRoot, { recursive: true });
-  const wavPath = path.join(composeRoot, 'mock-36s.wav');
-  generateMockSpeechWav(wavPath, 36, [{ word: 'Test', startMs: 100, endMs: 600 }]);
+  const totalMockSec = Math.max(36, scenes.length * 3);
+  const wavPath = path.join(composeRoot, `mock-${totalMockSec}s.wav`);
+  generateMockSpeechWav(wavPath, totalMockSec, [{ word: 'Test', startMs: 100, endMs: 600 }]);
 
   const sharedSamples = path.join(getScenesDir(), '_shared', 'samples');
   const firstSamplePath = existsSync(path.join(sharedSamples, 'hero-bg.png'))
@@ -248,7 +250,7 @@ async function verifyFullStoryboardCompose(
         status: 'approved',
         approvedVersion: 1,
         lines,
-        estimatedSec: 36,
+        estimatedSec: totalMockSec,
       },
       theme: {
         id: 'clean-blue',

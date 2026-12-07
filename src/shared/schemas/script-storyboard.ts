@@ -10,10 +10,23 @@ export type SpeechTag = z.infer<typeof SpeechTag>;
 
 export const ScriptLine = z.object({
   id: z.string(),
-  beat: z.enum(['hook', 'problem', 'solution', 'features', 'proof', 'offer', 'cta']),
-  text: z.string().min(1).max(220),
+  beat: z.enum([
+    'hook',
+    'problem',
+    'solution',
+    'features',
+    'proof',
+    'offer',
+    'cta',
+    'concept',
+    'trace',
+    'code',
+    'complexity',
+    'summary',
+  ]),
+  text: z.string().min(1).max(260),
   tags: z.array(SpeechTag).default([]),
-  onScreenHint: z.string().max(80).optional(),
+  onScreenHint: z.string().max(96).optional(),
 });
 export type ScriptLine = z.infer<typeof ScriptLine>;
 
@@ -33,6 +46,8 @@ export const SceneTypeId = z.enum([
   'HookTitle', 'ProblemPain', 'ProductHero', 'FeatureTriplet', 'BeforeAfter',
   'ScreenshotShowcase', 'StatCounter', 'Testimonial', 'PricingOffer',
   'StepsHowItWorks', 'LogoReveal', 'CtaEndcard',
+  'AlgoConceptIntro', 'AlgoArrayTrace', 'AlgoCodeTrace',
+  'AlgoGraphTrace', 'AlgoDpTable', 'AlgoComplexitySummary',
 ]);
 export type SceneTypeId = z.infer<typeof SceneTypeId>;
 

@@ -10,6 +10,7 @@ const PURPOSES: readonly ProjectInput['purpose'][] = [
   'promotion',
   'brand',
   'explainer',
+  'algorithm',
   'event',
   'recruit',
   'other',
@@ -58,7 +59,21 @@ export function WizardStepDetails({ draft, nameError, onChange }: WizardStepDeta
                 type="button"
                 className="option-card"
                 aria-pressed={draft.purpose === purpose}
-                onClick={() => onChange({ purpose })}
+                onClick={() => {
+                  const nextPatch: Partial<WizardDraft> = { purpose };
+                  if (!draft.durationTouched) {
+                    if (purpose === 'algorithm' && draft.durationSec === 30) {
+                      nextPatch.durationSec = 60;
+                    } else if (
+                      purpose !== 'algorithm' &&
+                      draft.purpose === 'algorithm' &&
+                      draft.durationSec === 60
+                    ) {
+                      nextPatch.durationSec = 30;
+                    }
+                  }
+                  onChange(nextPatch);
+                }}
               >
                 <strong>{t(WIZARD_PURPOSE_KEYS[purpose])}</strong>
               </button>
@@ -91,6 +106,9 @@ export function WizardStepDetails({ draft, nameError, onChange }: WizardStepDeta
             id="wizard-audience"
             className="input"
             maxLength={400}
+            placeholder={
+              draft.purpose === 'algorithm' ? t('wizard.audienceAlgoPlaceholder') : undefined
+            }
             value={draft.audience}
             onChange={(event) => onChange({ audience: event.target.value })}
           />

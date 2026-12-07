@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AspectRatio,
+  type CreativeBrief,
   ProjectInput,
   SCHEMA_VERSION,
   SceneTypeId,
@@ -58,6 +59,7 @@ export async function runStoryboarder(
   params: {
     script: Script;
     input: ProjectInput;
+    brief?: CreativeBrief | null;
     themeId: string;
     previousReview?: unknown;
     /** Ghi chú "Yêu cầu sửa" của người dùng cho bản cảnh trước. */
@@ -67,7 +69,7 @@ export async function runStoryboarder(
   },
   ctx: AgentRunContext,
 ): Promise<StoryboarderOutput> {
-  const { script, input, themeId } = params;
+  const { script, input, brief = null, themeId } = params;
   const sceneCatalog = loadKnowledge('scene-catalog');
   const validThemeIds = listAvailableThemeIds();
   const effectiveDefaultThemeId = validThemeIds.includes(themeId)
@@ -76,17 +78,21 @@ export async function runStoryboarder(
       ? 'clean-blue'
       : (validThemeIds[0] ?? themeId);
 
-  const { version, text } = renderPrompt('storyboarder', {
+  const promptName = input.purpose === 'algorithm' ? 'algo-storyboarder' : 'storyboarder';
+  const { version, text } = renderPrompt(promptName, {
     theme_id: effectiveDefaultThemeId,
     valid_themes: validThemeIds.join(', '),
     formats: input.formats.join(', '),
     language: input.language,
     script_version: String(script.version),
     script_json: JSON.stringify(script),
+    creative_brief_json: brief ? JSON.stringify(brief) : '',
     project_input_json: wrapUserContent(
       JSON.stringify({
         projectId: input.projectId,
         title: input.title,
+        purpose: input.purpose,
+        userBrief: input.userBrief,
         facts: input.facts,
         offer: input.offer,
         formats: input.formats,

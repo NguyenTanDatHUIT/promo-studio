@@ -48,7 +48,7 @@ const SAFE_BOUNDS: Record<
   AspectRatio,
   { minX: number; maxX: number; minY: number; maxY: number; minFontPx: number }
 > = {
-  '9:16': { minX: 72, maxX: 1080 - 72, minY: 160, maxY: 1920 - 380, minFontPx: 56 },
+  '9:16': { minX: 64, maxX: 1080 - 64, minY: 150, maxY: 1920 - 380, minFontPx: 56 },
   '16:9': { minX: 96, maxX: 1920 - 96, minY: 96, maxY: 1080 - 96, minFontPx: 40 },
 };
 

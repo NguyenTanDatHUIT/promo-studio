@@ -91,6 +91,7 @@ export const WIZARD_PURPOSE_KEYS: Record<ProjectInput['purpose'], I18nKey> = {
   promotion: 'wizard.purpose.promotion',
   brand: 'wizard.purpose.brand',
   explainer: 'wizard.purpose.explainer',
+  algorithm: 'wizard.purpose.algorithm',
   event: 'wizard.purpose.event',
   recruit: 'wizard.purpose.recruit',
   other: 'wizard.purpose.other',
@@ -156,6 +157,11 @@ export const SCRIPT_BEAT_KEYS: Record<ScriptLine['beat'], I18nKey> = {
   proof: 'review.script.beat.proof',
   offer: 'review.script.beat.offer',
   cta: 'review.script.beat.cta',
+  concept: 'review.script.beat.concept',
+  trace: 'review.script.beat.trace',
+  code: 'review.script.beat.code',
+  complexity: 'review.script.beat.complexity',
+  summary: 'review.script.beat.summary',
 };
 
 export const REVIEW_SEVERITY_KEYS: Record<ReviewIssue['severity'], I18nKey> = {

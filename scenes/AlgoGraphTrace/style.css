@@ -1,0 +1,87 @@
+#stage:not(.format-16x9) .scene-AlgoGraphTrace {
+  padding: 168px 76px 404px 76px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 20px;
+}
+
+.format-16x9 .scene-AlgoGraphTrace {
+  padding: 100px 104px 148px 104px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.scene-AlgoGraphTrace .algo-graph-title {
+  position: relative;
+  z-index: 2;
+  font-family: var(--f-heading);
+  font-weight: var(--fw-heading, 800);
+  font-size: 58px;
+  line-height: 1.22;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoGraphTrace .algo-graph-title {
+  font-size: 46px;
+  text-align: left;
+}
+
+.scene-AlgoGraphTrace .algo-graph-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 740px;
+  background-color: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 24%, transparent);
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  padding: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.format-16x9 .scene-AlgoGraphTrace .algo-graph-stage {
+  height: 540px;
+  padding: 14px 20px;
+}
+
+.scene-AlgoGraphTrace .algo-graph-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene-AlgoGraphTrace .algo-graph-caption-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background-color: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 26%, transparent);
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  padding: 18px 26px;
+}
+
+.format-16x9 .scene-AlgoGraphTrace .algo-graph-caption-card {
+  padding: 14px 26px;
+}
+
+.scene-AlgoGraphTrace .algo-graph-caption {
+  font-family: var(--f-body);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1.24;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoGraphTrace .algo-graph-caption {
+  font-size: 40px;
+  text-align: left;
+}

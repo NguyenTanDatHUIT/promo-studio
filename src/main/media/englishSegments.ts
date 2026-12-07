@@ -20,7 +20,7 @@ export interface SegmentViWithEnglishResult {
   autoEnglishTerms: string[];
 }
 
-const TOKEN_PUNCT_RE = /^([("'[{<]*)(.*?)([)"'\]}>.,!?;:…]*)$/;
+const TOKEN_PUNCT_RE = /^([("'[{<“‘«–—]*)(.*?)([)"'\]}>”’».,!?;:…–—]*)$/;
 
 /**
  * Runs deterministic Vietnamese normalization first (numbers, currency, dates, units,
@@ -35,10 +35,12 @@ export function segmentViWithEnglish(
 
   const autoEnglishTerms: string[] = [];
   const unknownWordSet = new Set<string>();
+  const unknownWordLowerSet = new Set<string>();
   for (const item of norm.unresolved) {
     if (item.kind !== 'unknown_word') continue;
     if (!unknownWordSet.has(item.term)) {
       unknownWordSet.add(item.term);
+      unknownWordLowerSet.add(item.term.toLowerCase());
       autoEnglishTerms.push(item.term);
     }
   }
@@ -69,9 +71,12 @@ export function segmentViWithEnglish(
     const prev = segments[segments.length - 1];
 
     // Keep standalone punctuation attached to the preceding segment instead of creating noise clips.
+    const isEnglishWord =
+      Boolean(core) &&
+      (unknownWordSet.has(core) || unknownWordLowerSet.has(core.toLowerCase()));
     const lang: 'vi' | 'en' = !core
       ? (prev?.lang ?? 'vi')
-      : unknownWordSet.has(core)
+      : isEnglishWord
         ? 'en'
         : 'vi';
 

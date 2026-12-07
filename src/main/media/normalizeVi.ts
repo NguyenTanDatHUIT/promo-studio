@@ -88,7 +88,7 @@ const VI_SAFE_WORDS = new Set([
   'cuoi', 'da', 'dac', 'dai', 'dam', 'dan', 'dang', 'danh', 'dao', 'dat', 'dau', 'day',
   'de', 'dem', 'den', 'dep', 'di', 'dia', 'dieu', 'dinh', 'do', 'doc', 'doi', 'don',
   'dong', 'du', 'dua', 'duc', 'dung', 'duoc', 'duoi', 'duong', 'em', 'ga', 'gan', 'gap',
-  'gia', 'giai', 'giam', 'gian', 'giao', 'giay', 'gio', 'gioi', 'giup', 'giu', 'goi',
+  'ghe', 'ghep', 'ghi', 'ghim', 'gia', 'giai', 'giam', 'gian', 'giao', 'giay', 'gio', 'gioi', 'giup', 'giu', 'goi',
   'gom', 'gon', 'gu', 'ha', 'hai', 'han', 'hang', 'hao', 'hay', 'he', 'het', 'hien',
   'hieu', 'hinh', 'hoa', 'hoac', 'hoan', 'hoc', 'hoi', 'hom', 'hon', 'hop', 'huong',
   'it', 'ke', 'kem', 'ket', 'kha', 'khac', 'khach', 'khang', 'khao', 'khi', 'kho',
@@ -700,6 +700,76 @@ export function normalizeVi(
     });
   }
 
+  // Step 5.4: Big-O complexity notations in CS/IT narration (e.g. Big-O, O(1), O(log n), O(n log n), O(n^2), O log n)
+  working = working.replace(
+    /\bBig[\s-]*O\b/gi,
+    (m) => {
+      const override = lookupDictEntry(m, dict);
+      // Guard against invalid Vietnamese "-ic" syllable (e.g. "bíc" -> sea-g2p spells out "bí-sê").
+      const spoken =
+        override?.spoken && !/[iíìỉĩị]c\b/i.test(override.spoken)
+          ? override.spoken
+          : 'bích ô';
+      return stash(spoken, m, 'big-o');
+    },
+  );
+  working = working.replace(
+    /\bO\(\s*1\s*\)/g,
+    (m) => stash('ô một', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*([nN])\s*log\s*\1\s*\)|\bO\s+([nN])\s+log\s+\2\b/g,
+    (m) => stash('ô en lốc en', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*log\s*[nN]\s*\)|\bO\s+log\s+[nN]\b/g,
+    (m) => stash('ô lốc en', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[nN]\s*(?:\^\s*2|²)\s*\)|\bO\s+[nN]\s*(?:\^\s*2|²)\b/g,
+    (m) => stash('ô en bình phương', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[nN]\s*(?:\^\s*3|³)\s*\)|\bO\s+[nN]\s*(?:\^\s*3|³)\b/g,
+    (m) => stash('ô en lập phương', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*2\s*\^\s*[nN]\s*\)/g,
+    (m) => stash('ô hai mũ en', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*\(\s*[vV]\s*\+\s*[eE]\s*\)\s*log\s*[vV]\s*\)/g,
+    (m) => stash('ô vi cộng i lốc vi', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[vV]\s*\+\s*[eE]\s*log\s*[vV]\s*\)/g,
+    (m) => stash('ô vi cộng i lốc vi', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[eE]\s*log\s*[vV]\s*\)/g,
+    (m) => stash('ô i lốc vi', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[vV]\s*log\s*[vV]\s*\)/g,
+    (m) => stash('ô vi lốc vi', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[vV]\s*(?:\^\s*2|²)\s*\)/g,
+    (m) => stash('ô vi bình phương', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[vV]\s*\+\s*[eE]\s*\)/g,
+    (m) => stash('ô vi cộng i', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[vV]\s*\)/g,
+    (m) => stash('ô vi', m, 'big-o'),
+  );
+  working = working.replace(
+    /\bO\(\s*[nN]\s*\)/g,
+    (m) => stash('ô en', m, 'big-o'),
+  );
+
   // Step 5.5 context: room/floor/ordinal numbers ("phòng 302", "thứ 2", "lần 1", "số 1", "Top 10")
   working = working.replace(
     /(?<![\p{L}\d])(phòng)\s+(\d{2,4})(?![\p{L}\d])/giu,
@@ -777,7 +847,7 @@ export function normalizeVi(
       continue;
     }
 
-    const punctMatch = /^([("'[{<]*)(.*?)([)"'\]}>.,!?;:]*)$/.exec(part);
+    const punctMatch = /^([("'[{<«]*)(.*?)([)"'\]}>».,!?;:…]*)$/.exec(part);
     const leading = punctMatch?.[1] ?? '';
     const core = punctMatch?.[2] ?? part;
     const trailing = punctMatch?.[3] ?? '';

@@ -1,0 +1,153 @@
+{
+  "vi": {
+    "title": "Mã nguồn Python: Binary Search",
+    "language": "python",
+    "codeLines": [
+      "def binary_search(arr, target):",
+      "    left, right = 0, len(arr) - 1",
+      "    while left <= right:",
+      "        mid = (left + right) // 2",
+      "        if arr[mid] == target:",
+      "            return mid",
+      "        elif arr[mid] < target:",
+      "            left = mid + 1",
+      "        else:",
+      "            right = mid - 1",
+      "    return -1"
+    ],
+    "steps": [
+      {
+        "activeLines": [2],
+        "note": "Khởi tạo hai biên tìm kiếm bao trọn mảng từ 0 đến 6",
+        "vars": [
+          { "name": "left", "value": "0" },
+          { "name": "right", "value": "6" },
+          { "name": "target", "value": "23" }
+        ]
+      },
+      {
+        "activeLines": [4, 7, 8],
+        "note": "Tại mid = 3, arr[3] = 12 nhỏ hơn 23 nên dịch left lên 4",
+        "vars": [
+          { "name": "left", "value": "4" },
+          { "name": "right", "value": "6" },
+          { "name": "mid", "value": "3" },
+          { "name": "arr[mid]", "value": "12" }
+        ]
+      },
+      {
+        "activeLines": [4, 5, 6],
+        "note": "Tính lại mid = 5, arr[5] == 23 khớp đích, trả về 5!",
+        "vars": [
+          { "name": "left", "value": "4" },
+          { "name": "right", "value": "6" },
+          { "name": "mid", "value": "5" },
+          { "name": "arr[mid]", "value": "23" }
+        ]
+      }
+    ]
+  },
+  "en": {
+    "title": "Python Implementation: Binary Search",
+    "language": "python",
+    "codeLines": [
+      "def binary_search(arr, target):",
+      "    left, right = 0, len(arr) - 1",
+      "    while left <= right:",
+      "        mid = (left + right) // 2",
+      "        if arr[mid] == target:",
+      "            return mid",
+      "        elif arr[mid] < target:",
+      "            left = mid + 1",
+      "        else:",
+      "            right = mid - 1",
+      "    return -1"
+    ],
+    "steps": [
+      {
+        "activeLines": [2],
+        "note": "Set initial bounds across the full sorted array [0..6]",
+        "vars": [
+          { "name": "left", "value": "0" },
+          { "name": "right", "value": "6" },
+          { "name": "target", "value": "23" }
+        ]
+      },
+      {
+        "activeLines": [4, 7, 8],
+        "note": "arr[3] is 12 < 23, so advance left to mid + 1 = 4",
+        "vars": [
+          { "name": "left", "value": "4" },
+          { "name": "right", "value": "6" },
+          { "name": "mid", "value": "3" },
+          { "name": "arr[mid]", "value": "12" }
+        ]
+      },
+      {
+        "activeLines": [4, 5, 6],
+        "note": "New mid is 5 where arr[5] == 23; return index 5!",
+        "vars": [
+          { "name": "left", "value": "4" },
+          { "name": "right", "value": "6" },
+          { "name": "mid", "value": "5" },
+          { "name": "arr[mid]", "value": "23" }
+        ]
+      }
+    ]
+  },
+  "stressVi": {
+    "title": "Cài đặt đầy đủ hàm phân hoạch Lomuto 14 dòng",
+    "language": "typescript",
+    "codeLines": [
+      "function partition(arr: number[], lo: number, hi: number) {",
+      "  const pivotValue = arr[hi]; // chọn phần tử cuối làm chốt",
+      "  let storeIndex = lo;",
+      "  for (let scanIdx = lo; scanIdx < hi; scanIdx += 1) {",
+      "    if (arr[scanIdx] <= pivotValue) {",
+      "      const tempSwap = arr[storeIndex];",
+      "      arr[storeIndex] = arr[scanIdx];",
+      "      arr[scanIdx] = tempSwap;",
+      "      storeIndex += 1;",
+      "    }",
+      "  }",
+      "  [arr[storeIndex], arr[hi]] = [arr[hi], arr[storeIndex]];",
+      "  return storeIndex;",
+      "}"
+    ],
+    "steps": [
+      {
+        "activeLines": [2, 3],
+        "note": "Gán chốt pivotValue ở cuối đoạn và đặt vách ngăn tại đầu đoạn",
+        "vars": [
+          { "name": "lo", "value": "0" },
+          { "name": "hi", "value": "9" },
+          { "name": "pivotValue", "value": "50" },
+          { "name": "storeIndex", "value": "0" },
+          { "name": "scanIdx", "value": "—" }
+        ]
+      },
+      {
+        "activeLines": [4, 5, 6, 7, 8, 9],
+        "note": "Phần tử nhỏ hơn hoặc bằng 50 được hoán đổi ngay về bên trái",
+        "vars": [
+          { "name": "lo", "value": "0" },
+          { "name": "hi", "value": "9" },
+          { "name": "pivotValue", "value": "50" },
+          { "name": "storeIndex", "value": "3" },
+          { "name": "arr[scanIdx]", "value": "27 <= 50" }
+        ]
+      },
+      {
+        "activeLines": [12, 13],
+        "note": "Đưa chốt về đúng vị trí storeIndex = 5 và trả về chỉ số chốt",
+        "vars": [
+          { "name": "lo", "value": "0" },
+          { "name": "hi", "value": "9" },
+          { "name": "pivotValue", "value": "50" },
+          { "name": "storeIndex", "value": "5" },
+          { "name": "return", "value": "5 (fixed)" }
+        ]
+      }
+    ]
+  }
+}

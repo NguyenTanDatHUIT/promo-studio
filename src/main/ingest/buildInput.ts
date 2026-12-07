@@ -6,7 +6,7 @@ import type {
   ProjectSummary,
 } from '../../shared/ipc-contract';
 import { SCHEMA_VERSION } from '../../shared/schemas/common';
-import { ProjectInput } from '../../shared/schemas/input-brief';
+import { ProjectInput, purposeUsesPricing } from '../../shared/schemas/input-brief';
 import type { IngestRepo } from '../db/repos/ingestRepo';
 import { generateUlid } from '../db/repos/projectsRepo';
 import {
@@ -67,17 +67,34 @@ export function buildProjectInputFromRepo(params: {
     });
   }
 
-  const merged = mergeFactsAndDetectConflicts(bundles);
-  const dedupedWarnings = Array.from(new Set([...allWarnings, ...merged.warnings]));
+  const usesPricing = purposeUsesPricing(params.input.purpose);
+  const merged = mergeFactsAndDetectConflicts(bundles, {
+    includePricingWarnings: usesPricing,
+  });
+  const filteredWarnings = usesPricing
+    ? allWarnings
+    : allWarnings.filter((w) => !w.startsWith('Không tìm thấy thông tin giá'));
+  const dedupedWarnings = Array.from(new Set([...filteredWarnings, ...merged.warnings]));
 
-  const offer = {
+  const mergedOfferWithInput = {
     ...merged.offer,
     ...(params.input.offer ?? {}),
   };
+  const offer: ProjectInput['offer'] = usesPricing
+    ? mergedOfferWithInput
+    : {
+        ...(mergedOfferWithInput.cta ? { cta: mergedOfferWithInput.cta } : {}),
+        ...(mergedOfferWithInput.contact ? { contact: mergedOfferWithInput.contact } : {}),
+      };
 
   const rawDuration = params.input.targetDurationSec ?? params.project.durationSec;
-  const targetDurationSec: 15 | 30 | 60 | 90 =
-    rawDuration === 15 || rawDuration === 30 || rawDuration === 60 || rawDuration === 90
+  const targetDurationSec: 15 | 30 | 60 | 90 | 120 | 180 =
+    rawDuration === 15 ||
+    rawDuration === 30 ||
+    rawDuration === 60 ||
+    rawDuration === 90 ||
+    rawDuration === 120 ||
+    rawDuration === 180
       ? rawDuration
       : 30;
 

@@ -11,6 +11,7 @@ import {
   TRANSITION_LABEL_KEYS,
 } from '../../i18n/keys';
 import {
+  ALGO_SCENES,
   getEffectiveProductPlacement,
   getSceneProductAssetIds,
   supportsProductPlacementSelector,
@@ -231,7 +232,7 @@ export function StudioInspector({
 
         <ScenePropsEditor scene={selectedScene} onUpdateScene={onUpdateScene} />
 
-        {assets.length > 0 && (
+        {assets.length > 0 && !ALGO_SCENES.has(selectedScene.sceneType) && (
           <div className="stack-xs">
             <span className="field__label">{t('review.scenes.image')}</span>
             <div className="row-wrap">

@@ -9,9 +9,8 @@ import {
   WIZARD_TONE_KEYS,
 } from '../../i18n/keys';
 import { useAppStore } from '../../store/appStore';
-import type { WizardDraft, WizardDuration } from './types';
+import { WIZARD_DURATIONS, type WizardDraft } from './types';
 
-const DURATIONS: readonly WizardDuration[] = [15, 30, 60, 90] as const;
 const TONES: readonly ProjectInput['tone'][] = [
   'friendly',
   'professional',
@@ -68,19 +67,26 @@ export function WizardStepStyle({ draft, formatError, onChange }: WizardStepStyl
 
         <div className="field">
           <span className="field__label">{t('wizard.duration')}</span>
-          <div className="segmented" role="group" aria-label={t('wizard.duration')}>
-            {DURATIONS.map((sec) => (
+          <div className="segmented segmented--wrap" role="group" aria-label={t('wizard.duration')}>
+            {WIZARD_DURATIONS.map((sec) => (
               <button
                 key={sec}
                 type="button"
                 className="segmented__btn tabular-nums"
                 aria-pressed={draft.durationSec === sec}
-                onClick={() => onChange({ durationSec: sec })}
+                onClick={() => onChange({ durationSec: sec, durationTouched: true })}
               >
-                {t('wizard.duration.sec', { n: sec })}
+                {sec === 120
+                  ? t('wizard.duration.120')
+                  : sec === 180
+                    ? t('wizard.duration.180')
+                    : t('wizard.duration.sec', { n: sec })}
               </button>
             ))}
           </div>
+          {draft.purpose === 'algorithm' && (
+            <span className="field__hint">{t('wizard.algo.durationHint')}</span>
+          )}
         </div>
 
         <div className="field">

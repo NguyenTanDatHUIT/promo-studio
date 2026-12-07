@@ -1,4 +1,5 @@
 import {
+  type CreativeBrief,
   ProjectInput,
   ReviewReport,
   SCHEMA_VERSION,
@@ -37,13 +38,21 @@ export async function runScriptReview(
   params: {
     script: Script;
     input: ProjectInput;
+    brief?: CreativeBrief | null;
     normCtx: NormalizeViContext;
     skipLlm?: boolean;
     shortCircuitOnGuardBlocker?: boolean;
   },
   ctx: AgentRunContext,
 ): Promise<ScriptReviewOutput> {
-  const { script, input, normCtx, skipLlm = false, shortCircuitOnGuardBlocker = false } = params;
+  const {
+    script,
+    input,
+    brief = null,
+    normCtx,
+    skipLlm = false,
+    shortCircuitOnGuardBlocker = false,
+  } = params;
   const guard = evaluateScriptGuard(script, input, normCtx);
 
   const hasGuardBlocker = guard.issues.some((i) => i.severity === 'blocker');
@@ -76,7 +85,8 @@ export async function runScriptReview(
   const dict = normCtx.dict ?? loadBuiltInPronDict();
   const dictExcerpt = JSON.stringify(dict.entries.slice(0, 25));
 
-  const criticPrompt = renderPrompt('critic', {
+  const criticPromptName = input.purpose === 'algorithm' ? 'algo-critic' : 'critic';
+  const criticPrompt = renderPrompt(criticPromptName, {
     ui_language: ctx.settings.uiLanguage,
     target: 'script',
     version: String(script.version),
@@ -84,10 +94,14 @@ export async function runScriptReview(
     project_input_json: JSON.stringify({
       projectId: input.projectId,
       title: input.title,
+      purpose: input.purpose,
+      userBrief: input.userBrief,
       facts: input.facts,
       offer: input.offer,
       targetDurationSec: input.targetDurationSec,
     }),
+    creative_brief_json: brief ? JSON.stringify(brief) : '',
+    script_json_if_storyboard: '',
     guard_issues_json: JSON.stringify(guard.issues),
     scene_catalog_if_storyboard: '',
   });

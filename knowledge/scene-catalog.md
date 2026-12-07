@@ -2,7 +2,7 @@
 
 > Auto-generated from `scenes/*/schema.ts` and `scenes/*/README.md` by `scripts/gen-scene-catalog.ts`. Do not edit by hand.
 
-Total scenes: **12**
+Total scenes: **18**
 
 ## Shared Product Stage Props (`scenes/_shared/product-stage`)
 - `productAssetId`: ID ảnh sản phẩm chính (chuỗi).
@@ -24,6 +24,12 @@ Total scenes: **12**
 | `StepsHowItWorks` | Steps How It Works | Use to explain installation, ordering, onboarding, or how the product works. | 4–8s | Không bắt buộc | Có: `hero`, `side`, `inset`, `backdrop` (mặc định `side`) | `title`: 32, `label`: 28, `detail`: 40 |
 | `LogoReveal` | Logo Reveal | Use as an opening brand sting or closing brand lockup when a logo asset exists. | 2–4s | brand.logo | Không (asset riêng) | `tagline`: 44 |
 | `CtaEndcard` | CTA Endcard | Always use as the final scene of the video. | 3–6s | Không bắt buộc | Có: `hero`, `side`, `inset`, `backdrop` (mặc định `side`) | `cta`: 32, `contact`: 40, `badge`: 16 |
+| `AlgoConceptIntro` | Algorithm Concept Intro | Use as the opening scene or concept overview of an algorithm teaching video. | 3–8s | Không bắt buộc | Không (asset riêng) | `title`: 56, `subtitle`: 90, `categoryBadge`: 28, `inputExample`: 48, `outputExample`: 48, `goalNote`: 64 |
+| `AlgoArrayTrace` | Algorithm Array Trace | Use for Binary Search, Two Pointers, Sliding Window, Sorting (QuickSort, MergeSort, BubbleSort), or prefix arrays. | 4–18s | Không bắt buộc | Không (asset riêng) | `title`: 48, `itemLabel`: 8, `targetLabel`: 32, `stepCaption`: 72, `pointerName`: 10, `statusBadge`: 28 |
+| `AlgoCodeTrace` | Algorithm Code Trace | Use to connect visual algorithm intuition to clean Python, TypeScript, C++, Java, or pseudocode implementation. | 4–20s | Không bắt buộc | Không (asset riêng) | `title`: 48, `codeLine`: 64, `stepNote`: 72, `varName`: 16, `varValue`: 24 |
+| `AlgoGraphTrace` | Algorithm Graph Trace | Use for BFS, DFS, Dijkstra, Bellman-Ford, Topological Sort, Minimum Spanning Tree, or Binary Tree traversals. | 4–20s | Không bắt buộc | Không (asset riêng) | `title`: 48, `nodeId`: 8, `nodeLabel`: 10, `nodeSublabel`: 12, `edgeWeight`: 8, `auxTitle`: 20, `auxItem`: 14, `stepCaption`: 72 |
+| `AlgoDpTable` | Algorithm DP & Hash Table | Use for Fibonacci, Climbing Stairs, Coin Change, Knapsack, LCS, Edit Distance, or Hash Map state tables. | 4–20s | Không bắt buộc | Không (asset riêng) | `title`: 48, `formula`: 64, `colHeader`: 8, `rowHeader`: 10, `cellValue`: 8, `stepCaption`: 72 |
+| `AlgoComplexitySummary` | Algorithm Complexity Summary | Use as the closing summary scene of an algorithm teaching video to consolidate Big-O performance and real-world caveats. | 4–12s | Không bắt buộc | Không (asset riêng) | `title`: 48, `algorithmName`: 36, `timeComplexity`: 24, `spaceComplexity`: 24, `takeaway`: 64 |
 
 ## HookTitle (Hook Title)
 - **Mục đích:** Mở đầu gây chú ý trong 2-4 giây đầu tiên.
@@ -132,3 +138,57 @@ Total scenes: **12**
 - **Ảnh sản phẩm:** Props: `productAssetId`, `productAssetIds`, `productPlacement`, `productFit` | Placement: `hero`, `side`, `inset`, `backdrop`, mặc định `side`; hỗ trợ nhiều ảnh chuyển mờ chéo (`productAssetIds`) — Hiển thị ảnh sản phẩm cùng nút CTA, logo và thông tin liên hệ.
 - **Slots:** `cta`: 32, `contact`: 40, `badge`: 16
 - **Ghi chú:** Final call-to-action scene with pulsing CTA button, contact line, optional brand logo, badge, QR code, and optional product showcase.
+
+## AlgoConceptIntro (Algorithm Concept Intro)
+- **Mục đích:** Introduce an IT algorithm problem statement, category badge, and Input -> Algorithm -> Output contract.
+- **Khi nào dùng:** Use as the opening scene or concept overview of an algorithm teaching video.
+- **Thời lượng:** 3–8s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 56, `subtitle`: 90, `categoryBadge`: 28, `inputExample`: 48, `outputExample`: 48, `goalNote`: 64
+- **Ghi chú:** Introduces an IT algorithm or data-structure topic with a category badge, editorial title, problem subtitle, and an animated Input -> Algorithm -> Output specification card.
+
+## AlgoArrayTrace (Algorithm Array Trace)
+- **Mục đích:** Visualize indexed array cells, proportional value bars, pointer movements, and cell state transitions step by step.
+- **Khi nào dùng:** Use for Binary Search, Two Pointers, Sliding Window, Sorting (QuickSort, MergeSort, BubbleSort), or prefix arrays.
+- **Thời lượng:** 4–18s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 48, `itemLabel`: 8, `targetLabel`: 32, `stepCaption`: 72, `pointerName`: 10, `statusBadge`: 28
+- **Ghi chú:** Visualizes 2–10 indexed array elements with proportional value bars, color-coded cell state transitions, animated pointer pills, and step-synced explanations.
+
+## AlgoCodeTrace (Algorithm Code Trace)
+- **Mục đích:** Step through syntax-highlighted source code with animated active-line highlights and live Watch Variables.
+- **Khi nào dùng:** Use to connect visual algorithm intuition to clean Python, TypeScript, C++, Java, or pseudocode implementation.
+- **Thời lượng:** 4–20s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 48, `codeLine`: 64, `stepNote`: 72, `varName`: 16, `varValue`: 24
+- **Ghi chú:** Displays a sleek syntax-highlighted IDE window (Python, JavaScript, TypeScript, C++, Java, or Pseudocode) with animated active-line highlights, live Watch Variables, and step explanations.
+
+## AlgoGraphTrace (Algorithm Graph Trace)
+- **Mục đích:** Visualize directed or undirected graph/tree traversals, edge weights, node distances, and Queue/Stack frontier state.
+- **Khi nào dùng:** Use for BFS, DFS, Dijkstra, Bellman-Ford, Topological Sort, Minimum Spanning Tree, or Binary Tree traversals.
+- **Thời lượng:** 4–20s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 48, `nodeId`: 8, `nodeLabel`: 10, `nodeSublabel`: 12, `edgeWeight`: 8, `auxTitle`: 20, `auxItem`: 14, `stepCaption`: 72
+- **Ghi chú:** Visualizes directed or undirected graphs and trees with edge weights, arrowheads, distance/level sublabels, and a Queue/Stack/PriorityQueue strip.
+
+## AlgoDpTable (Algorithm DP & Hash Table)
+- **Mục đích:** Visualize 1D/2D Dynamic Programming or Hash tables with recurrence formula, source-to-target transitions, and cell states.
+- **Khi nào dùng:** Use for Fibonacci, Climbing Stairs, Coin Change, Knapsack, LCS, Edit Distance, or Hash Map state tables.
+- **Thời lượng:** 4–20s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 48, `formula`: 64, `colHeader`: 8, `rowHeader`: 10, `cellValue`: 8, `stepCaption`: 72
+- **Ghi chú:** Visualizes 1D or 2D Dynamic Programming and Hash/Memoization tables with recurrence formula badges, dependency transitions (`source` -> `target`), and step captions.
+
+## AlgoComplexitySummary (Algorithm Complexity Summary)
+- **Mục đích:** Summarize Time & Space Big-O complexity with animated growth curves and practical engineering takeaways.
+- **Khi nào dùng:** Use as the closing summary scene of an algorithm teaching video to consolidate Big-O performance and real-world caveats.
+- **Thời lượng:** 4–12s
+- **Điều kiện dữ kiện:** Không bắt buộc
+- **Ảnh sản phẩm:** Không dùng `product-stage` chung (chỉ nhận asset riêng của cảnh nếu có).
+- **Slots:** `title`: 48, `algorithmName`: 36, `timeComplexity`: 24, `spaceComplexity`: 24, `takeaway`: 64
+- **Ghi chú:** Summarizes Time and Space Big-O complexity with metric cards, an animated Big-O growth comparison plot, and 2–4 concise engineering takeaways.

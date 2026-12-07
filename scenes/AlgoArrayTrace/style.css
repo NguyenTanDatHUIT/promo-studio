@@ -1,0 +1,87 @@
+#stage:not(.format-16x9) .scene-AlgoArrayTrace {
+  padding: 168px 76px 404px 76px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 22px;
+}
+
+.format-16x9 .scene-AlgoArrayTrace {
+  padding: 100px 104px 148px 104px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.scene-AlgoArrayTrace .algo-arr-title {
+  position: relative;
+  z-index: 2;
+  font-family: var(--f-heading);
+  font-weight: var(--fw-heading, 800);
+  font-size: 58px;
+  line-height: 1.22;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoArrayTrace .algo-arr-title {
+  font-size: 46px;
+  text-align: left;
+}
+
+.scene-AlgoArrayTrace .algo-arr-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 660px;
+  background-color: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 24%, transparent);
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  padding: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.format-16x9 .scene-AlgoArrayTrace .algo-arr-stage {
+  height: 530px;
+  padding: 16px 22px;
+}
+
+.scene-AlgoArrayTrace .algo-arr-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.scene-AlgoArrayTrace .algo-arr-caption-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background-color: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 26%, transparent);
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  padding: 18px 26px;
+}
+
+.format-16x9 .scene-AlgoArrayTrace .algo-arr-caption-card {
+  padding: 14px 26px;
+}
+
+.scene-AlgoArrayTrace .algo-arr-caption {
+  font-family: var(--f-body);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1.24;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoArrayTrace .algo-arr-caption {
+  font-size: 40px;
+  text-align: left;
+}

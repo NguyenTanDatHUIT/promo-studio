@@ -1,0 +1,26 @@
+{
+  "vi": {
+    "title": "Thuật toán Tìm kiếm Nhị phân (Binary Search)",
+    "subtitle": "Chia đôi mảng đã sắp xếp ở mỗi bước để tìm đích cực nhanh",
+    "categoryBadge": "DSA • Tìm kiếm",
+    "inputExample": "arr = [2, 5, 8, 12, 16], target = 12",
+    "outputExample": "index = 3 (tìm thấy sau 2 bước)",
+    "goalNote": "Giảm số phép so sánh từ O(n) xuống O(log n)"
+  },
+  "en": {
+    "title": "Binary Search on a Sorted Array",
+    "subtitle": "Halve the search interval on every comparison to locate the target fast",
+    "categoryBadge": "DSA • Binary Search",
+    "inputExample": "arr = [2, 5, 8, 12, 16], target = 12",
+    "outputExample": "index = 3",
+    "goalNote": "Cuts lookup time from linear O(n) down to O(log n)"
+  },
+  "stressVi": {
+    "title": "Tìm kiếm nhị phân trên tập dữ liệu lớn đã sắp xếp",
+    "subtitle": "Loại bỏ chính xác một nửa không gian tìm kiếm sau mỗi lần so sánh phần tử giữa",
+    "categoryBadge": "CTDL & GT • Chia để trị",
+    "inputExample": "arr = [3, 7, 11, 18, 24, 31, 45], x = 31",
+    "outputExample": "vị trí index = 5 (khớp chính xác)",
+    "goalNote": "Điều kiện tiên quyết: Mảng đầu vào bắt buộc đã sắp xếp"
+  }
+}

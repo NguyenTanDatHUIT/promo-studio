@@ -44,7 +44,8 @@ export async function runScriptwriter(
     2,
   );
 
-  const { version, text } = renderPrompt('scriptwriter', {
+  const promptName = input.purpose === 'algorithm' ? 'algo-scriptwriter' : 'scriptwriter';
+  const { version, text } = renderPrompt(promptName, {
     targetDurationSec: String(input.targetDurationSec),
     language: input.language,
     tone: input.tone,

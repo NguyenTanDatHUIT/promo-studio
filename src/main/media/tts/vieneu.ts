@@ -60,7 +60,18 @@ export function createVieNeuProvider(config: VieNeuConfig): TtsProvider {
         rate: req.rate,
         tags: req.tags,
       });
-      const mergedText = chunks.map((c) => c.text).join(', ') || req.spokenText;
+      const mergedText =
+        chunks
+          .map((c, idx) => {
+            const t = c.text.trim();
+            if (!t) return '';
+            if (idx < chunks.length - 1 && !/[,;:.!?…]$/.test(t)) {
+              return `${t},`;
+            }
+            return t;
+          })
+          .filter(Boolean)
+          .join(' ') || req.spokenText;
 
       const response = await undiciFetch(`${endpoint.replace(/\/+$/, '')}/tts`, {
         method: 'POST',

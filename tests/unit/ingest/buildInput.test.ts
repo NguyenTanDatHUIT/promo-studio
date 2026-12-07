@@ -8,6 +8,7 @@ import { ProjectsRepo } from '../../../src/main/db/repos/projectsRepo';
 import { ingestBriefText } from '../../../src/main/ingest/brief';
 import { buildProjectInputFromRepo } from '../../../src/main/ingest/buildInput';
 import { processAndSaveImageBuffer } from '../../../src/main/ingest/images';
+import { purposeUsesPricing } from '../../../src/shared/schemas/input-brief';
 
 const TMP_ROOT = path.resolve(process.cwd(), 'tmp', 'test-build-input');
 
@@ -103,6 +104,85 @@ describe('Phase 2 Brief, Asset Dedup & ProjectInput Builder', () => {
       expect(stripped.piiFindings).toHaveLength(0);
       expect(stripped.projectInput.userBrief).toContain('[REDACTED_EMAIL]');
       expect(stripped.projectInput.userBrief).not.toContain('khachhang@gmail.com');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('only requires pricing warnings and offer pricing fields for product_intro and promotion purposes', () => {
+    expect(purposeUsesPricing('product_intro')).toBe(true);
+    expect(purposeUsesPricing('promotion')).toBe(true);
+    expect(purposeUsesPricing('brand')).toBe(false);
+    expect(purposeUsesPricing('explainer')).toBe(false);
+    expect(purposeUsesPricing('algorithm')).toBe(false);
+    expect(purposeUsesPricing('event')).toBe(false);
+    expect(purposeUsesPricing('recruit')).toBe(false);
+    expect(purposeUsesPricing('other')).toBe(false);
+
+    mkdirSync(TMP_ROOT, { recursive: true });
+    const db = openAppDatabase(':memory:');
+    try {
+      const projectsRepo = new ProjectsRepo(db);
+      const ingestRepo = new IngestRepo(db);
+      const proj = projectsRepo.create(
+        {
+          name: 'Hướng dẫn sử dụng app',
+          language: 'vi',
+          formats: ['9:16'],
+          durationSec: 30,
+          tone: 'friendly',
+          themeId: 'clean-blue',
+        },
+        TMP_ROOT,
+      );
+
+      ingestRepo.upsertBriefInput({
+        id: 'in_brief_non_pricing',
+        projectId: proj.id,
+        extractedText: 'Hướng dẫn đăng ký tài khoản nhanh trong 3 bước đơn giản.',
+        meta: {
+          warnings: ['Không tìm thấy thông tin giá trên trang web đã nhập.'],
+        },
+      });
+
+      const explainerBuilt = buildProjectInputFromRepo({
+        project: proj,
+        ingestRepo,
+        input: {
+          projectId: proj.id,
+          purpose: 'explainer',
+          offer: {
+            price: '100.000đ',
+            discount: '10%',
+            validUntil: '31/12/2026',
+            cta: 'Xem hướng dẫn ngay',
+            contact: 'https://example.com',
+          },
+        },
+      });
+      expect(explainerBuilt.projectInput.warnings.some((w) => w.includes('thông tin giá'))).toBe(false);
+      expect(explainerBuilt.projectInput.offer.price).toBeUndefined();
+      expect(explainerBuilt.projectInput.offer.discount).toBeUndefined();
+      expect(explainerBuilt.projectInput.offer.validUntil).toBeUndefined();
+      expect(explainerBuilt.projectInput.offer.cta).toBe('Xem hướng dẫn ngay');
+      expect(explainerBuilt.projectInput.offer.contact).toBe('https://example.com');
+
+      const promoBuilt = buildProjectInputFromRepo({
+        project: proj,
+        ingestRepo,
+        input: {
+          projectId: proj.id,
+          purpose: 'promotion',
+          offer: {
+            price: '299.000đ',
+            discount: 'Giảm 20%',
+            cta: 'Mua ngay',
+          },
+        },
+      });
+      expect(promoBuilt.projectInput.warnings.some((w) => w.includes('thông tin giá'))).toBe(true);
+      expect(promoBuilt.projectInput.offer.price).toBe('299.000đ');
+      expect(promoBuilt.projectInput.offer.discount).toBe('Giảm 20%');
     } finally {
       db.close();
     }

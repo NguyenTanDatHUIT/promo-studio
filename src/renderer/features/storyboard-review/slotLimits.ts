@@ -36,6 +36,51 @@ export const SCENE_SLOT_LIMITS: Record<SceneTypeId, Record<string, number>> = {
   StepsHowItWorks: { title: 32, label: 28, detail: 40 },
   LogoReveal: { tagline: 44 },
   CtaEndcard: { cta: 32, contact: 40, badge: 16 },
+  AlgoConceptIntro: {
+    title: 56,
+    subtitle: 90,
+    categoryBadge: 28,
+    inputExample: 48,
+    outputExample: 48,
+    goalNote: 64,
+  },
+  AlgoArrayTrace: {
+    title: 48,
+    targetLabel: 32,
+    label: 8,
+    caption: 72,
+    statusBadge: 28,
+  },
+  AlgoCodeTrace: {
+    title: 48,
+    codeLines: 64,
+    note: 72,
+  },
+  AlgoGraphTrace: {
+    title: 48,
+    auxTitle: 20,
+    id: 8,
+    label: 10,
+    sublabel: 12,
+    from: 8,
+    to: 8,
+    weight: 8,
+    caption: 72,
+  },
+  AlgoDpTable: {
+    title: 48,
+    formula: 64,
+    colHeaders: 8,
+    rowHeaders: 10,
+    caption: 72,
+  },
+  AlgoComplexitySummary: {
+    title: 48,
+    algorithmName: 36,
+    timeComplexity: 24,
+    spaceComplexity: 24,
+    takeaways: 64,
+  },
 };
 
 const ASSET_KEYS = new Set([
@@ -58,7 +103,7 @@ export function isAssetPropKey(key: string): boolean {
 }
 
 export function getSlotLimit(sceneType: SceneTypeId, key: string): number | null {
-  return SCENE_SLOT_LIMITS[sceneType][key] ?? null;
+  return SCENE_SLOT_LIMITS[sceneType]?.[key] ?? null;
 }
 
 export function getSceneOverflowFields(scene: StoryboardScene): SceneOverflowField[] {

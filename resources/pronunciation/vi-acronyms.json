@@ -1377,12 +1377,12 @@
   },
   {
    "term": "organic",
-   "spoken": "o-ga-níc",
+   "spoken": "o-ga-ních",
    "caseSensitive": false
   },
   {
    "term": "Organic",
-   "spoken": "o-ga-níc",
+   "spoken": "o-ga-ních",
    "caseSensitive": true
   },
   {
@@ -2024,6 +2024,355 @@
    "term": "EUR",
    "spoken": "ơ-rô",
    "caseSensitive": true
+  },
+  {
+   "term": "BFS",
+   "spoken": "bi ép ét",
+   "caseSensitive": true,
+   "notes": "thuật toán duyệt theo chiều rộng"
+  },
+  {
+   "term": "DFS",
+   "spoken": "đi ép ét",
+   "caseSensitive": true,
+   "notes": "thuật toán duyệt theo chiều sâu"
+  },
+  {
+   "term": "DP",
+   "spoken": "đi pi",
+   "caseSensitive": true,
+   "notes": "quy hoạch động"
+  },
+  {
+   "term": "LIFO",
+   "spoken": "lai-phô",
+   "caseSensitive": true,
+   "notes": "vào sau ra trước"
+  },
+  {
+   "term": "FIFO",
+   "spoken": "phai-phô",
+   "caseSensitive": true,
+   "notes": "vào trước ra trước"
+  },
+  {
+   "term": "LRU",
+   "spoken": "eo a diu",
+   "caseSensitive": true,
+   "notes": "bộ nhớ đệm ít dùng gần nhất"
+  },
+  {
+   "term": "LFU",
+   "spoken": "eo ép diu",
+   "caseSensitive": true,
+   "notes": "bộ nhớ đệm ít dùng nhất"
+  },
+  {
+   "term": "BST",
+   "spoken": "bi ét ti",
+   "caseSensitive": true,
+   "notes": "cây nhị phân tìm kiếm"
+  },
+  {
+   "term": "AVL",
+   "spoken": "ây vi eo",
+   "caseSensitive": true,
+   "notes": "cây nhị phân tự cân bằng"
+  },
+  {
+   "term": "RBT",
+   "spoken": "a bi ti",
+   "caseSensitive": true,
+   "notes": "cây đỏ đen"
+  },
+  {
+   "term": "DAG",
+   "spoken": "đi ây gi",
+   "caseSensitive": true,
+   "notes": "đồ thị có hướng không chu trình"
+  },
+  {
+   "term": "TCP",
+   "spoken": "ti xi pi",
+   "caseSensitive": true,
+   "notes": "giao thức mạng"
+  },
+  {
+   "term": "UDP",
+   "spoken": "diu đi pi",
+   "caseSensitive": true,
+   "notes": "giao thức mạng"
+  },
+  {
+   "term": "HTTP",
+   "spoken": "ếch ti ti pi",
+   "caseSensitive": true,
+   "notes": "giao thức web"
+  },
+  {
+   "term": "HTTPS",
+   "spoken": "ếch ti ti pi ét",
+   "caseSensitive": true,
+   "notes": "giao thức web bảo mật"
+  },
+  {
+   "term": "JSON",
+   "spoken": "dây-xơn",
+   "caseSensitive": true,
+   "notes": "định dạng dữ liệu"
+  },
+  {
+   "term": "DOM",
+   "spoken": "đom",
+   "caseSensitive": true,
+   "notes": "cây tài liệu web"
+  },
+  {
+   "term": "IDE",
+   "spoken": "ai đi i",
+   "caseSensitive": true,
+   "notes": "môi trường lập trình"
+  },
+  {
+   "term": "DSA",
+   "spoken": "đi ét ây",
+   "caseSensitive": true,
+   "notes": "cấu trúc dữ liệu và giải thuật"
+  },
+  {
+   "term": "ADT",
+   "spoken": "ây đi ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "OOP",
+   "spoken": "âu âu pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "FP",
+   "spoken": "ép pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "SDK",
+   "spoken": "ét đi cây",
+   "caseSensitive": true
+  },
+  {
+   "term": "CLI",
+   "spoken": "xi eo ai",
+   "caseSensitive": true
+  },
+  {
+   "term": "GUI",
+   "spoken": "gi diu ai",
+   "caseSensitive": true
+  },
+  {
+   "term": "REST",
+   "spoken": "rét",
+   "caseSensitive": true
+  },
+  {
+   "term": "DNS",
+   "spoken": "đi en ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "CDN",
+   "spoken": "xi đi en",
+   "caseSensitive": true
+  },
+  {
+   "term": "SSH",
+   "spoken": "ét ét ếch",
+   "caseSensitive": true
+  },
+  {
+   "term": "SSL",
+   "spoken": "ét ét eo",
+   "caseSensitive": true
+  },
+  {
+   "term": "TLS",
+   "spoken": "ti eo ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "JWT",
+   "spoken": "dây vê kép ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "CORS",
+   "spoken": "co-ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "XSS",
+   "spoken": "ích ét ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "CSRF",
+   "spoken": "xi ét a ép",
+   "caseSensitive": true
+  },
+  {
+   "term": "XML",
+   "spoken": "ích em eo",
+   "caseSensitive": true
+  },
+  {
+   "term": "YAML",
+   "spoken": "gia-mồ",
+   "caseSensitive": true
+  },
+  {
+   "term": "CSV",
+   "spoken": "xi ét vi",
+   "caseSensitive": true
+  },
+  {
+   "term": "ASCII",
+   "spoken": "át-xờ-ki",
+   "caseSensitive": true
+  },
+  {
+   "term": "UTF",
+   "spoken": "diu ti ép",
+   "caseSensitive": true
+  },
+  {
+   "term": "UTF-8",
+   "spoken": "diu ti ép tám",
+   "caseSensitive": true
+  },
+  {
+   "term": "GC",
+   "spoken": "gi xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "JIT",
+   "spoken": "dít",
+   "caseSensitive": true
+  },
+  {
+   "term": "AST",
+   "spoken": "ây ét ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "VM",
+   "spoken": "vi em",
+   "caseSensitive": true
+  },
+  {
+   "term": "EOF",
+   "spoken": "i âu ép",
+   "caseSensitive": true
+  },
+  {
+   "term": "NP",
+   "spoken": "en pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "SCC",
+   "spoken": "ét xi xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "LCA",
+   "spoken": "eo xi ây",
+   "caseSensitive": true
+  },
+  {
+   "term": "DSU",
+   "spoken": "đi ét diu",
+   "caseSensitive": true
+  },
+  {
+   "term": "KMP",
+   "spoken": "cây em pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "LCS",
+   "spoken": "eo xi ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "LIS",
+   "spoken": "eo ai ét",
+   "caseSensitive": true
+  },
+  {
+   "term": "TSP",
+   "spoken": "ti ét pi",
+   "caseSensitive": true
+  },
+  {
+   "term": "RMQ",
+   "spoken": "a em kiu",
+   "caseSensitive": true
+  },
+  {
+   "term": "BIT",
+   "spoken": "bi ai ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "FFT",
+   "spoken": "ép ép ti",
+   "caseSensitive": true
+  },
+  {
+   "term": "DLL",
+   "spoken": "đi eo eo",
+   "caseSensitive": true
+  },
+  {
+   "term": "SLL",
+   "spoken": "ét eo eo",
+   "caseSensitive": true
+  },
+  {
+   "term": "ACID",
+   "spoken": "ây-xít",
+   "caseSensitive": true
+  },
+  {
+   "term": "CRUD",
+   "spoken": "xi a diu đi",
+   "caseSensitive": true
+  },
+  {
+   "term": "ORM",
+   "spoken": "âu a em",
+   "caseSensitive": true
+  },
+  {
+   "term": "MVC",
+   "spoken": "em vi xi",
+   "caseSensitive": true
+  },
+  {
+   "term": "Big-O",
+   "spoken": "bích ô",
+   "caseSensitive": false
+  },
+  {
+   "term": "BigO",
+   "spoken": "bích ô",
+   "caseSensitive": false
+  },
+  {
+   "term": "Python",
+   "spoken": "pai-thần",
+   "caseSensitive": false
   }
  ]
 }

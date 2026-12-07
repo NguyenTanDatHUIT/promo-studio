@@ -655,9 +655,10 @@ export class PipelineOrchestrator {
     const modelUsed = resolveEffectiveModel(settings, cliUsed, roleCfg.model);
     const effortUsed = roleCfg.effort ?? null;
     this.emitLog(projectId, 'strategy', 'info', `Planning creative strategy (${cliUsed})...`);
+    const stratPromptName = input.purpose === 'algorithm' ? 'algo-strategist' : 'strategist';
     const inputHash = computeStepInputHash({
       input: { input, effort: effortUsed },
-      promptVersion: getPromptVersion('strategist'),
+      promptVersion: getPromptVersion(stratPromptName),
       cli: cliUsed,
       model: modelUsed,
       schemaVersion: SCHEMA_VERSION,
@@ -768,7 +769,9 @@ export class PipelineOrchestrator {
           const scriptCli = scriptRoleCfg.cli ?? settings.defaultCli;
           const scriptModel = resolveEffectiveModel(settings, scriptCli, scriptRoleCfg.model);
           const scriptEffort = scriptRoleCfg.effort ?? null;
-          const scriptPromptVersion = getPromptVersion('scriptwriter');
+          const scriptPromptVersion = getPromptVersion(
+            input.purpose === 'algorithm' ? 'algo-scriptwriter' : 'scriptwriter',
+          );
           const lookupHash = computeStepInputHash({
             input: { input, brief, lastReview, userComment, effort: scriptEffort },
             promptVersion: scriptPromptVersion,
@@ -877,6 +880,7 @@ export class PipelineOrchestrator {
           {
             script: scriptArt.data,
             input,
+            brief,
             normCtx,
             skipLlm: this.deps.skipLlmReview,
             shortCircuitOnGuardBlocker: attempt < MAX_AUTO_RETRIES,
@@ -1007,6 +1011,7 @@ export class PipelineOrchestrator {
     onActiveNode?: (node: NodeId) => void,
   ): Promise<boolean> {
     const artifacts = new ArtifactsRepo(this.db);
+    const brief = artifacts.getLatest<CreativeBrief>(projectId, 'brief')?.data ?? null;
     let lastReview: ReviewReport | null = null;
     let lastVersion = 0;
     let best: { art: StoredArtifact<Storyboard>; report: ReviewReport; rank: number } | null = null;
@@ -1039,9 +1044,11 @@ export class PipelineOrchestrator {
           const sbCli = sbRoleCfg.cli ?? settings.defaultCli;
           const sbModel = resolveEffectiveModel(settings, sbCli, sbRoleCfg.model);
           const sbEffort = sbRoleCfg.effort ?? null;
-          const sbPromptVersion = getPromptVersion('storyboarder');
+          const sbPromptVersion = getPromptVersion(
+            input.purpose === 'algorithm' ? 'algo-storyboarder' : 'storyboarder',
+          );
           const lookupHash = computeStepInputHash({
-            input: { script, themeId, lastReview, userComment, effort: sbEffort },
+            input: { script, themeId, purpose: input.purpose, lastReview, userComment, effort: sbEffort },
             promptVersion: sbPromptVersion,
             cli: sbCli,
             model: sbModel,
@@ -1077,6 +1084,7 @@ export class PipelineOrchestrator {
               {
                 script,
                 input,
+                brief,
                 themeId,
                 previousReview: lastReview,
                 userComment,
@@ -1092,7 +1100,7 @@ export class PipelineOrchestrator {
             }
 
             const inputHash = computeStepInputHash({
-              input: { script, themeId, lastReview, userComment, effort: sbEffort },
+              input: { script, themeId, purpose: input.purpose, lastReview, userComment, effort: sbEffort },
               promptVersion: out.promptVersion,
               cli: sbCli,
               model: sbModel,
@@ -1155,6 +1163,7 @@ export class PipelineOrchestrator {
             storyboardVersion: sbArt.version,
             script,
             input,
+            brief,
             skipLlm: this.deps.skipLlmReview,
           },
           ctx,
@@ -1617,12 +1626,15 @@ export class PipelineOrchestrator {
         if (hasMajorOrBlocker && !alreadyAutoFixed) {
           // Single automatic storyboard props refinement loop (never modifies narration)
           this.emit(projectId, { type: 'edge', projectId, from: 'visual_qa', to: 'storyboard', active: true });
+          const latestBrief = artifacts.getLatest<CreativeBrief>(projectId, 'brief')?.data ?? null;
           const sbFixOut = await runStoryboarder(
             {
               script: scriptArt.data,
               input,
+              brief: latestBrief,
               themeId: sbArt.data.themeId,
               previousReview: qaOut.report,
+              previousStoryboard: sbArt.data,
             },
             ctx,
           );
@@ -1641,6 +1653,7 @@ export class PipelineOrchestrator {
                 storyboardVersion: fixedSb.version,
                 script: scriptArt.data,
                 input,
+                brief: latestBrief,
                 skipLlm: this.deps.skipLlmReview,
               },
               ctx,

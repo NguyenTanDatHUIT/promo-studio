@@ -33,7 +33,8 @@ export async function runStrategist(
     2,
   );
 
-  const { version, text } = renderPrompt('strategist', {
+  const promptName = input.purpose === 'algorithm' ? 'algo-strategist' : 'strategist';
+  const { version, text } = renderPrompt(promptName, {
     language: input.language,
     tone: input.tone,
     project_input_json: JSON.stringify(sanitizedInput),

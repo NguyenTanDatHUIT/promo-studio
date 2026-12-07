@@ -1,4 +1,5 @@
 import {
+  type CreativeBrief,
   ProjectInput,
   ReviewReport,
   SCHEMA_VERSION,
@@ -22,11 +23,12 @@ export async function runStoryboardReview(
     storyboardVersion: number;
     script: Script;
     input: ProjectInput;
+    brief?: CreativeBrief | null;
     skipLlm?: boolean;
   },
   ctx: AgentRunContext,
 ): Promise<StoryboardReviewOutput> {
-  const { storyboard, storyboardVersion, script, input, skipLlm = false } = params;
+  const { storyboard, storyboardVersion, script, input, brief = null, skipLlm = false } = params;
   const guardIssues = evaluateStoryboardGuard(
     storyboard,
     script,
@@ -57,7 +59,8 @@ export async function runStoryboardReview(
   }
 
   const sceneCatalog = loadKnowledge('scene-catalog');
-  const { version, text } = renderPrompt('critic', {
+  const criticPromptName = input.purpose === 'algorithm' ? 'algo-critic' : 'critic';
+  const { version, text } = renderPrompt(criticPromptName, {
     ui_language: ctx.settings.uiLanguage,
     target: 'storyboard',
     version: String(storyboardVersion),
@@ -65,10 +68,14 @@ export async function runStoryboardReview(
     project_input_json: JSON.stringify({
       projectId: input.projectId,
       title: input.title,
+      purpose: input.purpose,
+      userBrief: input.userBrief,
       facts: input.facts,
       offer: input.offer,
       assets: input.assets,
     }),
+    creative_brief_json: brief ? JSON.stringify(brief) : '',
+    script_json_if_storyboard: JSON.stringify(script),
     guard_issues_json: JSON.stringify(guardIssues),
     scene_catalog_if_storyboard: sceneCatalog,
   });

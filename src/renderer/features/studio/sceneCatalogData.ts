@@ -106,6 +106,185 @@ export const SCENE_CATALOG: readonly SceneCatalogEntry[] = [
     minSec: 4,
     defaultProps: { cta: 'Đặt mua ngay', contact: '0901234567', badge: 'Hôm nay' },
   },
+  {
+    id: 'AlgoConceptIntro',
+    nameKey: 'studio.catalog.AlgoConceptIntro.name',
+    descKey: 'studio.catalog.AlgoConceptIntro.desc',
+    minSec: 5,
+    defaultProps: {
+      title: 'Tìm kiếm nhị phân (Binary Search)',
+      subtitle: 'Chia đôi mảng đã sắp xếp để tìm phần tử nhanh vượt trội',
+      categoryBadge: 'DSA • Tìm kiếm',
+      inputExample: 'arr = [2, 5, 8, 12, 16], target = 12',
+      outputExample: 'index = 3',
+      goalNote: 'Giảm một nửa không gian tìm kiếm sau mỗi bước',
+    },
+  },
+  {
+    id: 'AlgoArrayTrace',
+    nameKey: 'studio.catalog.AlgoArrayTrace.name',
+    descKey: 'studio.catalog.AlgoArrayTrace.desc',
+    minSec: 6,
+    defaultProps: {
+      title: 'Binary Search trên mảng tăng dần',
+      targetLabel: 'target = 12',
+      items: [
+        { label: '2', value: 2 },
+        { label: '5', value: 5 },
+        { label: '8', value: 8 },
+        { label: '12', value: 12 },
+        { label: '16', value: 16 },
+      ],
+      steps: [
+        {
+          caption: 'Đặt L = 0, R = 4, xét mid = 2 có giá trị 8 nhỏ hơn 12',
+          states: ['default', 'default', 'compare', 'default', 'default'],
+          pointers: [
+            { index: 0, name: 'L' },
+            { index: 2, name: 'mid' },
+            { index: 4, name: 'R' },
+          ],
+          statusBadge: 'Bước 1',
+        },
+        {
+          caption: 'Dịch L = 3, xét mid = 3 gặp đúng phần tử 12 cần tìm',
+          states: ['eliminated', 'eliminated', 'eliminated', 'found', 'default'],
+          pointers: [
+            { index: 3, name: 'L/mid' },
+            { index: 4, name: 'R' },
+          ],
+          statusBadge: 'Tìm thấy',
+        },
+      ],
+    },
+  },
+  {
+    id: 'AlgoCodeTrace',
+    nameKey: 'studio.catalog.AlgoCodeTrace.name',
+    descKey: 'studio.catalog.AlgoCodeTrace.desc',
+    minSec: 6,
+    defaultProps: {
+      title: 'Mã nguồn Binary Search',
+      language: 'python',
+      codeLines: [
+        'def binary_search(arr, target):',
+        '    left, right = 0, len(arr) - 1',
+        '    while left <= right:',
+        '        mid = (left + right) // 2',
+        '        if arr[mid] == target: return mid',
+        '        elif arr[mid] < target: left = mid + 1',
+        '        else: right = mid - 1',
+        '    return -1',
+      ],
+      steps: [
+        {
+          activeLines: [2, 4],
+          note: 'Khởi tạo biên left, right và tính vị trí giữa mid',
+          vars: [
+            { name: 'left', value: '0' },
+            { name: 'right', value: '4' },
+            { name: 'mid', value: '2' },
+          ],
+        },
+        {
+          activeLines: [5],
+          note: 'Khi arr[mid] khớp target, trả về ngay chỉ số mid',
+          vars: [
+            { name: 'mid', value: '3' },
+            { name: 'arr[mid]', value: '12' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'AlgoGraphTrace',
+    nameKey: 'studio.catalog.AlgoGraphTrace.name',
+    descKey: 'studio.catalog.AlgoGraphTrace.desc',
+    minSec: 6,
+    defaultProps: {
+      title: 'Duyệt đồ thị theo chiều rộng (BFS)',
+      directed: false,
+      auxTitle: 'Queue',
+      nodes: [
+        { id: 'A', label: 'A', x: 24, y: 34, sublabel: 'd=0' },
+        { id: 'B', label: 'B', x: 54, y: 24, sublabel: 'd=1' },
+        { id: 'C', label: 'C', x: 54, y: 66, sublabel: 'd=1' },
+        { id: 'D', label: 'D', x: 80, y: 45, sublabel: 'd=2' },
+      ],
+      edges: [
+        { from: 'A', to: 'B' },
+        { from: 'A', to: 'C' },
+        { from: 'B', to: 'D' },
+        { from: 'C', to: 'D' },
+      ],
+      steps: [
+        {
+          caption: 'Xuất phát từ đỉnh A, thêm các đỉnh kề B và C vào Queue',
+          nodeStates: { A: 'current', B: 'frontier', C: 'frontier', D: 'default' },
+          activeEdges: [
+            { from: 'A', to: 'B', state: 'active' },
+            { from: 'A', to: 'C', state: 'active' },
+          ],
+          auxItems: ['B', 'C'],
+        },
+        {
+          caption: 'Lấy B khỏi Queue và mở rộng tới đỉnh D ở lớp kế tiếp',
+          nodeStates: { A: 'visited', B: 'current', C: 'frontier', D: 'frontier' },
+          activeEdges: [{ from: 'B', to: 'D', state: 'active' }],
+          auxItems: ['C', 'D'],
+        },
+      ],
+    },
+  },
+  {
+    id: 'AlgoDpTable',
+    nameKey: 'studio.catalog.AlgoDpTable.name',
+    descKey: 'studio.catalog.AlgoDpTable.desc',
+    minSec: 6,
+    defaultProps: {
+      title: 'Bảng quy hoạch động Climbing Stairs',
+      formula: 'dp[i] = dp[i - 1] + dp[i - 2]',
+      colHeaders: ['i=0', 'i=1', 'i=2', 'i=3', 'i=4'],
+      rowHeaders: ['dp[i]'],
+      steps: [
+        {
+          caption: 'Khởi tạo trạng thái cơ sở dp[0] = 1 và dp[1] = 1',
+          cells: [['1', '1', '', '', '']],
+          highlights: [
+            { r: 0, c: 0, role: 'done' },
+            { r: 0, c: 1, role: 'done' },
+          ],
+        },
+        {
+          caption: 'Cộng dồn hai ô trước để điền tới dp[4] = 5',
+          cells: [['1', '1', '2', '3', '5']],
+          highlights: [
+            { r: 0, c: 2, role: 'source' },
+            { r: 0, c: 3, role: 'source' },
+            { r: 0, c: 4, role: 'target' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'AlgoComplexitySummary',
+    nameKey: 'studio.catalog.AlgoComplexitySummary.name',
+    descKey: 'studio.catalog.AlgoComplexitySummary.desc',
+    minSec: 5,
+    defaultProps: {
+      title: 'Tổng kết hiệu năng thuật toán',
+      algorithmName: 'Binary Search',
+      timeComplexity: 'O(log n)',
+      spaceComplexity: 'O(1)',
+      curveHighlight: 'O(log n)',
+      takeaways: [
+        'Yêu cầu dữ liệu đầu vào đã được sắp xếp',
+        'Một triệu phần tử chỉ mất tối đa khoảng 20 bước chia đôi',
+      ],
+    },
+  },
 ] as const;
 
 export function getCatalogEntry(sceneType: SceneTypeId): SceneCatalogEntry {
@@ -199,11 +378,54 @@ export function computeTimelineLayout(
 export function extractSceneSummaryProps(scene: StoryboardScene): { title: string; subtitle: string } {
   const p = scene.props;
   const titleCandidate =
-    p.headline ?? p.productName ?? p.title ?? p.price ?? p.value ?? p.cta ?? p.quote ?? p.beforeLabel ?? scene.sceneType;
+    p.headline ??
+    p.productName ??
+    p.title ??
+    p.algorithmName ??
+    p.price ??
+    p.value ??
+    p.cta ??
+    p.quote ??
+    p.beforeLabel ??
+    scene.sceneType;
+
+  let firstStepText = '';
+  if (Array.isArray(p.steps) && p.steps.length > 0) {
+    const firstStep = p.steps[0];
+    if (firstStep && typeof firstStep === 'object') {
+      const stepObj = firstStep as Record<string, unknown>;
+      const stepHint = stepObj.caption ?? stepObj.note ?? stepObj.label;
+      if (typeof stepHint === 'string') {
+        firstStepText = stepHint;
+      }
+    }
+  }
+
+  const complexitySub =
+    typeof p.timeComplexity === 'string' && typeof p.spaceComplexity === 'string'
+      ? `${typeof p.algorithmName === 'string' && p.algorithmName ? `${p.algorithmName} · ` : ''}Time ${p.timeComplexity} · Space ${p.spaceComplexity}`
+      : null;
+
   const subCandidate =
-    p.kicker ?? p.tagline ?? p.label ?? p.caption ?? p.contact ?? p.note ?? p.author ?? '';
+    complexitySub ??
+    p.subtitle ??
+    p.targetLabel ??
+    p.formula ??
+    p.categoryBadge ??
+    p.kicker ??
+    p.tagline ??
+    p.label ??
+    p.caption ??
+    p.contact ??
+    p.note ??
+    p.author ??
+    (firstStepText || '');
+
   return {
-    title: typeof titleCandidate === 'string' || typeof titleCandidate === 'number' ? String(titleCandidate) : scene.sceneType,
+    title:
+      typeof titleCandidate === 'string' || typeof titleCandidate === 'number'
+        ? String(titleCandidate)
+        : scene.sceneType,
     subtitle: typeof subCandidate === 'string' ? subCandidate : '',
   };
 }

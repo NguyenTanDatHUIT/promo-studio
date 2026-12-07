@@ -4,10 +4,14 @@ import { getKnowledgeDir, getPromptsDir } from '../util/paths';
 
 export type PromptName =
   | 'strategist'
+  | 'algo-strategist'
   | 'scriptwriter'
+  | 'algo-scriptwriter'
   | 'critic'
+  | 'algo-critic'
   | 'read-aloud-reviewer'
   | 'storyboarder'
+  | 'algo-storyboarder'
   | 'visual-qa';
 
 export interface LoadedPrompt {

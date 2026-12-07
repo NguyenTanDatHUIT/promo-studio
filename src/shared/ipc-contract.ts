@@ -225,7 +225,14 @@ export const ProjectCreateInputSchema = z.object({
   name: z.string().min(1).max(120),
   language: Lang,
   formats: z.array(AspectRatio).min(1),
-  durationSec: z.union([z.literal(15), z.literal(30), z.literal(60), z.literal(90)]),
+  durationSec: z.union([
+    z.literal(15),
+    z.literal(30),
+    z.literal(60),
+    z.literal(90),
+    z.literal(120),
+    z.literal(180),
+  ]),
   tone: z.enum(['friendly', 'professional', 'energetic', 'luxury', 'playful']).default('friendly'),
   themeId: z.string().default('clean-blue'),
 });

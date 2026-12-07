@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PiiFinding } from '@shared/ipc-contract';
-import type { ProjectInput } from '@shared/schemas/input-brief';
+import { purposeUsesPricing, type ProjectInput } from '@shared/schemas/input-brief';
 import { Button, Card, ErrorBanner, StatusBadge } from '../../components';
 import { useT } from '../../i18n';
 import { WIZARD_FACT_SOURCE_KEYS } from '../../i18n/keys';
@@ -18,12 +18,19 @@ export function WizardStepReview({ draft, onChange }: WizardStepReviewProps) {
   const [buildError, setBuildError] = useState<UiErrorInfo | null>(null);
   const [previewInput, setPreviewInput] = useState<ProjectInput | null>(null);
   const [piiFindings, setPiiFindings] = useState<PiiFinding[]>([]);
+  const usesPricing = purposeUsesPricing(draft.purpose);
 
   const runPreviewBuild = useCallback(
     async (stripPii: boolean) => {
       if (!draft.projectId) return;
       setBuilding(true);
       setBuildError(null);
+      const effectiveOffer: ProjectInput['offer'] = usesPricing
+        ? draft.offer
+        : {
+            ...(draft.offer.cta ? { cta: draft.offer.cta } : {}),
+            ...(draft.offer.contact ? { contact: draft.offer.contact } : {}),
+          };
       const res = await ipc.buildProjectInput({
         projectId: draft.projectId,
         purpose: draft.purpose,
@@ -33,7 +40,7 @@ export function WizardStepReview({ draft, onChange }: WizardStepReviewProps) {
         targetDurationSec: draft.durationSec,
         language: draft.scriptLanguage,
         brand: draft.brand,
-        offer: draft.offer,
+        offer: effectiveOffer,
         stripPii,
       });
       setBuilding(false);
@@ -43,15 +50,31 @@ export function WizardStepReview({ draft, onChange }: WizardStepReviewProps) {
       }
       setPreviewInput(res.data.projectInput);
       setPiiFindings(res.data.piiFindings);
-      if (
-        !draft.offer.price &&
-        !draft.offer.discount &&
+      if (usesPricing) {
+        if (
+          !draft.offer.price &&
+          !draft.offer.discount &&
+          !draft.offer.contact &&
+          (res.data.projectInput.offer.price ||
+            res.data.projectInput.offer.discount ||
+            res.data.projectInput.offer.contact)
+        ) {
+          onChange({ offer: res.data.projectInput.offer });
+        }
+      } else if (
+        !draft.offer.cta &&
         !draft.offer.contact &&
-        (res.data.projectInput.offer.price ||
-          res.data.projectInput.offer.discount ||
-          res.data.projectInput.offer.contact)
+        (res.data.projectInput.offer.cta || res.data.projectInput.offer.contact)
       ) {
-        onChange({ offer: res.data.projectInput.offer });
+        onChange({
+          offer: {
+            ...draft.offer,
+            ...(res.data.projectInput.offer.cta ? { cta: res.data.projectInput.offer.cta } : {}),
+            ...(res.data.projectInput.offer.contact
+              ? { contact: res.data.projectInput.offer.contact }
+              : {}),
+          },
+        });
       }
     },
     [
@@ -64,13 +87,14 @@ export function WizardStepReview({ draft, onChange }: WizardStepReviewProps) {
       draft.scriptLanguage,
       draft.brand,
       draft.offer,
+      usesPricing,
       onChange,
     ],
   );
 
   useEffect(() => {
     void runPreviewBuild(draft.stripPii);
-  }, [draft.projectId, draft.stripPii]);
+  }, [draft.projectId, draft.stripPii, draft.purpose]);
 
   const updateOffer = (key: keyof ProjectInput['offer'], value: string) => {
     onChange({
@@ -106,47 +130,59 @@ export function WizardStepReview({ draft, onChange }: WizardStepReviewProps) {
 
       {draft.stripPii && <ErrorBanner tone="success" message={t('wizard.piiStripped')} />}
 
-      {!draft.offer.price?.trim() && (
+      {usesPricing && !draft.offer.price?.trim() && (
         <ErrorBanner tone="warning" message={t('wizard.warning.noPrice')} />
       )}
 
-      <Card title={t('wizard.reviewOfferTitle')}>
+      <Card
+        title={
+          usesPricing
+            ? t('wizard.reviewOfferTitle')
+            : draft.purpose === 'algorithm'
+              ? t('wizard.algo.reviewOfferTitle')
+              : t('wizard.reviewCtaTitle')
+        }
+      >
         <div className="grid-2">
-          <div className="field">
-            <label htmlFor="offer-price" className="field__label">
-              {t('wizard.offerPrice')}
-            </label>
-            <input
-              id="offer-price"
-              className="input"
-              value={draft.offer.price ?? ''}
-              onChange={(event) => updateOffer('price', event.target.value)}
-            />
-          </div>
+          {usesPricing && (
+            <>
+              <div className="field">
+                <label htmlFor="offer-price" className="field__label">
+                  {t('wizard.offerPrice')}
+                </label>
+                <input
+                  id="offer-price"
+                  className="input"
+                  value={draft.offer.price ?? ''}
+                  onChange={(event) => updateOffer('price', event.target.value)}
+                />
+              </div>
 
-          <div className="field">
-            <label htmlFor="offer-discount" className="field__label">
-              {t('wizard.offerDiscount')}
-            </label>
-            <input
-              id="offer-discount"
-              className="input"
-              value={draft.offer.discount ?? ''}
-              onChange={(event) => updateOffer('discount', event.target.value)}
-            />
-          </div>
+              <div className="field">
+                <label htmlFor="offer-discount" className="field__label">
+                  {t('wizard.offerDiscount')}
+                </label>
+                <input
+                  id="offer-discount"
+                  className="input"
+                  value={draft.offer.discount ?? ''}
+                  onChange={(event) => updateOffer('discount', event.target.value)}
+                />
+              </div>
 
-          <div className="field">
-            <label htmlFor="offer-valid" className="field__label">
-              {t('wizard.offerValidUntil')}
-            </label>
-            <input
-              id="offer-valid"
-              className="input"
-              value={draft.offer.validUntil ?? ''}
-              onChange={(event) => updateOffer('validUntil', event.target.value)}
-            />
-          </div>
+              <div className="field">
+                <label htmlFor="offer-valid" className="field__label">
+                  {t('wizard.offerValidUntil')}
+                </label>
+                <input
+                  id="offer-valid"
+                  className="input"
+                  value={draft.offer.validUntil ?? ''}
+                  onChange={(event) => updateOffer('validUntil', event.target.value)}
+                />
+              </div>
+            </>
+          )}
 
           <div className="field">
             <label htmlFor="offer-cta" className="field__label">

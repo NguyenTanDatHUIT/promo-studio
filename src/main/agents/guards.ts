@@ -6,6 +6,11 @@ import { segmentViWithEnglish } from '../media/englishSegments';
 import { normalizeVi, type NormalizeViContext } from '../media/normalizeVi';
 import { getKnowledgeDir } from '../util/paths';
 import { listAvailableThemeIds } from '../render/themeResolver';
+import {
+  isAlgoMultiStepSceneType,
+  isAlgoSceneType,
+  verifyAlgoSceneTrace,
+} from './algoTraceVerifier';
 import { SCENE_REGISTRY } from './sceneSchemas';
 
 const VI_BLOCK_DEFAULT = [
@@ -263,6 +268,9 @@ export function evaluateScriptGuard(
   const issues: ReviewIssue[] = [];
   const unresolvedTerms: Array<{ term: string; lineId: string }> = [];
   const normalizedLines = normalizeScriptLines(script, normCtx);
+  const isAlgo = input.purpose === 'algorithm';
+  const maxWordsPerLine = isAlgo ? 30 : 20;
+  const maxHookWords = isAlgo ? 22 : 12;
 
   const { block, claim } = loadBannedPhrases();
   const factsFolded = collectFactsCorpusFolded(input);
@@ -293,32 +301,53 @@ export function evaluateScriptGuard(
       unresolvedTerms.push({ term: u.term, lineId: line.id });
     }
 
-    if (spokenWords > 20) {
+    const effectiveWordCount = isAlgo ? displayWords : spokenWords;
+    if (effectiveWordCount > maxWordsPerLine) {
       issues.push({
         code: 'LINE_TOO_LONG',
         severity: 'major',
         lineId: line.id,
-        message: `Line ${line.id} has ${spokenWords} spoken words (max 20).`,
-        suggestion: 'Split into shorter sentences with <= 20 spoken words each.',
+        message: isAlgo
+          ? `Line ${line.id} has ${displayWords} words (max ${maxWordsPerLine}).`
+          : `Line ${line.id} has ${spokenWords} spoken words (max ${maxWordsPerLine}).`,
+        suggestion: isAlgo
+          ? `Split into shorter sentences with <= ${maxWordsPerLine} words each.`
+          : `Split into shorter sentences with <= ${maxWordsPerLine} spoken words each.`,
+      });
+    }
+
+    if (isAlgo && /(?:\w+\[[^\]]+\]|<=|>=|===|!==|==|!=|&&|\|\|)/.test(line.text)) {
+      issues.push({
+        code: 'RAW_CODE_IN_SPEECH',
+        severity: 'major',
+        lineId: line.id,
+        message: `Line ${line.id} contains raw code syntax in spoken text ("${line.text}").`,
+        suggestion:
+          'Write natural spoken phrasing in text (e.g. "phần tử ở vị trí mid nhỏ hơn target") and move code expressions to onScreenHint.',
       });
     }
 
     if (idx === 0) {
-      if (line.beat !== 'hook') {
+      const validOpeningBeat = isAlgo
+        ? line.beat === 'hook' || line.beat === 'concept'
+        : line.beat === 'hook';
+      if (!validOpeningBeat) {
         issues.push({
           code: 'HOOK_BEAT_REQUIRED',
           severity: 'major',
           lineId: line.id,
-          message: 'First line must have beat="hook".',
+          message: isAlgo
+            ? 'First line must have beat="hook" or beat="concept".'
+            : 'First line must have beat="hook".',
         });
       }
-      if (displayWords > 12) {
+      if (displayWords > maxHookWords) {
         issues.push({
           code: 'HOOK_TOO_LONG',
           severity: 'major',
           lineId: line.id,
-          message: `Hook sentence has ${displayWords} words (max 12).`,
-          suggestion: 'Shorten hook to <= 12 words so viewers grasp it within 3 seconds.',
+          message: `Hook sentence has ${displayWords} words (max ${maxHookWords}).`,
+          suggestion: `Shorten hook to <= ${maxHookWords} words so viewers grasp it immediately.`,
         });
       }
       if (line.tags.some((t) => t.t === 'rate' && t.value === 'slow')) {
@@ -332,14 +361,19 @@ export function evaluateScriptGuard(
     }
 
     if (idx === script.lines.length - 1) {
-      if (line.beat !== 'cta') {
+      const validClosingBeat = isAlgo
+        ? line.beat === 'summary' || line.beat === 'complexity' || line.beat === 'cta'
+        : line.beat === 'cta';
+      if (!validClosingBeat) {
         issues.push({
           code: 'CTA_MISSING',
           severity: 'major',
           lineId: line.id,
-          message: 'Last line must have beat="cta".',
+          message: isAlgo
+            ? 'Last line must have beat="summary", "complexity", or "cta".'
+            : 'Last line must have beat="cta".',
         });
-      } else if (input.offer.cta) {
+      } else if (!isAlgo && input.offer.cta) {
         const lineFold = foldText(line.text);
         const ctaFold = foldText(input.offer.cta);
         const ctaKeywords = ctaFold.split(/\s+/).filter((w) => w.length >= 2);
@@ -387,42 +421,44 @@ export function evaluateScriptGuard(
           severity: 'major',
           lineId: line.id,
           message: `Line ${line.id} contains cliché/banned phrase: "${phrase}".`,
-          suggestion: 'Replace cliché with specific, factual details from facts.',
+          suggestion: 'Replace cliché with specific, clear details.',
         });
         break;
       }
     }
 
-    for (const phrase of claim) {
-      const phraseFold = foldText(phrase);
-      if (phraseFold && lineFold.includes(phraseFold) && !factsFolded.includes(phraseFold)) {
-        issues.push({
-          code: 'FACT_NOT_IN_INPUT',
-          severity: 'blocker',
-          lineId: line.id,
-          message: `Line ${line.id} makes unsupported absolute claim "${phrase}" not found in facts.`,
-        });
-        break;
+    if (!isAlgo) {
+      for (const phrase of claim) {
+        const phraseFold = foldText(phrase);
+        if (phraseFold && lineFold.includes(phraseFold) && !factsFolded.includes(phraseFold)) {
+          issues.push({
+            code: 'FACT_NOT_IN_INPUT',
+            severity: 'blocker',
+            lineId: line.id,
+            message: `Line ${line.id} makes unsupported absolute claim "${phrase}" not found in facts.`,
+          });
+          break;
+        }
       }
-    }
 
-    // Check numeric/price tokens against input facts & offer
-    const lineNums = line.text.match(/\d[\d.,/\-%]*/g) ?? [];
-    for (const rawNum of lineNums) {
-      const cleaned = rawNum.replace(/[.,]+$/, '').toLowerCase();
-      const stripped = cleaned.replace(/[.,]/g, '');
-      if (
-        cleaned &&
-        !allowedNumbers.has(cleaned) &&
-        !allowedNumbers.has(stripped) &&
-        !factsFolded.includes(cleaned)
-      ) {
-        issues.push({
-          code: 'FACT_NOT_IN_INPUT',
-          severity: 'blocker',
-          lineId: line.id,
-          message: `Number or price "${rawNum}" in line ${line.id} does not match project facts/offer.`,
-        });
+      // Check numeric/price tokens against input facts & offer (skipped in algorithm mode where concrete examples are educator-generated)
+      const lineNums = line.text.match(/\d[\d.,/\-%]*/g) ?? [];
+      for (const rawNum of lineNums) {
+        const cleaned = rawNum.replace(/[.,]+$/, '').toLowerCase();
+        const stripped = cleaned.replace(/[.,]/g, '');
+        if (
+          cleaned &&
+          !allowedNumbers.has(cleaned) &&
+          !allowedNumbers.has(stripped) &&
+          !factsFolded.includes(cleaned)
+        ) {
+          issues.push({
+            code: 'FACT_NOT_IN_INPUT',
+            severity: 'blocker',
+            lineId: line.id,
+            message: `Number or price "${rawNum}" in line ${line.id} does not match project facts/offer.`,
+          });
+        }
       }
     }
 
@@ -433,9 +469,9 @@ export function evaluateScriptGuard(
           code: 'PHONETIC_SPELLING_IN_SCRIPT',
           severity: 'major',
           lineId: line.id,
-          message: `Line ${line.id} contains Vietnamese phonetic spelling (${phoneticTokens.join(', ')}) instead of the original product/brand name.`,
+          message: `Line ${line.id} contains Vietnamese phonetic spelling (${phoneticTokens.join(', ')}) instead of the original term.`,
           suggestion:
-            'Restore the original brand/product spelling verbatim from project input; TTS handles English pronunciation automatically.',
+            'Keep standard English/CS terms verbatim; TTS handles English and acronym pronunciation automatically.',
         });
       }
     }
@@ -449,13 +485,14 @@ export function evaluateScriptGuard(
     totalSec += spokenWords / (baseWps * rateFactor) + pauseMs / 1000 + 0.25;
   });
 
-  const minAllowed = input.targetDurationSec * 0.85;
-  const maxAllowed = input.targetDurationSec * 1.15;
+  const tolerance = isAlgo ? 0.2 : 0.15;
+  const minAllowed = input.targetDurationSec * (1 - tolerance);
+  const maxAllowed = input.targetDurationSec * (1 + tolerance);
   if (totalSec < minAllowed || totalSec > maxAllowed) {
     issues.push({
       code: 'DURATION_OUT_OF_RANGE',
       severity: 'major',
-      message: `Estimated spoken duration ${totalSec.toFixed(1)}s is outside +-15% of target ${input.targetDurationSec}s (${minAllowed.toFixed(1)}..${maxAllowed.toFixed(1)}s).`,
+      message: `Estimated spoken duration ${totalSec.toFixed(1)}s is outside +-${Math.round(tolerance * 100)}% of target ${input.targetDurationSec}s (${minAllowed.toFixed(1)}..${maxAllowed.toFixed(1)}s).`,
     });
   }
 
@@ -477,8 +514,18 @@ const SCENE_ASSET_PROP_KEYS = [
   'qrAssetId',
 ] as const;
 
-/** Cảnh mà lời thoại thường nói về vấn đề/số liệu/lời chứng, không phải hình dáng sản phẩm. */
-const PRODUCT_OFF_TOPIC_SCENES = new Set(['ProblemPain', 'StatCounter', 'Testimonial']);
+/** Cảnh mà lời thoại thường nói về vấn đề/số liệu/lời chứng/thuật toán, không phải hình dáng sản phẩm. */
+const PRODUCT_OFF_TOPIC_SCENES = new Set([
+  'ProblemPain',
+  'StatCounter',
+  'Testimonial',
+  'AlgoConceptIntro',
+  'AlgoArrayTrace',
+  'AlgoCodeTrace',
+  'AlgoGraphTrace',
+  'AlgoDpTable',
+  'AlgoComplexitySummary',
+]);
 
 function collectSceneAssetIds(scene: Storyboard['scenes'][number]): string[] {
   const ids = new Set<string>();
@@ -617,23 +664,35 @@ export function evaluateStoryboardGuard(
 
   const assetIds = new Set(input.assets.map((a) => a.id));
   const coveredLines: string[] = [];
+  const isAlgo = input.purpose === 'algorithm';
 
   if (storyboard.scenes.length > 0) {
-    if (storyboard.scenes[0]!.sceneType !== 'HookTitle') {
+    const firstType = storyboard.scenes[0]!.sceneType;
+    const validFirst = isAlgo
+      ? firstType === 'AlgoConceptIntro' || firstType === 'HookTitle'
+      : firstType === 'HookTitle';
+    if (!validFirst) {
       issues.push({
         code: 'HOOK_SCENE_REQUIRED',
         severity: 'major',
         sceneId: storyboard.scenes[0]!.id,
-        message: 'First scene must be HookTitle.',
+        message: isAlgo
+          ? 'First scene in algorithm mode must be AlgoConceptIntro or HookTitle.'
+          : 'First scene must be HookTitle.',
       });
     }
     const lastScene = storyboard.scenes[storyboard.scenes.length - 1]!;
-    if (lastScene.sceneType !== 'CtaEndcard') {
+    const validLast = isAlgo
+      ? lastScene.sceneType === 'AlgoComplexitySummary' || lastScene.sceneType === 'CtaEndcard'
+      : lastScene.sceneType === 'CtaEndcard';
+    if (!validLast) {
       issues.push({
         code: 'CTA_SCENE_REQUIRED',
         severity: 'major',
         sceneId: lastScene.id,
-        message: 'Last scene must be CtaEndcard.',
+        message: isAlgo
+          ? 'Last scene in algorithm mode must be AlgoComplexitySummary or CtaEndcard.'
+          : 'Last scene must be CtaEndcard.',
       });
     }
   }
@@ -692,7 +751,7 @@ export function evaluateStoryboardGuard(
       });
     }
 
-    if (scene.sceneType === 'StatCounter' && input.facts.length === 0) {
+    if (scene.sceneType === 'StatCounter' && !isAlgo && input.facts.length === 0) {
       issues.push({
         code: 'FACT_NOT_IN_INPUT',
         severity: 'blocker',
@@ -740,6 +799,26 @@ export function evaluateStoryboardGuard(
         sceneId: scene.id,
         message: `Scene ${scene.id} duration ${scene.minSec}s < minSec ${entry.meta.minSec}s.`,
       });
+    }
+
+    const effectiveMaxSec = isAlgoMultiStepSceneType(scene.sceneType)
+      ? Math.max(entry.meta.maxSec, 30)
+      : entry.meta.maxSec;
+    if (
+      scene.minSec !== undefined &&
+      !isAlgoMultiStepSceneType(scene.sceneType) &&
+      scene.minSec > effectiveMaxSec * 2.5
+    ) {
+      issues.push({
+        code: 'SCENE_TOO_LONG',
+        severity: 'minor',
+        sceneId: scene.id,
+        message: `Scene ${scene.id} minSec ${scene.minSec}s is much longer than typical maxSec ${effectiveMaxSec}s.`,
+      });
+    }
+
+    if (isAlgoSceneType(scene.sceneType)) {
+      issues.push(...verifyAlgoSceneTrace(scene));
     }
   });
 

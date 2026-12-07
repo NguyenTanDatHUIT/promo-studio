@@ -223,7 +223,12 @@ export function StudioWorkspace() {
                 setPlayheadSec(startSec);
               }}
               onSeek={setPlayheadSec}
-              onAddScene={() => board.handleAddScene('ProductHero')}
+              onAddScene={() => {
+                const isAlgoBoard = board.editedBoard?.scenes.some((s) =>
+                  s.sceneType.startsWith('Algo'),
+                );
+                board.handleAddScene(isAlgoBoard ? 'AlgoArrayTrace' : 'ProductHero');
+              }}
               onPreviewLine={(line) => void toggleLinePreview(line)}
             />
           </>

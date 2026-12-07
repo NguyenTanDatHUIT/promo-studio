@@ -1,0 +1,121 @@
+#stage:not(.format-16x9) .scene-AlgoCodeTrace {
+  padding: 168px 76px 404px 76px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 20px;
+}
+
+.format-16x9 .scene-AlgoCodeTrace {
+  padding: 100px 104px 148px 104px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.scene-AlgoCodeTrace .algo-code-title {
+  position: relative;
+  z-index: 2;
+  font-family: var(--f-heading);
+  font-weight: var(--fw-heading, 800);
+  font-size: 58px;
+  line-height: 1.22;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoCodeTrace .algo-code-title {
+  font-size: 46px;
+  text-align: left;
+}
+
+.scene-AlgoCodeTrace .algo-code-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 750px;
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.format-16x9 .scene-AlgoCodeTrace .algo-code-stage {
+  height: 548px;
+}
+
+.scene-AlgoCodeTrace .algo-code-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Syntax token colors inside dark IDE editor surface */
+.scene-AlgoCodeTrace .code-tok-plain {
+  fill: #e2e8f0;
+}
+
+.scene-AlgoCodeTrace .code-tok-keyword {
+  fill: #c084fc;
+  font-weight: 700;
+}
+
+.scene-AlgoCodeTrace .code-tok-type {
+  fill: #2dd4bf;
+  font-weight: 700;
+}
+
+.scene-AlgoCodeTrace .code-tok-function {
+  fill: #38bdf8;
+  font-weight: 700;
+}
+
+.scene-AlgoCodeTrace .code-tok-number {
+  fill: #fbbf24;
+  font-weight: 700;
+}
+
+.scene-AlgoCodeTrace .code-tok-string {
+  fill: #86efac;
+}
+
+.scene-AlgoCodeTrace .code-tok-comment {
+  fill: #94a3b8;
+  font-style: italic;
+}
+
+.scene-AlgoCodeTrace .code-tok-operator {
+  fill: #f472b6;
+}
+
+.scene-AlgoCodeTrace .algo-code-note-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  background-color: var(--c-surface);
+  border: 2px solid color-mix(in srgb, var(--c-primary) 28%, transparent);
+  border-radius: var(--radius, 24px);
+  box-shadow: var(--shadow);
+  padding: 18px 26px;
+}
+
+.format-16x9 .scene-AlgoCodeTrace .algo-code-note-card {
+  padding: 14px 26px;
+}
+
+.scene-AlgoCodeTrace .algo-code-note {
+  font-family: var(--f-body);
+  font-weight: 600;
+  font-size: 56px;
+  line-height: 1.24;
+  color: var(--c-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.format-16x9 .scene-AlgoCodeTrace .algo-code-note {
+  font-size: 40px;
+  text-align: left;
+}

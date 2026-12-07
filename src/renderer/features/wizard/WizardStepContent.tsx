@@ -1,10 +1,37 @@
 import { useState } from 'react';
 import type { IngestedSourceSummary } from '@shared/ipc-contract';
 import { Button, Card, ErrorBanner, Icon, StatusBadge } from '../../components';
-import { useT } from '../../i18n';
+import { translate, useT, type I18nKey } from '../../i18n';
 import { WIZARD_SOURCE_KIND_KEYS } from '../../i18n/keys';
 import { extractFailure, ipc, type UiErrorInfo } from '../../lib/ipc';
 import type { WizardDraft } from './types';
+
+const ALGO_PROMPT_PRESETS: ReadonlyArray<{
+  id: string;
+  chipKey: I18nKey;
+  promptKey: I18nKey;
+}> = [
+  {
+    id: 'binary-search',
+    chipKey: 'wizard.algo.preset.binarySearch.chip',
+    promptKey: 'wizard.algo.preset.binarySearch.prompt',
+  },
+  {
+    id: 'quick-sort',
+    chipKey: 'wizard.algo.preset.quickSort.chip',
+    promptKey: 'wizard.algo.preset.quickSort.prompt',
+  },
+  {
+    id: 'bfs-dijkstra',
+    chipKey: 'wizard.algo.preset.bfsDijkstra.chip',
+    promptKey: 'wizard.algo.preset.bfsDijkstra.prompt',
+  },
+  {
+    id: 'dp-stairs',
+    chipKey: 'wizard.algo.preset.dpStairs.chip',
+    promptKey: 'wizard.algo.preset.dpStairs.prompt',
+  },
+] as const;
 
 export interface WizardStepContentProps {
   draft: WizardDraft;
@@ -140,8 +167,49 @@ export function WizardStepContent({
         <div className="stack-lg">
           <div className="field">
             <label htmlFor="wizard-brief" className="field__label">
-              {t('wizard.brief')}
+              {draft.purpose === 'algorithm' ? t('wizard.briefAlgo') : t('wizard.brief')}
             </label>
+            {draft.purpose === 'algorithm' && (
+              <div
+                className="stack-xs"
+                role="group"
+                aria-label={t('wizard.algo.presetsLabel')}
+              >
+                <span className="field__hint">
+                  <strong>{t('wizard.algo.presetsLabel')}:</strong> {t('wizard.algo.presetsHint')}
+                </span>
+                <div className="row-wrap">
+                  {ALGO_PROMPT_PRESETS.map((preset) => {
+                    const promptText = translate(draft.scriptLanguage, preset.promptKey);
+                    const isSelected = draft.briefText.trim() === promptText.trim();
+                    return (
+                      <Button
+                        key={preset.id}
+                        size="sm"
+                        variant={isSelected ? 'primary' : 'secondary'}
+                        onClick={() => {
+                          const current = draft.briefText.trim();
+                          const allPresetTexts = new Set(
+                            ALGO_PROMPT_PRESETS.flatMap((p) => [
+                              translate('vi', p.promptKey).trim(),
+                              translate('en', p.promptKey).trim(),
+                            ]),
+                          );
+                          const nextBrief =
+                            !current || allPresetTexts.has(current)
+                              ? promptText
+                              : `${draft.briefText.trimEnd()}\n\n${promptText}`;
+                          onChange({ briefText: nextBrief });
+                        }}
+                      >
+                        <Icon name="sparkles" size={14} />
+                        <span>{t(preset.chipKey)}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <textarea
               id="wizard-brief"
               className="textarea"

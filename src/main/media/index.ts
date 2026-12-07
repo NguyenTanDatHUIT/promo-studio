@@ -64,6 +64,13 @@ export {
   type TtsServiceDependencies,
 } from './tts/ttsService';
 export { createVieNeuProvider, type VieNeuConfig } from './tts/vieneu';
+export {
+  createDefaultVieNeuConfig,
+  ensureVieNeuServer,
+  getVieNeuDir,
+  getVieNeuEndpoint,
+  stopVieNeuServer,
+} from './tts/vieneuRuntime';
 export type {
   TtsCapabilities,
   TtsProvider,

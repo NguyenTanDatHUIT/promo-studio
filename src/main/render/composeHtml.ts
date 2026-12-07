@@ -15,12 +15,20 @@ import { getFontsDir, getScenesDir, resolveProjectPath } from '../util/paths';
 import type { ComposeRequest, ComposedProject, WordTiming } from './RenderEngine';
 import { loadThemeById, resolveThemeWithBrand, type VideoTheme } from './themeResolver';
 
+export interface ScheduledLineTiming {
+  lineId: string;
+  index: number;
+  startSec: number;
+  endSec: number;
+}
+
 interface ScheduledScene {
   id: string;
   sceneType: string;
   startSec: number;
   endSec: number;
   durationSec: number;
+  lineTimings: ScheduledLineTiming[];
   props: Record<string, unknown>;
   assetIds: string[];
   transitionIn: string;
@@ -91,9 +99,14 @@ export function buildThemeCss(
       ? `\n#stage {\n  transform: scale(0.5);\n  transform-origin: top left;\n}\n`
       : '';
 
+  const monoFallback =
+    '--f-mono' in vars
+      ? ''
+      : "  --f-mono: 'Cascadia Mono', 'Consolas', 'Be Vietnam Pro', monospace;\n";
+
   return `:root {
 ${varLines}
-  --caption-font-size: ${captionSize}px;
+${monoFallback}  --caption-font-size: ${captionSize}px;
   --caption-highlight: ${theme.caption.highlight};
 }
 
@@ -137,6 +150,33 @@ function hasAnyVoiceTiming(scene: StoryboardScene, req: ComposeRequest): boolean
   return scene.lineIds.some((id) => Boolean(req.voice.perLine[id]));
 }
 
+function buildSceneLineTimings(
+  scene: StoryboardScene,
+  req: ComposeRequest,
+  sceneStartSec: number,
+  durationSec: number,
+): ScheduledLineTiming[] {
+  const lineTimings: ScheduledLineTiming[] = [];
+  scene.lineIds.forEach((lineId, index) => {
+    const timing = req.voice.perLine[lineId];
+    if (!timing || timing.endMs <= timing.startMs) return;
+    const rawStart = Math.max(0, timing.startMs / 1000 - sceneStartSec);
+    const startSec = Number(Math.min(durationSec, rawStart).toFixed(4));
+    const rawEnd = Math.min(
+      durationSec,
+      Math.max(startSec + 0.05, timing.endMs / 1000 - sceneStartSec),
+    );
+    const endSec = Number(Math.min(durationSec, rawEnd).toFixed(4));
+    lineTimings.push({
+      lineId,
+      index,
+      startSec,
+      endSec,
+    });
+  });
+  return lineTimings;
+}
+
 function scheduleScenes(req: ComposeRequest, totalDurationSec: number): ScheduledScene[] {
   const rawScenes = req.storyboard.scenes;
   const activeScenes = rawScenes.filter((scene, idx) => {
@@ -168,12 +208,14 @@ function scheduleScenes(req: ComposeRequest, totalDurationSec: number): Schedule
         idx === activeScenes.length - 1
           ? Math.max(totalDurationSec, bound.endSec)
           : bound.endSec;
+      const durationSec = Math.max(0.1, endSec - startSec);
       return {
         id: scene.id,
         sceneType: scene.sceneType,
         startSec,
         endSec,
-        durationSec: Math.max(0.1, endSec - startSec),
+        durationSec,
+        lineTimings: buildSceneLineTimings(scene, req, startSec, durationSec),
         props: scene.props,
         assetIds: scene.assetIds,
         transitionIn: scene.transitionIn ?? 'fade',
@@ -199,6 +241,7 @@ function scheduleScenes(req: ComposeRequest, totalDurationSec: number): Schedule
       startSec,
       endSec,
       durationSec: Math.max(0.1, dur),
+      lineTimings: [],
       props: scene.props,
       assetIds: scene.assetIds,
       transitionIn: scene.transitionIn ?? 'fade',
@@ -395,6 +438,7 @@ for (const s of payload.scenes || []) {
     rootEl,
     props: s.props || {},
     duration: s.durationSec,
+    lineTimings: s.lineTimings || [],
     format: payload.format,
     lang: payload.lang,
     theme: payload.theme,
@@ -489,8 +533,10 @@ window.__waitReady = async function () {
   const rootStyle = getComputedStyle(document.documentElement);
   const headingFont = rootStyle.getPropertyValue('--f-heading').trim();
   const bodyFont = rootStyle.getPropertyValue('--f-body').trim();
+  const monoFont = rootStyle.getPropertyValue('--f-mono').trim();
   if (headingFont) fontSpecs.push('700 48px ' + headingFont);
   if (bodyFont) fontSpecs.push('400 32px ' + bodyFont);
+  if (monoFont) fontSpecs.push('400 24px ' + monoFont);
   await Promise.allSettled(fontSpecs.map((spec) => document.fonts.load(spec)));
   await document.fonts.ready;
 
@@ -535,6 +581,7 @@ export async function composeProjectHtml(req: ComposeRequest): Promise<ComposedP
         vars: resolvedTheme.vars,
         assets: req.assets.map((a) => ({ id: a.id, path: a.path })),
         words,
+        perLine: Object.entries(req.voice.perLine).map(([k, v]) => [k, v.startMs, v.endMs]),
         format,
         fps: req.fps,
         quality,

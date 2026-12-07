@@ -96,14 +96,14 @@ export function LibraryView() {
 
   return (
     <div className="stack-lg">
-      <div className="row-between">
+      <div className="lib-head">
         <h1>{t('library.title')}</h1>
         <Button variant="secondary" onClick={() => setOnboardingOpen(true)}>
           {t('library.runOnboarding')}
         </Button>
       </div>
 
-      <section className="studio-hero" aria-label={t('library.heroTitle')}>
+      <section className="studio-hero lib-hero" aria-label={t('library.heroTitle')}>
         <div className="studio-hero__copy">
           <div className="studio-hero__badge" aria-hidden="true">
             <Icon name="plus" size={24} />
@@ -120,11 +120,10 @@ export function LibraryView() {
       </section>
 
       {projects.length > 0 && (
-        <div className="row-wrap">
+        <div className="lib-toolbar">
           <input
             aria-label={t('common.search')}
             className="input"
-            style={{ flex: 2, minWidth: 220 }}
             placeholder={t('library.searchPlaceholder')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -132,7 +131,6 @@ export function LibraryView() {
           <select
             aria-label={t('library.filter.label')}
             className="select"
-            style={{ flex: 1, minWidth: 160 }}
             value={filter}
             onChange={(event) => setFilter(event.target.value as StatusFilter)}
           >
@@ -145,7 +143,6 @@ export function LibraryView() {
           <select
             aria-label={t('library.sort.label')}
             className="select"
-            style={{ flex: 1, minWidth: 160 }}
             value={sort}
             onChange={(event) => setSort(event.target.value as SortMode)}
           >
@@ -338,50 +335,60 @@ export function LibraryView() {
                       }
                     />
                   ) : (
-                    <div className="row-wrap">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => void openProjectWorkspace(project.id, 'studio')}
-                      >
-                        {t('library.menu.openStudio')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void openProjectWorkspace(project.id, 'workflow')}
-                      >
-                        {t('library.menu.openWorkflow')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={project.status === 'running'}
-                        onClick={() => startEditProject(project.id)}
-                      >
-                        {t('library.action.editInfo')}
-                      </Button>
-                      {project.status !== 'done' && (
+                    <div className="lib-actions">
+                      <div className="lib-actions__main">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => void openProjectWorkspace(project.id, 'studio')}
+                        >
+                          <Icon name="play" size={14} />
+                          <span>{t('library.menu.openStudio')}</span>
+                        </Button>
+                        {project.status === 'done' ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void openProjectWorkspace(project.id, 'render')}
+                          >
+                            <Icon name="film" size={14} />
+                            <span>{t('library.menu.viewResult')}</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={startingId === project.id}
+                            onClick={() => void handleStartOrResume(project)}
+                          >
+                            <Icon name="refresh" size={14} />
+                            <span>
+                              {isResume
+                                ? t('library.action.resumePipeline')
+                                : t('library.action.startPipeline')}
+                            </span>
+                          </Button>
+                        )}
+                      </div>
+                      <div className="lib-actions__sub">
                         <Button
                           size="sm"
                           variant="ghost"
-                          loading={startingId === project.id}
-                          onClick={() => void handleStartOrResume(project)}
+                          onClick={() => void openProjectWorkspace(project.id, 'workflow')}
                         >
-                          {isResume
-                            ? t('library.action.resumePipeline')
-                            : t('library.action.startPipeline')}
+                          <Icon name="layers" size={14} />
+                          <span>{t('library.menu.openWorkflow')}</span>
                         </Button>
-                      )}
-                      {project.status === 'done' && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => void openProjectWorkspace(project.id, 'render')}
+                          disabled={project.status === 'running'}
+                          onClick={() => startEditProject(project.id)}
                         >
-                          {t('library.menu.viewResult')}
+                          <Icon name="sliders" size={14} />
+                          <span>{t('library.action.editInfo')}</span>
                         </Button>
-                      )}
+                      </div>
                     </div>
                   )}
                 </div>

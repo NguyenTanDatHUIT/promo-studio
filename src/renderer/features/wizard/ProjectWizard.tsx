@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IngestedSourceSummary } from '@shared/ipc-contract';
 import type { AssetRef } from '@shared/schemas/common';
+import { purposeUsesPricing } from '@shared/schemas/input-brief';
 import { Button, ErrorBanner, Stepper, type StepperStep } from '../../components';
 import { useT } from '../../i18n';
 import { extractFailure, ipc, type UiErrorInfo } from '../../lib/ipc';
@@ -10,7 +11,7 @@ import { WizardStepDetails } from './WizardStepDetails';
 import { WizardStepImages } from './WizardStepImages';
 import { WizardStepReview } from './WizardStepReview';
 import { WizardStepStyle } from './WizardStepStyle';
-import { createInitialWizardDraft, type WizardDraft } from './types';
+import { createInitialWizardDraft, WIZARD_DURATIONS, type WizardDraft } from './types';
 
 export interface ProjectWizardProps {
   /** Có giá trị = chỉnh sửa thông tin dự án đã tạo thay vì tạo mới. */
@@ -93,9 +94,10 @@ export function ProjectWizard({ editProjectId = null }: ProjectWizardProps) {
         name: project.name,
         scriptLanguage: project.language,
         formats: project.formats,
-        durationSec: ([15, 30, 60, 90] as const).includes(project.durationSec as 15)
+        durationSec: (WIZARD_DURATIONS as readonly number[]).includes(project.durationSec)
           ? (project.durationSec as WizardDraft['durationSec'])
           : 30,
+        durationTouched: true,
         tone: project.tone as WizardDraft['tone'],
         themeId: project.themeId as WizardDraft['themeId'],
         briefText,
@@ -251,6 +253,12 @@ export function ProjectWizard({ editProjectId = null }: ProjectWizardProps) {
     if (!draft.projectId) return;
     setSubmitError(null);
     setBusy(true);
+    const effectiveOffer = purposeUsesPricing(draft.purpose)
+      ? draft.offer
+      : {
+          ...(draft.offer.cta ? { cta: draft.offer.cta } : {}),
+          ...(draft.offer.contact ? { contact: draft.offer.contact } : {}),
+        };
     const res = await ipc.buildProjectInput({
       projectId: draft.projectId,
       purpose: draft.purpose,
@@ -260,7 +268,7 @@ export function ProjectWizard({ editProjectId = null }: ProjectWizardProps) {
       targetDurationSec: draft.durationSec,
       language: draft.scriptLanguage,
       brand: draft.brand,
-      offer: draft.offer,
+      offer: effectiveOffer,
       stripPii: draft.stripPii,
     });
     setBusy(false);
